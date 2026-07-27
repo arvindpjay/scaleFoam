@@ -195,6 +195,26 @@ PhreeqcRM and the PHREEQC thermodynamic databases are USGS public-domain softwar
 are not covered by that license. Component-by-component provenance is recorded in
 [docs/PROVENANCE.md](docs/PROVENANCE.md).
 
+## Disclaimer
+
+scaleFoam is research software written by the author in the course of doctoral
+study at the University of Cincinnati. It is distributed under the GPL-3 and, as
+stated in sections 15 and 16 of that license, comes with **no warranty of any
+kind**. The [Known Limitations](#known-limitations) above are not exhaustive.
+
+The author is employed by A.O. Smith Corporation, which supports this doctoral
+work. The software, the methods, and any results or opinions expressed in this
+repository are the author's own, and are not statements of A.O. Smith Corporation
+or of the University of Cincinnati. A.O. Smith Corporation makes no representation
+concerning this software and accepts no responsibility or liability for it, for its
+outputs, or for any use made of it by others.
+
+Calcium carbonate scale formation is a general consequence of water chemistry and
+of the retrograde solubility of CaCO₃ on any heated surface. It is an
+industry-wide phenomenon in water heating and heat exchange equipment, and nothing
+in this repository should be read as a statement about the performance of any
+manufacturer's products.
+
 ## Citation
 
 If you use scaleFoam, please cite:
