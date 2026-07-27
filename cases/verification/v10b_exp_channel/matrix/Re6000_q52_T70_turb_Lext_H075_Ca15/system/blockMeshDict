@@ -1,0 +1,174 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// V-10b Lext_H075 (D1): channel height H = 3/4" = 0.01905 m, 200 mm heated,
+// V-10b inlet chemistry.  Falsification test #3 for CL-deposit-peak-regime-dependence:
+// does the entrance peak at xi~0.5 mm survive a 3.75x larger channel height?
+// At matched Re=6000:  U drops 3.75x, tau_w drops 14x, k_m drops 3.75x.
+// Shear-magnitude hypothesis predicts peak shifts to the interior (W-04-like).
+//
+//   Fluid:    0 < y < 0.01905 m   (H = 3/4", full length)
+//   Solid:   -0.003175 < y < 0   (SS 316L, 1/8" = 3.175 mm, under heated zone only)
+//   Entry:    0        < x < 0.015   (15 mm, unheated adiabatic fluid-only)
+//   Heated:   0.015    < x < 0.215   (200 mm, heated solid + CHT)  <-- "coupon"
+//   Exit:     0.215    < x < 0.235   (20 mm, unheated fluid-only)
+//   Re = 6000 (kOmegaSST, low-Re); T_bulk = 70 C; q'' = 52 kW/m^2 on heated bottom.
+//   y+<1: 40 cells with simpleGrading=30 gives first-cell ~54 um -> y+~0.57 at u*=4.4e-3.
+
+scale   1;
+
+// x-coordinates (m)
+x0       0;
+x1       0.015;
+x2       0.215;
+x3       0.235;
+
+// y-coordinates (m)
+yBot    -0.003175;
+yInt     0;
+yTop     0.01905;
+
+// z-coordinates (thin slab for 2D)
+zF       0;
+zB       0.001;
+
+vertices
+(
+    ($x0 $yInt $zF)
+    ($x1 $yInt $zF)
+    ($x2 $yInt $zF)
+    ($x3 $yInt $zF)
+    ($x0 $yTop $zF)
+    ($x1 $yTop $zF)
+    ($x2 $yTop $zF)
+    ($x3 $yTop $zF)
+    ($x1 $yBot $zF)
+    ($x2 $yBot $zF)
+
+    ($x0 $yInt $zB)
+    ($x1 $yInt $zB)
+    ($x2 $yInt $zB)
+    ($x3 $yInt $zB)
+    ($x0 $yTop $zB)
+    ($x1 $yTop $zB)
+    ($x2 $yTop $zB)
+    ($x3 $yTop $zB)
+    ($x1 $yBot $zB)
+    ($x2 $yBot $zB)
+);
+
+blocks
+(
+    hex ( 0  1  5  4  10 11 15 14) ( 30 40 1) simpleGrading (1 30 1)
+    hex ( 1  2  6  5  11 12 16 15) (200 40 1) simpleGrading (1 30 1)
+    hex ( 2  3  7  6  12 13 17 16) ( 20 40 1) simpleGrading (1 30 1)
+
+    hex ( 8  9  2  1  18 19 12 11) (200  6 1) simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (0  4 14 10)
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (3  7 17 13)
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (4 14 15  5)
+            (5 15 16  6)
+            (6 16 17  7)
+        );
+    }
+    entryWall
+    {
+        type wall;
+        faces
+        (
+            (0  1 11 10)
+        );
+    }
+    exitWall
+    {
+        type wall;
+        faces
+        (
+            (2  3 13 12)
+        );
+    }
+    couponBottom
+    {
+        type wall;
+        faces
+        (
+            (8  9 19 18)
+        );
+    }
+    solidLeft
+    {
+        type wall;
+        faces
+        (
+            (8  1 11 18)
+        );
+    }
+    solidRight
+    {
+        type wall;
+        faces
+        (
+            (9  2 12 19)
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0  1  5  4)
+            (1  2  6  5)
+            (2  3  7  6)
+            (8  9  2  1)
+            (10 14 15 11)
+            (11 15 16 12)
+            (12 16 17 13)
+            (18 11 12 19)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// ************************************************************************* //

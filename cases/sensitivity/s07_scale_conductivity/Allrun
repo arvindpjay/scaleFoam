@@ -1,0 +1,136 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# S-07: Scale Thermal Conductivity Sensitivity Study
+#
+# Tests: kappaScale = 0.5, 1.0, 2.0 W/(m K)
+# Base: W-04 Paakkonen CHT (Re=6000, q''=49 kW/m2, A_r=1.366)
+# D(T) enabled, chemistryLayers 5, phreeqcThreads 4
+# Phase 1 (flow) shared; Phase 2 (5,000 s) per kappaScale value.
+#
+# Quantifies ADR-007 (aragonite vs calcite conductivity) impact
+# on scale growth rate via thermal feedback.
+#
+# kappaScale values:
+#   0.5 — porous/aragonite-rich deposit
+#   1.0 — mixed polymorph deposit
+#   2.0 — dense calcite (baseline ~ 2.19 W/(mK))
+# ============================================================
+
+KAPPA_VALUES="0.5 1.0 2.0"
+
+echo "=== S-07: Scale Thermal Conductivity Sensitivity Study ==="
+echo "kappaScale values: $KAPPA_VALUES W/(m K)"
+echo "D(T) enabled, A_r=1.366, chemistryLayers 5, phreeqcThreads 4"
+echo "scaleResistanceCoupledMixed BC (CHT thermal feedback active)"
+echo ""
+
+# --- Mesh setup (once) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Copy physics files to constant regions
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+# Apply BCs (uses scaleResistanceCoupledMixed with default kappaScale=2.19)
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../chemistry/phreeqc.dat constant/
+
+# Write speciesProperties (fixed for all runs)
+cp speciesProperties.base constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+# Copy .pqi (same for all runs — only kappaScale varies)
+cp w03_fouling.pqi constant/
+
+# --- Phase 1: Flow development (0 to 5s) — shared for all kappaScale ---
+echo ""
+echo "=== Phase 1: Flow development (0 to 5 s) ==="
+
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+# Save Phase 1 endpoint for reuse
+cp -r 5 5.phase1
+
+# --- Phase 2: Parametric runs (5 to 5005 s) per kappaScale ---
+for KAPPA in $KAPPA_VALUES; do
+    echo ""
+    echo "========================================================"
+    echo "  Running kappaScale = $KAPPA W/(mK) (5 to 5005 s, frozenFlow, dt=0.1)"
+    echo "========================================================"
+
+    # Clean previous Phase 2 time directories, restore Phase 1 endpoint
+    rm -rf 5 5005
+    cp -r 5.phase1 5
+
+    # Modify kappaScale in the Phase 1 endpoint field files
+    # fluid side: scaleResistanceCoupledMixed in 5/fluid/T
+    sed -i "s/kappaScale      [0-9.]*;/kappaScale      ${KAPPA};/" 5/fluid/T
+    # solid side: scaleResistanceCoupledMixed in 5/solid/T
+    sed -i "s/kappaScale      [0-9.]*;/kappaScale      ${KAPPA};/" 5/solid/T
+
+    # Configure Phase 2
+    foamDictionary system/controlDict -entry endTime -set 5005
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry writeInterval -set 5000
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 10
+    foamDictionary system/controlDict -entry purgeWrite -set 0
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    START=$(date +%s)
+    scaleFoam > log.scaleFoam.kappa_${KAPPA} 2>&1
+    END=$(date +%s)
+    ELAPSED=$((END - START))
+
+    if [ $? -ne 0 ]; then
+        echo "ERROR: kappaScale=$KAPPA run failed"
+        continue
+    fi
+
+    echo "kappaScale=$KAPPA complete. Wall-clock: ${ELAPSED} s ($(echo "scale=1; $ELAPSED / 3600" | bc) h)"
+
+    # Save results
+    mkdir -p results/kappa_${KAPPA}
+    cp log.scaleFoam.kappa_${KAPPA} results/kappa_${KAPPA}/
+    [ -d 5005 ] && cp -r 5005 results/kappa_${KAPPA}/
+
+    # Extract summary
+    echo "--- Summary for kappaScale=$KAPPA ---"
+    tail -20 log.scaleFoam.kappa_${KAPPA} | grep -E "scaleThickness|precipitationRate|SI_calcite"
+done
+
+# Clean up
+rm -rf 5.phase1
+
+echo ""
+echo "=== S-07 Scale Thermal Conductivity Sensitivity Study Complete ==="
+echo "Results in: results/kappa_*/"
+echo "Run: python3 post.py"

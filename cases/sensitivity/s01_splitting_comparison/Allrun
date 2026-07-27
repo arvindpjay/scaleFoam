@@ -1,0 +1,102 @@
+#!/bin/bash
+# S-01: Operator splitting comparison (SNIA vs Strang at various N_couple)
+# Runs V-08 geometry with different configurations, saves each to a subdirectory.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# Mesh setup (done once)
+# ============================================================
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../chemistry/phreeqc.dat constant/
+cp ../../../chemistry/v08_kinetics.pqi constant/
+
+# Save post-split initial fields for repeated runs
+cp -r 0 0.ready
+
+# ============================================================
+# Configuration sweep
+# ============================================================
+run_config()
+{
+    local splitting="$1"
+    local ncouple="$2"
+    local tag="$3"
+
+    echo ""
+    echo "========================================================"
+    echo "  S-01: $tag  (splitting=$splitting, N_couple=$ncouple)"
+    echo "========================================================"
+    echo ""
+
+    # Restore post-split initial fields
+    rm -rf 0
+    cp -r 0.ready 0
+
+    # Set controlDict parameters
+    foamDictionary system/controlDict -entry chemistryInterval -set "$ncouple"
+    foamDictionary system/controlDict -entry splittingMethod -set "$splitting"
+
+    # Run solver
+    scaleFoam > "log.scaleFoam_${tag}" 2>&1
+
+    # Save results
+    local resdir="results_${tag}"
+    mkdir -p "$resdir"
+
+    # Copy final time directory
+    local lastTime=$(foamListTimes -latestTime -region fluid 2>/dev/null | tail -1)
+    if [ -n "$lastTime" ]; then
+        cp -r "$lastTime" "$resdir/"
+    fi
+
+    # Copy log and extract key metrics
+    cp "log.scaleFoam_${tag}" "$resdir/"
+
+    # Extract scale thickness, Ca, and timing
+    grep "scaleThickness" "log.scaleFoam_${tag}" | tail -1 > "$resdir/scale_summary.txt"
+    grep "ExecutionTime" "log.scaleFoam_${tag}" | tail -1 >> "$resdir/scale_summary.txt"
+
+    # Generate cell centres for this run
+    postProcess -func writeCellCentres -region fluid > /dev/null 2>&1
+    if [ -n "$lastTime" ]; then
+        cp -r "$lastTime" "$resdir/" 2>/dev/null
+    fi
+    # Copy postProcessing data if exists
+    cp -r postProcessing "$resdir/" 2>/dev/null
+
+    # Clean time directories for next run (keep 0, constant, system)
+    foamListTimes -rm 2>/dev/null
+    rm -rf postProcessing
+
+    echo "  -> Results saved to $resdir/"
+}
+
+# Run all configurations
+run_config "SNIA"   1   "snia_n01"
+run_config "Strang" 1   "strang_n01"
+run_config "SNIA"   10  "snia_n10"
+run_config "Strang" 10  "strang_n10"
+
+# Clean up controlDict (remove added entries)
+foamDictionary system/controlDict -entry chemistryInterval -remove 2>/dev/null
+foamDictionary system/controlDict -entry splittingMethod -remove 2>/dev/null
+
+# Clean up temporary directory
+rm -rf 0.ready
+
+# Generate plots
+python3 plot.py
+
+echo ""
+echo "S-01: All configurations complete."

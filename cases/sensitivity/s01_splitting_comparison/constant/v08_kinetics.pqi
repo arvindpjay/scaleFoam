@@ -1,0 +1,54 @@
+# V-08 verification: KINETICS with boosted rate parameters
+# Uses Plummer et al. (1978) calcite rate law from phreeqc.dat RATES section.
+# PARM(1) and m0 are increased to produce measurable precipitation
+# in a short simulation (30 s). Not physical — verification only.
+
+# SOLUTION 0: Boundary condition (inlet)
+SOLUTION 0    Inlet / boundary condition
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.5
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+# SOLUTION 1: Synthetic hard water (domain initial condition)
+SOLUTION 1    Synthetic hard water
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.5
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+# KINETICS 1: Calcite precipitation — boosted for verification
+# PARM(1) = 1e7 cm2/mol (vs 2e4 baseline): ~500x area boost
+# m0 = 1.0 (vs 0.01 baseline): ~16x area boost via M^0.6
+# Net rate boost: ~8000x → precipitation visible in ~30 s
+KINETICS 1
+    Calcite
+        -tol    1e-8
+        -m0     1.0
+        -m      1.0
+        -parms  1e7  0.6
+END
+
+# SELECTED_OUTPUT 1: Diagnostic fields
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+# USER_PUNCH 1: Derived quantities
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

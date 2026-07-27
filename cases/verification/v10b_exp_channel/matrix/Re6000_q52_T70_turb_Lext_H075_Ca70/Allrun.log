@@ -1,0 +1,95 @@
+==============================================================
+ V-10b single:  Re=6000   T_bulk=343 K (69.9 C)   q''=52.0 kW/m^2
+                U_inlet=0.065039 m/s   gradT=3250.000 K/m   end=86400 s
+==============================================================
+Running blockMesh on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca70
+Running topoSet on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca70
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca70
+Running changeDictionary on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca70
+Running changeDictionary on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca70
+Computing first-cell height for a_v...
+   Delta y_1 = 5.470354e-05 m  ->  a_v = 18280 1/m
+internalField   uniform ( 0.065039 0 0 );
+value           uniform ( 0.065039 0 0 );
+value           uniform 343;
+gradient        uniform 3250;
+
+=== Phase 1: flow development  (0..75 s, no chemistry) ===
+endTime         75;
+deltaT          0.01;
+writeInterval   75;
+startFrom       startTime;
+chemistryInterval 1;
+enabled         false;
+frozenFlow      false;
+Phase 1 complete.  wall-time = 642 s
+
+=== Phase 2: frozen flow + foulingPseudoCFL  (5..86400 s) ===
+endTime         86405;
+deltaT          0.05;
+writeInterval   3600;
+startFrom       latestTime;
+chemistryInterval 5;
+enabled         true;
+frozenFlow      true;
+Phase 2 complete.  wall-time = 3281 s
+
+=== Summary ===
+  precipitationRate: [0, 21.931227] mol/m3/s
+  SI_calcite: [0, 3.2739229]
+  precipitationRate: [0, 21.931227] mol/m3/s
+  SI_calcite: [0, 3.2739296]
+  precipitationRate: [0, 21.931227] mol/m3/s
+Artefacts:
+0
+0.orig
+75
+3600
+3838.92732689
+7200
+7437.89348097105
+10800
+11037.21459187007
+14400
+14636.72126310959
+18000
+18236.341551164776
+21600
+21836.038061739593
+25200
+25435.788837900851
+28800
+29035.579933765399
+32400
+32635.401805650799
+36000
+36235.247750703158
+39600
+39835.113014218587
+43200
+43434.994913949748
+46800
+47034.890307430898
+50400
+50634.796525383928
+54000
+54234.712129704923
+57600
+57834.635765121566
+61200
+61434.566327653294
+64800
+65034.502904737412
+68400
+68634.444744153632
+72000
+72234.391212946241
+75600
+75834.341769755818
+79200
+79434.295947544553
+82800
+83034.253428320793
+86400
+86405

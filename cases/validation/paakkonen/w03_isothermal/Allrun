@@ -1,0 +1,91 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# W-03: Paakkonen 2D channel — isothermal scaling rate
+#
+# Two-phase run strategy:
+#   Phase 1 (t=0 to 2s): Full PIMPLE — develop velocity field
+#   Phase 2 (t=2s to 86400s): Frozen flow — only energy + species
+# ============================================================
+
+echo "=== W-03: Paakkonen isothermal validation ==="
+echo "Geometry: 19 mm channel, 215 mm length (15+200)"
+echo "Re = 500, q'' = 5 kW/m2, T_in = 303 K"
+echo "Physical kinetics: PARM(1) = 2e4, m0 = 0.01"
+echo ""
+
+# --- Mesh setup ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+# Remove fluid-only fields from solid region
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Set boundary conditions
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# Copy PHREEQC files to constant/
+cp ../../../../chemistry/phreeqc.dat constant/
+cp ../../../../chemistry/w03_kinetics.pqi constant/
+
+# --- Phase 1: Flow development (t=0 to 2s, dt=0.02, N=1) ---
+echo ""
+echo "=== Phase 1: Flow development (0 to 2 s, dt=0.02) ==="
+foamDictionary system/controlDict -entry endTime -set 2
+foamDictionary system/controlDict -entry deltaT -set 0.02
+foamDictionary system/controlDict -entry writeInterval -set 2
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+
+# Ensure frozenFlow is OFF for Phase 1
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed"
+    exit 1
+fi
+echo "Phase 1 complete. Checking flow development..."
+grep "Min/max T" log.scaleFoam.phase1 | tail -2
+
+# --- Phase 2: Frozen flow with acceleration (t=2s to 86400s) ---
+echo ""
+echo "=== Phase 2: Frozen flow (2 to 86400 s, dt=0.1, N=50) ==="
+foamDictionary system/controlDict -entry endTime -set 86400
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set 3600
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 50
+foamDictionary system/controlDict -entry purgeWrite -set 3
+
+# Enable frozen flow — modify fvSolution directly
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+# Verify frozenFlow is set
+echo "frozenFlow check:"
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow
+echo ""
+
+scaleFoam > log.scaleFoam.phase2 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 2 failed"
+    exit 1
+fi
+echo "Phase 2 complete."
+grep "Min/max T" log.scaleFoam.phase2 | tail -2
+
+# --- Post-process ---
+echo ""
+echo "=== Post-processing ==="
+runApplication postProcess -func writeCellCentres -region fluid -latestTime
+python3 post.py
+
+echo ""
+echo "=== W-03 complete ==="

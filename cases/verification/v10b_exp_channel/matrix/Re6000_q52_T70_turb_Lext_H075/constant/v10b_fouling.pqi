@@ -1,0 +1,73 @@
+# V-10b: EXP-CHANNEL blind-prediction kinetics (2026-04-14)
+#
+# Same custom fouling rate as V-10 (ADR-016):
+#   R_wall = A_r * exp(-Ea/(R*TK)) * (Omega - 1)^n   [mol/(m^2 s)]
+# PARM(1)=A_r, PARM(2)=Ea, PARM(3)=n, PARM(4)=a_v = A_face/V_cell [1/m].
+# PARM(4) is computed per-mesh in Allrun_* and sed-ed into this file.
+
+RATES
+Calcite
+    -start
+1  REM Custom CaCO3 fouling rate for heated surfaces (ADR-016)
+2  REM R_wall = A_r * exp(-Ea/(R*TK)) * (Omega-1)^n  [mol/(m2 s)]
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+70 REM Convert surface rate [mol/(m2 s)] to moles per liter per TIME
+80 REM moles = -rate_wall * a_v / 1000 * TIME
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+# SOLUTION 0: inlet boundary composition
+SOLUTION 0    V-10b inlet (synthetic hard water)
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.50
+    C(4)      7.00 as HCO3
+    Na        7.00
+    Cl        7.00
+END
+
+# SOLUTION 1: domain initial condition (same composition)
+SOLUTION 1    V-10b domain IC
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.50
+    C(4)      7.00 as HCO3
+    Na        7.00
+    Cl        7.00
+END
+
+# KINETICS 1: wall-kinetics for blind prediction
+#   A_r = 1.366 mol/(m^2 s)    — back-calculated from Pääkkönen W-03
+#   Ea  = 48000 J/mol          — Inskeep & Bloom (1985)
+#   n   = 2.0                  — midpoint of Zuddas & Mucci (1998)
+#   PARM(4) = a_v (placeholder 80000; Allrun_* computes per-mesh)
+KINETICS 1
+    Calcite
+        -tol    1e-8
+        -m0     0.01
+        -m      0.01
+        -parms  1.366  48000  2  18280
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

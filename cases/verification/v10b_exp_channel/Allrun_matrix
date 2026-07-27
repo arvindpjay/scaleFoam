@@ -1,0 +1,77 @@
+#!/bin/bash
+# V-10b EXP-CHANNEL 18-case matrix.
+#   §4.1 Blind prediction: 9 (Re × q'') at T_bulk = 70 C.
+#   §4.2 K-L regeneration:  9 (Re × T_bulk) at q'' = 52 kW/m^2.
+# Overlapping cases (Re*_q52_T70) run once and the directory is shared.
+#
+# Default endTime = 86400 s (24 h).  Override with ./Allrun_matrix  <endTime>.
+#
+# Water kinematic viscosity at each T_bulk:
+#     T=50 C ->  nu = 5.53e-7 m^2/s
+#     T=70 C ->  nu = 4.13e-7 m^2/s
+#     T=90 C ->  nu = 3.25e-7 m^2/s
+# Used to map Re -> U_inlet.  A_r/E_a/n are T-independent constants in .pqi.
+
+cd "${0%/*}" || exit 1
+END=${1:-86400}
+mkdir -p matrix results
+
+# --- case list (dedup of the two sweeps) ------------------------------------
+# Columns:   tag            Re    T_C   q''_W/m^2     TK     nu
+CASES=(
+    "Re367_q39_T70   367  70  39000  343  4.13e-7"
+    "Re367_q52_T70   367  70  52000  343  4.13e-7"
+    "Re367_q65_T70   367  70  65000  343  4.13e-7"
+    "Re735_q39_T70   735  70  39000  343  4.13e-7"
+    "Re735_q52_T70   735  70  52000  343  4.13e-7"
+    "Re735_q65_T70   735  70  65000  343  4.13e-7"
+    "Re1100_q39_T70 1100  70  39000  343  4.13e-7"
+    "Re1100_q52_T70 1100  70  52000  343  4.13e-7"
+    "Re1100_q65_T70 1100  70  65000  343  4.13e-7"
+    "Re367_q52_T50   367  50  52000  323  5.53e-7"
+    "Re367_q52_T90   367  90  52000  363  3.25e-7"
+    "Re735_q52_T50   735  50  52000  323  5.53e-7"
+    "Re735_q52_T90   735  90  52000  363  3.25e-7"
+    "Re1100_q52_T50 1100  50  52000  323  5.53e-7"
+    "Re1100_q52_T90 1100  90  52000  363  3.25e-7"
+)
+
+echo "=========================================================="
+echo "V-10b matrix — ${#CASES[@]} unique cases, endTime=${END} s"
+echo "=========================================================="
+
+for row in "${CASES[@]}"; do
+    read TAG RE TC QPP TK NU <<< "${row}"
+    CASE="matrix/${TAG}"
+
+    echo
+    echo "---- ${TAG}  (Re=${RE}, T=${TC} C, q''=$((QPP/1000)) kW/m^2) ----"
+    if [ -d "${CASE}" ] && [ -f "${CASE}/log.scaleFoam.phase2" ] \
+         && grep -q "^Time = ${END}" "${CASE}/log.scaleFoam.phase2"; then
+        echo "   already complete — skipping"
+        continue
+    fi
+
+    rm -rf "${CASE}"
+    mkdir -p "${CASE}"
+    cp -r 0.orig constant.orig system speciesProperties.base v10b_fouling.pqi \
+          Allrun_single Allclean "${CASE}/"
+
+    (
+        cd "${CASE}"
+        source /usr/lib/openfoam/openfoam2312/etc/bashrc
+        ./Allrun_single "${RE}" "${TK}" "${QPP}" "${END}"
+    ) > "${CASE}.log" 2>&1
+    RC=$?
+
+    if [ $RC -ne 0 ]; then
+        echo "   FAILED (exit $RC) — tail of case log:"
+        tail -20 "${CASE}.log"
+    else
+        grep -E "wall-time|scaleThickness on|SI_calcite" \
+             "${CASE}.log" | tail -6
+    fi
+done
+
+echo
+echo "Matrix done. Run postProcess_matrix.py to produce blind-prediction CSV + K-L plots."

@@ -1,0 +1,55 @@
+#!/bin/bash
+# T3.7 — pseudoCFL verification for V-10b (Re735_q52_T70).
+#   Run two identical cases, one brute (pseudoCFL off) and one accel (on),
+#   for endTime = ${1:-3600} s.
+#
+# Acceptance (per README §4.3):  |brute - accel| <= 2 % mass, 5 % peak.
+
+cd "${0%/*}" || exit 1
+END=${1:-3600}
+
+mkdir -p matrix
+
+run_one()
+{
+    local MODE=$1
+    local CASE="matrix/Re735_q52_T70_${MODE}"
+    echo "================================================================="
+    echo " T3.7  ${MODE}   ${CASE}   endTime = ${END}"
+    echo "================================================================="
+
+    rm -rf "${CASE}"
+    mkdir -p "${CASE}"
+
+    cp -r 0.orig constant.orig system speciesProperties.base v10b_fouling.pqi \
+          Allrun_single Allclean "${CASE}/"
+
+    if [ "$MODE" = "brute" ]; then
+        sed -i 's|foulingAcceleration/enabled -set true|foulingAcceleration/enabled -set false|' \
+            "${CASE}/Allrun_single"
+    fi
+
+    # run in subshell with a clean OpenFOAM env
+    (
+        cd "${CASE}" || exit 1
+        source /usr/lib/openfoam/openfoam2312/etc/bashrc
+        ./Allrun_single 735 343 52000 "${END}"
+    ) > "${CASE}.log" 2>&1
+    local RC=$?
+
+    if [ "$RC" != "0" ]; then
+        echo " >> ${MODE} FAILED (exit ${RC}).  tail:"
+        tail -20 "${CASE}.log"
+    else
+        echo " >> ${MODE} OK."
+        grep -E "wall-time|scaleThickness on|SI_calcite|precipitationRate" \
+             "${CASE}.log" | tail -10
+    fi
+    echo ""
+    return 0
+}
+
+run_one accel
+run_one brute
+
+echo "T3.7 runs complete."

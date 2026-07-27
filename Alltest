@@ -1,0 +1,74 @@
+#!/bin/bash
+# scaleFoam fast test suite
+# Runs T1 (standalone kinetics) + T2 (minimal OF coupling) in sequence
+# Target: < 60 seconds total
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT" || exit 1
+
+PASS=0
+FAIL=0
+
+echo "============================================="
+echo "  scaleFoam test suite"
+echo "============================================="
+echo ""
+
+# Source OpenFOAM environment for T2
+. /usr/lib/openfoam/openfoam2312/etc/bashrc 2>/dev/null || true
+
+# --- T1: Single-cell kinetics test ---
+echo "--- T1: Single-cell kinetics unit test ---"
+cd "$ROOT/cases/tests/t01_kinetics_unit"
+make -s clean 2>/dev/null || true
+make -s 2>&1
+
+if ./t01_kinetics_batch > /dev/null 2>&1; then
+    echo "[PASS] T1: Kinetics batch test"
+    PASS=$((PASS + 1))
+else
+    echo "[FAIL] T1: Kinetics batch test"
+    FAIL=$((FAIL + 1))
+fi
+
+# --- T2: Minimal OF kinetics coupling ---
+echo ""
+echo "--- T2: Minimal OF kinetics coupling test ---"
+cd "$ROOT/cases/tests/t02_kinetics_coupling"
+./Allclean > /dev/null 2>&1 || true
+./Allrun > /dev/null 2>&1
+
+if python3 check_results.py > /dev/null 2>&1; then
+    echo "[PASS] T2: OF kinetics coupling"
+    PASS=$((PASS + 1))
+else
+    echo "[FAIL] T2: OF kinetics coupling"
+    FAIL=$((FAIL + 1))
+fi
+
+# --- wmake check ---
+echo ""
+echo "--- wmake: Compilation check ---"
+cd "$ROOT/src/scaleFoam"
+if wmake > /dev/null 2>&1; then
+    echo "[PASS] wmake: scaleFoam compiles"
+    PASS=$((PASS + 1))
+else
+    echo "[FAIL] wmake: scaleFoam compilation failed"
+    FAIL=$((FAIL + 1))
+fi
+
+# --- Summary ---
+TOTAL=$((PASS + FAIL))
+echo ""
+echo "============================================="
+echo "  Results: $PASS/$TOTAL passed"
+if [ $FAIL -gt 0 ]; then
+    echo "  $FAIL FAILED"
+    echo "============================================="
+    exit 1
+else
+    echo "  ALL PASS"
+    echo "============================================="
+    exit 0
+fi

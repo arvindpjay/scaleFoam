@@ -1,0 +1,95 @@
+==============================================================
+ V-10b single:  Re=6000   T_bulk=343 K (69.9 C)   q''=52.0 kW/m^2
+                U_inlet=0.065039 m/s   gradT=3250.000 K/m   end=86400 s
+==============================================================
+Running blockMesh on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075
+Running topoSet on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075
+Running changeDictionary on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075
+Running changeDictionary on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075
+Computing first-cell height for a_v...
+   Delta y_1 = 5.470354e-05 m  ->  a_v = 18280 1/m
+internalField   uniform ( 0.065039 0 0 );
+value           uniform ( 0.065039 0 0 );
+value           uniform 343;
+gradient        uniform 3250;
+
+=== Phase 1: flow development  (0..75 s, no chemistry) ===
+endTime         75;
+deltaT          0.01;
+writeInterval   75;
+startFrom       startTime;
+chemistryInterval 1;
+enabled         false;
+frozenFlow      false;
+Phase 1 complete.  wall-time = 639 s
+
+=== Phase 2: frozen flow + foulingPseudoCFL  (5..86400 s) ===
+endTime         86405;
+deltaT          0.05;
+writeInterval   3600;
+startFrom       latestTime;
+chemistryInterval 5;
+enabled         true;
+frozenFlow      true;
+Phase 2 complete.  wall-time = 179 s
+
+=== Summary ===
+  precipitationRate: [0, 1.3347218] mol/m3/s
+  SI_calcite: [-0.49172152, 1.9869777]
+  precipitationRate: [0, 1.3347646] mol/m3/s
+  SI_calcite: [-0.49171892, 1.9869812]
+  precipitationRate: [0, 1.3348063] mol/m3/s
+Artefacts:
+0
+0.orig
+75
+3600
+4299.3162663
+7200
+8602.88457438076
+10800
+12896.14041611167
+14400
+16541.578455074647
+18000
+20116.485464052344
+21600
+23693.103370282941
+25200
+27271.447305259018
+28800
+30851.381554450702
+32400
+34432.747326767356
+36000
+38015.395580878285
+39600
+41599.193860247855
+43200
+45184.026503363057
+46800
+48769.792741098237
+50400
+52356.404644102011
+54000
+55943.785224510815
+57600
+59531.866808634717
+61200
+63120.589592366014
+64800
+66709.900806851598
+68400
+70299.75329301531
+72000
+73890.105028876482
+75600
+77480.91877351352
+79200
+81072.1580130847
+82800
+84663.795490755379
+86400
+86405

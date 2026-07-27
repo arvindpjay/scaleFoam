@@ -1,0 +1,98 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# W-05 profile runs: re-run wall + surface (kappa=2.0) saving
+# field data at 6h intervals for spatial profile extraction.
+# ============================================================
+
+KAPPA=2.0
+TEMP_MODELS="wall surface"
+
+echo "=== W-05 Profile Runs (kappa=$KAPPA) ==="
+
+# Check that Phase 1 exists
+if [ ! -d 5/fluid ]; then
+    echo "ERROR: Phase 1 time directory (5/) not found. Run Allrun first."
+    exit 1
+fi
+
+# Save Phase 1 state
+cp -r 5 phase1_save
+
+# Write cell centres (once) for post-processing
+echo "Writing cell centres..."
+source ${WM_PROJECT_DIR}/etc/bashrc 2>/dev/null
+postProcess -func writeCellCentres -region fluid -time 5 > /dev/null 2>&1
+# Copy to a safe location
+mkdir -p results/mesh
+cp 5/fluid/C[xyz] results/mesh/ 2>/dev/null
+# Also try Cx Cy Cz format
+cp 5/fluid/Cx results/mesh/ 2>/dev/null
+cp 5/fluid/Cy results/mesh/ 2>/dev/null
+cp 5/fluid/Cz results/mesh/ 2>/dev/null
+
+for TMODEL in $TEMP_MODELS; do
+    TAG="kappa_${KAPPA}_${TMODEL}"
+    echo ""
+    echo "========================================================"
+    echo "  kappaScale=$KAPPA, chemistryTemperature=$TMODEL"
+    echo "========================================================"
+
+    # Clean time directories except 0*, constant, system, phase1_save, results
+    find . -maxdepth 1 -regex './[0-9].*' ! -name '0' ! -name '0.orig' -exec rm -rf {} +
+    rm -rf processor*
+    cp -r phase1_save 5
+
+    # Set speciesProperties
+    cp speciesProperties.base constant/fluid/speciesProperties
+    echo "" >> constant/fluid/speciesProperties
+    echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+    echo "chemistryTemperature        ${TMODEL};" >> constant/fluid/speciesProperties
+    echo "kappaScale                  ${KAPPA};" >> constant/fluid/speciesProperties
+
+    # Set kappaScale in foulingAcceleration
+    foamDictionary system/controlDict -entry foulingAcceleration/kappaScale -set ${KAPPA}
+
+    # Configure Phase 2: write at 6h intervals
+    foamDictionary system/controlDict -entry endTime -set 86405
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry writeInterval -set 21600
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 10
+    foamDictionary system/controlDict -entry purgeWrite -set 0
+    foamDictionary system/controlDict -entry foulingAcceleration/writeInterval -set 21600
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    START=$(date +%s)
+    scaleFoam > log.scaleFoam.${TAG}_profiles 2>&1
+    END=$(date +%s)
+    ELAPSED=$((END - START))
+
+    if [ $? -ne 0 ]; then
+        echo "ERROR: $TAG failed"
+        continue
+    fi
+
+    echo "$TAG complete. Wall-clock: ${ELAPSED} s"
+
+    # Save field data per variant
+    mkdir -p results/${TAG}_fields
+    for TD in 21600 43200 64800 86400 86405; do
+        if [ -d "$TD/fluid" ]; then
+            mkdir -p results/${TAG}_fields/${TD}
+            cp ${TD}/fluid/scaleThickness results/${TAG}_fields/${TD}/
+            cp ${TD}/fluid/T results/${TAG}_fields/${TD}/
+            cp ${TD}/fluid/precipitationRate results/${TAG}_fields/${TD}/
+            cp ${TD}/fluid/SI_calcite results/${TAG}_fields/${TD}/ 2>/dev/null
+        fi
+    done
+    echo "  Fields saved to results/${TAG}_fields/"
+done
+
+rm -rf phase1_save
+
+echo ""
+echo "=== Profile Runs Complete ==="
+echo "Run: python3 plot_profiles.py"

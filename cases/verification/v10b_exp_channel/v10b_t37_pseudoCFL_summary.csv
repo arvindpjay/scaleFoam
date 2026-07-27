@@ -1,0 +1,3 @@
+case,time,mass_kg,x_peak_mm,h_peak_nm
+brute,3605,4.091611e-07,0.476,4409.213
+accel,3600,4.014396e-07,0.476,4352.618

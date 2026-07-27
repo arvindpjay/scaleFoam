@@ -1,0 +1,5 @@
+tag,splitting,N_couple,scale_nm,clock_s,error_pct
+snia_n01,SNIA,1,384.0,231,0.00
+strang_n01,Strang,1,385.1,229,0.27
+snia_n10,SNIA,10,374.0,46,2.62
+strang_n10,Strang,10,374.1,46,2.59

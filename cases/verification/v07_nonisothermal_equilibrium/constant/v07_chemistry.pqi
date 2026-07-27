@@ -1,0 +1,31 @@
+# V-07: Non-isothermal equilibrium verification
+# Solution equilibrated with calcite at T_in = 26.85 degC
+# EQUILIBRIUM_PHASES active — calcite precipitation/dissolution at local T
+# At higher T: Ksp drops, excess Ca/CO3 precipitates -> lower Ca near hot wall
+
+SOLUTION 1  Inlet/initial solution at 26.85 degC
+    temp        26.85
+    pressure    1.0
+    pH          7.0  charge
+    units       mmol/kgw
+    Ca          3.5
+    C(4)        3.5  as HCO3
+    Na          3.5
+    Cl          3.5
+END
+
+EQUILIBRIUM_PHASES 1
+    Calcite     0.0   0.0
+END
+
+SELECTED_OUTPUT 1
+    -reset          false
+    -si             Calcite
+    -totals         Ca  C(4)
+END
+
+USER_PUNCH 1
+    -headings   Omega   pH_out
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+END

@@ -1,0 +1,52 @@
+# PHREEQC standalone 1D transport reference for W-01 validation
+# Run with: phreeqc phreeqc_reference.pqi phreeqc.dat phreeqc_reference.out
+
+SOLUTION 0    CaCl2 inlet
+    temp      25.0
+    pH        7.0  charge
+    units     mmol/kgw
+    Ca        5.0
+    C(4)      0.01
+    Na        0.01
+    Cl        10.0
+END
+
+SOLUTION 1-40    NaHCO3 domain
+    temp      25.0
+    pH        8.3  charge
+    units     mmol/kgw
+    Ca        0.01
+    C(4)      10.0 as HCO3
+    Na        10.0
+    Cl        0.01
+END
+
+EQUILIBRIUM_PHASES 1-40
+    Calcite   0.0   0.0
+END
+
+SELECTED_OUTPUT
+    -file           phreeqc_reference.csv
+    -reset          false
+    -distance       true
+    -time           true
+    -solution
+    -step
+    -pH
+    -si             Calcite
+    -totals         Ca  C(4)  Na  Cl
+
+TRANSPORT
+    -cells          40
+    -shifts         100
+    -time_step      10
+    -flow_direction forward
+    -boundary_conditions flux  flux
+    -lengths        0.025
+    -dispersivities 0.0
+    -diffusion_coefficient 1e-9
+    -punch_cells    1-40
+    -punch_frequency 20
+    -print_cells    1-40
+    -print_frequency 100
+END

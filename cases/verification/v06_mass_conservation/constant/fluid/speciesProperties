@@ -1,0 +1,40 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+species (C_Ca C_C4 C_Na C_Cl);
+
+// PhreeqcRM configuration
+phreeqcDatabase         "phreeqc.dat";
+phreeqcInputFile        "scaleFoam_chemistry.pqi";
+phreeqcThreads          1;
+phreeqcInitialSolution  1;
+phreeqcInitialEquilibrium  1;
+
+C_Ca
+{
+    D               D [0 2 -1 0 0 0 0] 1e-9;
+    phreeqcName     Ca;
+}
+
+C_C4
+{
+    D               D [0 2 -1 0 0 0 0] 1e-9;
+    phreeqcName     C;
+}
+
+C_Na
+{
+    D               D [0 2 -1 0 0 0 0] 1e-9;
+    phreeqcName     Na;
+}
+
+C_Cl
+{
+    D               D [0 2 -1 0 0 0 0] 1e-9;
+    phreeqcName     Cl;
+}

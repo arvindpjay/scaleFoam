@@ -1,0 +1,125 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# V-10 single test: Re=400, T_surface=70°C (343 K)
+# ============================================================
+
+RE=400
+T_SURF=343
+# Dh = 2*H = 0.008 m, nu = 8.917e-7 m²/s (water 25°C)
+U_INLET=$(python3 -c "print(f'{$RE * 8.917e-7 / 0.008:.6f}')")
+echo "=== V-10 single test: Re=$RE, T_surface=$(($T_SURF-273))°C, U=$U_INLET m/s ==="
+
+# --- Mesh ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+# Clean up region fields
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Copy physics files
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+# Set BCs
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# Copy chemistry files
+cp ../../../chemistry/phreeqc.dat constant/
+cp v10_fouling.pqi constant/
+
+# --- Get first cell height for a_v ---
+echo "Computing first cell height..."
+postProcess -func writeCellCentres -region fluid -time 0 > /dev/null 2>&1
+DY1=$(python3 -c "
+import re
+with open('0/fluid/Cy') as f: txt = f.read()
+m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(', txt)
+start = m.end()
+end = txt.find(')', start)
+vals = [float(x) for x in txt[start:end].split()]
+dy1 = min(vals) * 2  # cell centre to face = dy1/2, so face-to-face = 2*min(Cy)
+print(f'{dy1:.6e}')
+")
+AV=$(python3 -c "print(f'{1.0 / $DY1:.0f}')")
+echo "First cell height: $DY1 m, a_v = $AV 1/m"
+
+# Set speciesProperties with correct a_v
+cp speciesProperties.base constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+# Update PARM(4) in pqi with correct a_v
+sed -i "s/-parms  1.366  48000  2  80000/-parms  1.366  48000  2  $AV/" constant/v10_fouling.pqi
+
+# --- Set per-case parameters ---
+# Inlet velocity
+foamDictionary 0/fluid/U -entry boundaryField/inlet/value -set "uniform ($U_INLET 0 0)"
+
+# Coupon temperature
+foamDictionary 0/solid/T -entry boundaryField/couponBottom/value -set "uniform $T_SURF"
+
+# --- Phase 1: Flow development (0 to 5 s) ---
+echo ""
+echo "=== Phase 1: Flow development (0 to 5 s) ==="
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.01
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase1 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 1 failed (exit code $RC)"
+    tail -20 log.scaleFoam.phase1
+    exit 1
+fi
+echo "Phase 1 complete. Wall-clock: $((END-START)) s"
+
+# Check for scale output
+grep -c "scaleThickness" log.scaleFoam.phase1
+
+# --- Phase 2: Frozen flow + foulingPseudoCFL (5 to 3605 s = 1 h) ---
+echo ""
+echo "=== Phase 2: Frozen flow + foulingPseudoCFL (5 to 3605 s) ==="
+foamDictionary system/controlDict -entry endTime -set 3605
+foamDictionary system/controlDict -entry deltaT -set 0.05
+foamDictionary system/controlDict -entry writeInterval -set 3600
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 5
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 2 failed (exit code $RC)"
+    tail -30 log.scaleFoam.phase2
+    exit 1
+fi
+echo "Phase 2 complete. Wall-clock: $((END-START)) s"
+
+# --- Summary ---
+echo ""
+echo "=== Results ==="
+grep "scaleThickness" log.scaleFoam.phase2 | tail -3
+grep "precipitationRate" log.scaleFoam.phase2 | tail -1
+grep "SI_calcite" log.scaleFoam.phase2 | tail -1
+echo ""
+echo "=== V-10 single test complete ==="

@@ -1,0 +1,36 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+T
+{
+    boundaryField
+    {
+        heatedWall
+        {
+            type            fixedValue;
+            value           uniform 323;
+        }
+        solidInlet
+        {
+            type            zeroGradient;
+        }
+        solidOutlet
+        {
+            type            zeroGradient;
+        }
+        "solid_to_fluid"
+        {
+            type            fixedValue;
+            value           uniform 323;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

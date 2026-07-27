@@ -1,0 +1,17 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# Create mesh
+runApplication blockMesh
+
+# Move mesh to fluid region
+mkdir -p constant/fluid
+cp -r constant/polyMesh constant/fluid/polyMesh
+
+# Copy PHREEQC files to constant/
+cp ../../../chemistry/phreeqc.dat constant/
+cp ../../../chemistry/scaleFoam_chemistry.pqi constant/
+
+# Run solver
+runApplication scaleFoam

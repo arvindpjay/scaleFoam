@@ -1,0 +1,2 @@
+  scaleThickness on fluid_to_solid: [0, 3.840426e-07] m
+ExecutionTime = 879.79 s  ClockTime = 231 s

@@ -1,0 +1,239 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+U
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform (0.0106 0 0);
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            noSlip;
+        }
+        "fluid_to_solid"
+        {
+            type            noSlip;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+T
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 303;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            compressible::turbulentTemperatureCoupledBaffleMixed;
+            Tnbr            T;
+            kappaMethod     fluidThermo;
+            value           uniform 303;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p_rgh
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            zeroGradient;
+        }
+        outlet
+        {
+            type            fixedValue;
+            value           uniform 1e5;
+        }
+        top
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        outlet
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        top
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 3.4;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_C4
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 5.95;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 5.95;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 6.8;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

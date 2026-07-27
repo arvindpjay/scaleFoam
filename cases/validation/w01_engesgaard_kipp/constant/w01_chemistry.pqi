@@ -1,0 +1,44 @@
+# W-01 Engesgaard-Kipp style benchmark: CaCl2 displacing NaHCO3
+# Calcite precipitation at the mixing front
+
+# SOLUTION 0: Inlet — CaCl2 solution (no alkalinity)
+SOLUTION 0    CaCl2 inlet
+    temp      25.0
+    pH        7.0  charge
+    units     mmol/kgw
+    Ca        5.0
+    C(4)      0.01
+    Na        0.01
+    Cl        10.0
+END
+
+# SOLUTION 1: Initial domain — NaHCO3 solution (no Ca)
+SOLUTION 1    NaHCO3 domain
+    temp      25.0
+    pH        8.3  charge
+    units     mmol/kgw
+    Ca        0.01
+    C(4)      10.0 as HCO3
+    Na        10.0
+    Cl        0.01
+END
+
+# EQUILIBRIUM_PHASES 1: Calcite allowed to precipitate
+EQUILIBRIUM_PHASES 1
+    Calcite   0.0   0.0
+END
+
+# SELECTED_OUTPUT 1: Diagnostic fields
+SELECTED_OUTPUT 1
+    -reset        false
+    -si           Calcite
+    -totals       Ca  C(4)
+END
+
+# USER_PUNCH 1: Derived quantities
+USER_PUNCH 1
+    -headings   Omega  delta_m_calcite  pH_out
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH EQUI("Calcite")
+    30  PUNCH -LA("H+")
+END

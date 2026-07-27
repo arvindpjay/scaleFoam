@@ -1,0 +1,221 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// Fluid-region BCs for V-10b.
+// entryWall/exitWall: adiabatic no-slip walls (no solid behind them)
+// fluid_to_solid: CHT coupling to coupon via scaleResistanceCoupledMixed.
+// Inlet U / T / species values are set per-case by Allrun_matrix.
+
+U
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform (0.03 0 0);     // overwritten per Re
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top          { type noSlip; }
+        entryWall    { type noSlip; }
+        exitWall     { type noSlip; }
+        "fluid_to_solid"   { type noSlip; }
+        frontAndBack { type empty;  }
+    }
+}
+
+T
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 343;           // overwritten per T_bulk
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top          { type zeroGradient; }
+        entryWall    { type zeroGradient; }
+        exitWall     { type zeroGradient; }
+        "fluid_to_solid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      2.19;
+            kappaMethod     fluidThermo;
+            value           uniform 343;
+        }
+        frontAndBack { type empty; }
+    }
+}
+
+p_rgh
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            zeroGradient;
+        }
+        outlet
+        {
+            type            fixedValue;
+            value           uniform 1e5;
+        }
+        top          { type fixedFluxPressure; value uniform 1e5; }
+        entryWall    { type fixedFluxPressure; value uniform 1e5; }
+        exitWall     { type fixedFluxPressure; value uniform 1e5; }
+        "fluid_to_solid" { type fixedFluxPressure; value uniform 1e5; }
+        frontAndBack { type empty; }
+    }
+}
+
+p
+{
+    boundaryField
+    {
+        inlet    { type calculated; value uniform 1e5; }
+        outlet   { type calculated; value uniform 1e5; }
+        top      { type calculated; value uniform 1e5; }
+        entryWall { type calculated; value uniform 1e5; }
+        exitWall  { type calculated; value uniform 1e5; }
+        "fluid_to_solid" { type calculated; value uniform 1e5; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet    { type fixedValue; value uniform 1.5; }
+        outlet   { type zeroGradient; }
+        top      { type zeroGradient; }
+        entryWall { type zeroGradient; }
+        exitWall  { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_C4
+{
+    boundaryField
+    {
+        inlet    { type fixedValue; value uniform 7.0; }
+        outlet   { type zeroGradient; }
+        top      { type zeroGradient; }
+        entryWall { type zeroGradient; }
+        exitWall  { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        inlet    { type fixedValue; value uniform 7.0; }
+        outlet   { type zeroGradient; }
+        top      { type zeroGradient; }
+        entryWall { type zeroGradient; }
+        exitWall  { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        inlet    { type fixedValue; value uniform 7.0; }
+        outlet   { type zeroGradient; }
+        top      { type zeroGradient; }
+        entryWall { type zeroGradient; }
+        exitWall  { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+// --- Turbulence fields (kOmegaSST, low-Re treatment) -----------------------
+//     Inlet values chosen at ~5% turbulence intensity for U=0.244 m/s (Re=6000);
+//     wall functions on all solid walls (top, entryWall, exitWall, fluid_to_solid).
+
+k
+{
+    boundaryField
+    {
+        inlet    { type fixedValue;     value uniform 2.5e-4; }
+        outlet   { type zeroGradient; }
+        top          { type kLowReWallFunction; value uniform 2.5e-4; }
+        entryWall    { type kLowReWallFunction; value uniform 2.5e-4; }
+        exitWall     { type kLowReWallFunction; value uniform 2.5e-4; }
+        "fluid_to_solid" { type kLowReWallFunction; value uniform 2.5e-4; }
+        frontAndBack { type empty; }
+    }
+}
+
+omega
+{
+    boundaryField
+    {
+        inlet    { type fixedValue;     value uniform 40.0; }
+        outlet   { type zeroGradient; }
+        top          { type omegaWallFunction; value uniform 40.0; }
+        entryWall    { type omegaWallFunction; value uniform 40.0; }
+        exitWall     { type omegaWallFunction; value uniform 40.0; }
+        "fluid_to_solid" { type omegaWallFunction; value uniform 40.0; }
+        frontAndBack { type empty; }
+    }
+}
+
+nut
+{
+    boundaryField
+    {
+        inlet    { type calculated; value uniform 0; }
+        outlet   { type calculated; value uniform 0; }
+        top          { type nutLowReWallFunction; value uniform 0; }
+        entryWall    { type nutLowReWallFunction; value uniform 0; }
+        exitWall     { type nutLowReWallFunction; value uniform 0; }
+        "fluid_to_solid" { type nutLowReWallFunction; value uniform 0; }
+        frontAndBack { type empty; }
+    }
+}
+
+alphat
+{
+    boundaryField
+    {
+        inlet    { type calculated; value uniform 0; }
+        outlet   { type calculated; value uniform 0; }
+        top          { type compressible::alphatWallFunction; Prt 0.85; value uniform 0; }
+        entryWall    { type compressible::alphatWallFunction; Prt 0.85; value uniform 0; }
+        exitWall     { type compressible::alphatWallFunction; Prt 0.85; value uniform 0; }
+        "fluid_to_solid" { type compressible::alphatWallFunction; Prt 0.85; value uniform 0; }
+        frontAndBack { type empty; }
+    }
+}
+
+// ************************************************************************* //

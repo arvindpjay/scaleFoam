@@ -1,0 +1,129 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// V-09: Dissolving wall (Leveque mass transfer verification)
+//   Fluid:    0 < y < 0.015 m  (15 mm channel height)
+//   Solid:   -0.002 < y < 0    (2 mm substrate)
+//   Length:   0 < x < 0.2 m    (200 mm)
+//
+// Wall-refined mesh: Dy1 ~ 42 um at y=0, expansion ratio 30 in y
+
+scale   1;
+
+// y-coordinates
+yBot    -0.002;     // bottom of solid
+yInt     0;         // solid-fluid interface
+yTop     0.015;     // top of channel
+
+// x-coordinates
+xIn      0;
+xOut     0.2;
+
+// z-coordinates (2D)
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    // Bottom face (z = 0)
+    ($xIn  $yBot $zFront)   // 0
+    ($xOut $yBot $zFront)   // 1
+    ($xOut $yInt $zFront)   // 2
+    ($xIn  $yInt $zFront)   // 3
+    ($xOut $yTop $zFront)   // 4
+    ($xIn  $yTop $zFront)   // 5
+
+    // Back face (z = 0.001)
+    ($xIn  $yBot $zBack)    // 6
+    ($xOut $yBot $zBack)    // 7
+    ($xOut $yInt $zBack)    // 8
+    ($xIn  $yInt $zBack)    // 9
+    ($xOut $yTop $zBack)    // 10
+    ($xIn  $yTop $zBack)    // 11
+);
+
+blocks
+(
+    // Solid: 100 x 5
+    hex (0 1 2 3 6 7 8 9) (100 5 1) simpleGrading (1 1 1)
+
+    // Fluid: 100 x 60, wall-refined (expansion ratio 5: finest at y=0)
+    hex (3 2 4 5 9 8 10 11) (100 60 1)
+    simpleGrading (1 5 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (3 9 11 5)   // fluid inlet
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (2 4 10 8)   // fluid outlet
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (5 11 10 4)  // top wall of channel
+        );
+    }
+    heatedWall
+    {
+        type wall;
+        faces
+        (
+            (0 1 7 6)    // bottom of solid
+        );
+    }
+    solidInlet
+    {
+        type wall;
+        faces
+        (
+            (0 6 9 3)    // solid left end
+        );
+    }
+    solidOutlet
+    {
+        type wall;
+        faces
+        (
+            (1 2 8 7)    // solid right end
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 2 1)    // solid front
+            (3 5 4 2)    // fluid front
+            (6 7 8 9)    // solid back
+            (9 8 10 11)  // fluid back
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

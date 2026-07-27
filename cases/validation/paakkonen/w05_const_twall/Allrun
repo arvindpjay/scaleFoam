@@ -1,0 +1,131 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# W-05: Constant T_wall — complete the 2x2 behavior matrix
+#
+# Same Paakkonen geometry as W-04 but with fixedValue T=323 K
+# at the heated wall instead of CHT coupling (no solid conduction,
+# no scaleResistanceCoupledMixed).
+#
+# Sweep: kappaScale (0.5, 1.0, 2.0) x chemistryTemperature (wall, surface)
+# = 6 runs at 86,400 s with foulingPseudoCFL acceleration
+#
+# Expected behavior (2x2 matrix, bottom row):
+#   wall mode:    T_chem = T_wall = const  -> linear growth
+#   surface mode: T_chem = T_wall - q''*delta/kappa -> asymptotic
+# ============================================================
+
+KAPPA_VALUES="0.5 1.0 2.0"
+TEMP_MODELS="wall surface"
+
+echo "=== W-05: Constant T_wall (323 K) — 2x2 matrix completion ==="
+echo "kappaScale: $KAPPA_VALUES W/(mK)"
+echo "chemistryTemperature: $TEMP_MODELS"
+echo "foulingPseudoCFL enabled, 86400 s production"
+echo ""
+
+# --- Mesh setup (once) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Copy physics files to constant regions
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/
+
+# Base speciesProperties
+cp speciesProperties.base constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+# --- Phase 1: Flow development (0 to 5 s) — shared ---
+echo "=== Phase 1: Flow development (0 to 5 s) ==="
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then echo "ERROR: Phase 1 failed"; exit 1; fi
+echo "Phase 1 complete."
+cp -r 5 phase1_save
+
+# --- Phase 2: Parametric sweep ---
+for TMODEL in $TEMP_MODELS; do
+    for KAPPA in $KAPPA_VALUES; do
+        TAG="kappa_${KAPPA}_${TMODEL}"
+        echo ""
+        echo "========================================================"
+        echo "  kappaScale=$KAPPA, chemistryTemperature=$TMODEL"
+        echo "========================================================"
+
+        # Clean all time directories except 0*, constant, system, phase1_save
+        find . -maxdepth 1 -regex './[0-9].*' ! -name '0' ! -name '0.orig' -exec rm -rf {} +
+        rm -rf processor*
+        cp -r phase1_save 5
+
+        # Set chemistryTemperature and kappaScale in speciesProperties
+        cp speciesProperties.base constant/fluid/speciesProperties
+        echo "" >> constant/fluid/speciesProperties
+        echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+        echo "chemistryTemperature        ${TMODEL};" >> constant/fluid/speciesProperties
+        echo "kappaScale                  ${KAPPA};" >> constant/fluid/speciesProperties
+
+        # Set kappaScale in foulingAcceleration (controlDict)
+        foamDictionary system/controlDict -entry foulingAcceleration/kappaScale -set ${KAPPA}
+
+        # Configure Phase 2 with foulingPseudoCFL
+        foamDictionary system/controlDict -entry endTime -set 86405
+        foamDictionary system/controlDict -entry deltaT -set 0.1
+        foamDictionary system/controlDict -entry writeInterval -set 86400
+        foamDictionary system/controlDict -entry startFrom -set latestTime
+        foamDictionary system/controlDict -entry chemistryInterval -set 10
+        foamDictionary system/controlDict -entry purgeWrite -set 0
+        foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+        START=$(date +%s)
+        scaleFoam > log.scaleFoam.${TAG} 2>&1
+        END=$(date +%s)
+        ELAPSED=$((END - START))
+
+        if [ $? -ne 0 ]; then
+            echo "ERROR: $TAG failed"
+            continue
+        fi
+
+        echo "$TAG complete. Wall-clock: ${ELAPSED} s"
+
+        # Save results
+        mkdir -p results/${TAG}
+        cp log.scaleFoam.${TAG} results/${TAG}/
+
+        # Extract final scale thickness
+        SCALE=$(grep "scaleThickness" log.scaleFoam.${TAG} | tail -1 | grep -oP '[0-9.e+-]+(?=\] m)')
+        echo "  Final max scaleThickness: $SCALE m"
+    done
+done
+
+rm -rf phase1_save
+
+echo ""
+echo "=== W-05 Constant T_wall Complete ==="
+echo "Results in: results/*/"
+echo "Run: python3 post.py"

@@ -1,0 +1,78 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      sampleDict;
+}
+
+type            sets;
+libs            ("libsampling.so");
+interpolationScheme cellPoint;
+
+setFormat       raw;
+
+fields          ( U );
+
+// Sample horizontal lines along the full channel at several wall-normal offsets.
+// y_first_cell_centroid (grading 30, 40 cells, H=5.08e-3) ~ 6.2e-6 m.
+sets
+(
+    // Near-wall line (first-cell centroid-ish) — for wall shear proxy
+    nearWall
+    {
+        type            midPoint;
+        axis            x;
+        start           (0.0001   6.2e-6  0.0005);
+        end             (0.21586  6.2e-6  0.0005);
+        nPoints         500;
+    }
+
+    // Second cell — for a finite-difference S estimate
+    secondCell
+    {
+        type            midPoint;
+        axis            x;
+        start           (0.0001   2.0e-5  0.0005);
+        end             (0.21586  2.0e-5  0.0005);
+        nPoints         500;
+    }
+
+    // Channel centerline — for entry-length / U_FD check
+    centerline
+    {
+        type            midPoint;
+        axis            x;
+        start           (0.0001   0.00254 0.0005);
+        end             (0.21586  0.00254 0.0005);
+        nPoints         500;
+    }
+
+    // Cross-sections at coupon entry and mid-coupon
+    xsec_coupon_in
+    {
+        type            midPoint;
+        axis            y;
+        start           (0.0762   0.0     0.0005);
+        end             (0.0762   0.00508 0.0005);
+        nPoints         200;
+    }
+
+    xsec_coupon_mid
+    {
+        type            midPoint;
+        axis            y;
+        start           (0.1143   0.0     0.0005);
+        end             (0.1143   0.00508 0.0005);
+        nPoints         200;
+    }
+);
+
+// ************************************************************************* //

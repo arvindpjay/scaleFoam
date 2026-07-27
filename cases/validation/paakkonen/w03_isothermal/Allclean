@@ -1,0 +1,11 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf 0
+rm -rf constant/fluid/polyMesh constant/solid/polyMesh
+rm -rf constant/phreeqc.dat constant/w03_kinetics.pqi
+rm -f conservationCheck_*.dat
+rm -f log.scaleFoam.phase1 log.scaleFoam.phase2
+rm -f w03_*.png

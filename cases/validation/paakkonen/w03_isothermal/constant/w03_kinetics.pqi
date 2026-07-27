@@ -1,0 +1,52 @@
+# W-03 Paakkonen isothermal validation: physical kinetic parameters
+# Uses Plummer et al. (1978) calcite rate law from phreeqc.dat RATES section.
+# PARM(1) = 2e4 cm2/mol (physical reactive surface area)
+# m0 = 0.01 mol (physical initial calcite mass)
+# Chemistry matches Paakkonen (2015): CaCl2 + NaHCO3 synthetic hard water
+
+# SOLUTION 0: Boundary condition (inlet)
+SOLUTION 0    Inlet / boundary condition
+    temp      30.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.40
+    C(4)      5.95 as HCO3
+    Na        5.95
+    Cl        6.80
+END
+
+# SOLUTION 1: Synthetic hard water (domain initial condition)
+SOLUTION 1    Synthetic hard water
+    temp      30.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.40
+    C(4)      5.95 as HCO3
+    Na        5.95
+    Cl        6.80
+END
+
+# KINETICS 1: Calcite precipitation — physical parameters
+KINETICS 1
+    Calcite
+        -tol    1e-8
+        -m0     0.01
+        -m      0.01
+        -parms  20  0
+END
+
+# SELECTED_OUTPUT 1: Diagnostic fields
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+# USER_PUNCH 1: Derived quantities
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

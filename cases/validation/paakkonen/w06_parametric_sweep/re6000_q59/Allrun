@@ -1,0 +1,74 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# W-06f: Paakkonen Re=6000 q=59 parametric run
+#
+# Cross-validation: same A_r=1.366 as W-03t, q'' increased to 59 kW/m2
+# Tests whether scaleFoam predicts correct rate reduction with Re
+# driven by T_wall drop (retrograde solubility via PhreeqcRM).
+#   - A_r = 1.366 (unchanged)
+#   - Re = 6000, U_in = 0.127 m/s
+#   - q'' = 49 kW/m2 (same as calibration)
+#   - chemistryLayers 5, phreeqcThreads 4
+#   - Phase 1 dt=0.005
+# ============================================================
+
+echo "=== W-06f: Paakkonen Re=6000 q=59 parametric run ==="
+echo "A_r=1.366 (unchanged), Re=6000 (U=0.127 m/s), q''=59 kW/m2, chemistryLayers 5"
+echo ""
+
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/
+
+echo ""
+echo "=== Phase 1: Flow development (0 to 5 s, dt=0.0025) ==="
+foamDictionary system/controlDict -entry endTime   -set 5
+foamDictionary system/controlDict -entry deltaT    -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 10
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+[ $? -ne 0 ] && { echo "ERROR: Phase 1 failed"; exit 1; }
+echo "Phase 1 complete."
+
+echo ""
+echo "=== Phase 2: Frozen flow + chemistryLayers 5 (5 to 86405 s, dt=0.1, N=10) ==="
+foamDictionary system/controlDict -entry endTime   -set 86405
+foamDictionary system/controlDict -entry deltaT    -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set 21600
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 10
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+echo "chemistryLayers=5 | A_r=1.366 | Re=6000"
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase2 2>&1
+END=$(date +%s)
+ELAPSED=$((END - START))
+[ $? -ne 0 ] && { echo "ERROR: Phase 2 failed"; exit 1; }
+
+echo "Phase 2 complete. Wall-clock: ${ELAPSED} s"
+echo ""
+echo "=== Production Summary ==="
+NSTEPS=$(grep -c "^Time = " log.scaleFoam.phase2 2>/dev/null || echo 0)
+echo "Timesteps: $NSTEPS | Wall-clock: ${ELAPSED} s"
+grep "Chemistry zone:" log.scaleFoam.phase2 | head -1
+tail -10 log.scaleFoam.phase2 | grep -E "scaleThickness|precipitationRate|SI_calcite"
+echo ""
+echo "=== W-06a run complete ==="

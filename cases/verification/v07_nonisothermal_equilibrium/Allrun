@@ -1,0 +1,36 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# Create mesh
+runApplication blockMesh
+
+# Create cell zones for fluid/solid
+runApplication topoSet
+
+# Restore initial fields from 0.orig
+restore0Dir
+
+# Split into regions
+runApplication splitMeshRegions -cellZones -overwrite
+
+# Remove fluid-only fields from solid region
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Set boundary conditions
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# Copy PHREEQC files to constant/
+cp ../../../chemistry/phreeqc.dat constant/
+
+# Run solver
+runApplication scaleFoam
+
+# Generate cell centres for post-processing
+runApplication -s writeCellCentres postProcess -func writeCellCentres -region fluid
+
+# Post-process
+python3 post.py
+python3 plot.py

@@ -1,0 +1,123 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# w03t_recal_dt: A_r Recalibration with D(T)
+#
+# Transport model locked: D(T) + Sct=0.7 + Ny=80
+# Tests: A_r = 2.6, 5.0, 10.0 to find transport ceiling
+# Base: s03_sct_sensitivity (same mesh/geometry as w03t_recalibrated)
+# Phase 1 (flow) shared; Phase 2 (500s) per A_r value.
+# ============================================================
+
+AR_VALUES="1.366 2.6 5.0 10.0"
+
+echo "=== A_r Recalibration with D(T) ==="
+echo "A_r values: $AR_VALUES"
+echo "D(T) enabled, Sct=0.7, chemistryLayers 5, Ny=80"
+echo ""
+
+# --- Mesh setup (once) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Copy physics files to constant regions
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../chemistry/phreeqc.dat constant/
+
+# --- Phase 1: Flow development (0 to 5s) ---
+echo ""
+echo "=== Phase 1: Flow development (0 to 5 s) ==="
+
+# Write speciesProperties (Sct=0.7, D(T), chemistryLayers 5)
+sed 's/^Sct.*/Sct                         0.7;/' speciesProperties.base > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+# Use baseline A_r for Phase 1 (doesn't matter — flow only)
+sed "s/-parms  .*/-parms  1.366  48000  2  58548/" w03_fouling.pqi > constant/w03_fouling.pqi
+
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+# Save Phase 1 endpoint for reuse
+cp -r 5 5.phase1
+
+# --- Phase 2: Parametric runs (5 to 505s) per A_r ---
+for AR in $AR_VALUES; do
+    echo ""
+    echo "=== Phase 2: A_r = $AR (5 to 505 s, frozenFlow, dt=0.1) ==="
+
+    # Clean previous run, restore Phase 1 endpoint
+    rm -rf 5 505
+    cp -r 5.phase1 5
+
+    # Write .pqi with this A_r
+    sed "s/-parms  .*/-parms  $AR  48000  2  58548/" w03_fouling.pqi > constant/w03_fouling.pqi
+
+    # speciesProperties unchanged (Sct=0.7, D(T), chemistryLayers 5)
+
+    # Configure Phase 2
+    foamDictionary system/controlDict -entry endTime -set 505
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry writeInterval -set 500
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 10
+    foamDictionary system/controlDict -entry purgeWrite -set 0
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    START=$(date +%s)
+    scaleFoam > log.scaleFoam.ar_${AR} 2>&1
+    END=$(date +%s)
+    ELAPSED=$((END - START))
+
+    if [ $? -ne 0 ]; then
+        echo "ERROR: A_r=$AR run failed"
+        continue
+    fi
+
+    echo "A_r=$AR complete. Wall-clock: ${ELAPSED} s"
+
+    # Save results
+    mkdir -p results/ar_${AR}
+    cp log.scaleFoam.ar_${AR} results/ar_${AR}/
+    [ -d 505 ] && cp -r 505 results/ar_${AR}/
+
+    # Extract summary
+    echo "--- Summary for A_r=$AR ---"
+    tail -20 log.scaleFoam.ar_${AR} | grep -E "scaleThickness|precipitationRate|SI_calcite"
+done
+
+# Clean up
+rm -rf 5.phase1
+
+echo ""
+echo "=== A_r Recalibration Complete ==="
+echo "Results in: results/ar_*/"
+echo "Run: python3 post.py"

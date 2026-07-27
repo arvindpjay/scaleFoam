@@ -1,0 +1,95 @@
+==============================================================
+ V-10b single:  Re=6000   T_bulk=343 K (69.9 C)   q''=52.0 kW/m^2
+                U_inlet=0.065039 m/s   gradT=3250.000 K/m   end=86400 s
+==============================================================
+Running blockMesh on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca25
+Running topoSet on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca25
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca25
+Running changeDictionary on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca25
+Running changeDictionary on /home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re6000_q52_T70_turb_Lext_H075_Ca25
+Computing first-cell height for a_v...
+   Delta y_1 = 5.470354e-05 m  ->  a_v = 18280 1/m
+internalField   uniform ( 0.065039 0 0 );
+value           uniform ( 0.065039 0 0 );
+value           uniform 343;
+gradient        uniform 3250;
+
+=== Phase 1: flow development  (0..75 s, no chemistry) ===
+endTime         75;
+deltaT          0.01;
+writeInterval   75;
+startFrom       startTime;
+chemistryInterval 1;
+enabled         false;
+frozenFlow      false;
+Phase 1 complete.  wall-time = 1016 s
+
+=== Phase 2: frozen flow + foulingPseudoCFL  (5..86400 s) ===
+endTime         86405;
+deltaT          0.05;
+writeInterval   3600;
+startFrom       latestTime;
+chemistryInterval 5;
+enabled         true;
+frozenFlow      true;
+Phase 2 complete.  wall-time = 102 s
+
+=== Summary ===
+  precipitationRate: [0, 0.022105834] mol/m3/s
+  SI_calcite: [-1.3591303, 1.0017438]
+  precipitationRate: [0, 0.022106377] mol/m3/s
+  SI_calcite: [-1.3591302, 1.0017443]
+  precipitationRate: [0, 0.022106906] mol/m3/s
+Artefacts:
+0
+0.orig
+75
+3600
+7200
+7200.05
+10800
+10800.05
+14400
+14400.05
+18000
+18000.05
+21600
+21600.05
+25200
+25200.05
+28800
+28800.05
+32400
+32400.05
+36000
+36000.05
+39600
+39600.05
+43200
+43200.05
+46800
+46800.05
+50400
+50400.05
+54000
+54000.05
+57600
+57600.05
+61200
+61200.05
+64800
+64800.05
+68400
+68400.05
+72000
+72000.05
+75600
+75600.05
+79200
+79200.05
+82800
+82800.05
+86400
+86400.05
+86405

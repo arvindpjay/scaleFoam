@@ -1,0 +1,29 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      C_Ca;
+}
+
+// Species concentration (mol/m^3), matching PHREEQC SOLUTION 1 initial water.
+// Inlet value is reset by changeDictionary; internalField seeds the domain.
+dimensions      [0 -3 0 0 1 0 0];
+
+internalField   uniform 1.5;
+
+boundaryField
+{
+    ".*"
+    {
+        type            zeroGradient;
+    }
+}
+// ************************************************************************* //

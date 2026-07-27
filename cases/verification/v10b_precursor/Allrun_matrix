@@ -1,0 +1,46 @@
+#!/bin/bash
+# V-10b precursor matrix: run simpleFoam at 3 Re values (367, 735, 1100).
+# Water at T_bulk = 70 C:  nu = 4.13e-7 m^2/s, D_h = 0.01016 m.
+# U_inlet = Re * nu / D_h.
+
+set -e
+cd "${0%/*}" || exit 1
+
+# Reynolds number -> inlet velocity (m/s), consistent to 5 significant figures.
+declare -A UINLET=( \
+    ["367"]="0.014918" \
+    ["735"]="0.029881" \
+    ["1100"]="0.044721" \
+)
+
+for Re in 367 735 1100; do
+    CASE="matrix/re${Re}"
+    U="${UINLET[$Re]}"
+    echo "================================================================="
+    echo " Re = ${Re}   U_inlet = ${U} m/s   ->  ${CASE}"
+    echo "================================================================="
+
+    rm -rf "${CASE}"
+    mkdir -p "${CASE}"
+    cp -r base/0.orig "${CASE}/0"
+    cp -r base/constant base/system "${CASE}/"
+
+    # Patch inlet velocity
+    sed -i "s/__U_INLET__/${U}/g" "${CASE}/0/U"
+
+    # Mesh + solve
+    (
+        cd "${CASE}"
+        blockMesh           > log.blockMesh 2>&1
+        checkMesh -allTopology -allGeometry > log.checkMesh 2>&1 || true
+        simpleFoam          > log.simpleFoam 2>&1
+    )
+
+    # Grab final time
+    FINAL=$(ls -d "${CASE}"/[0-9]* 2>/dev/null | grep -E '/[0-9]+$' | sort -n | tail -1)
+    echo "   finished: last write = ${FINAL}"
+done
+
+echo
+echo "All 3 cases complete."
+echo "Run ./postProcess.py to generate k_m(x) vs Leveque comparison."

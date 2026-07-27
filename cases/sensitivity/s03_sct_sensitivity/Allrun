@@ -1,0 +1,122 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# S-03: Sct Sensitivity Study
+#
+# Tests: Sct = 0.5, 0.7, 1.0, 1.5
+# Base: w03t_recalibrated (Re=6000, q''=49 kW/m2, A_r=1.366)
+# D(T) enabled for all runs (v0.10.0)
+# Phase 1 (flow) shared; Phase 2 (200s) per Sct value.
+# ============================================================
+
+SCT_VALUES="0.5 0.7 1.0 1.5"
+
+echo "=== S-03: Sct Sensitivity Study ==="
+echo "Sct values: $SCT_VALUES"
+echo "D(T) enabled, A_r=1.366, chemistryLayers 5"
+echo ""
+
+# --- Mesh setup (once) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Copy physics files to constant regions
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/
+
+# --- Phase 1: Flow development (0 to 5s) — shared for all Sct ---
+echo ""
+echo "=== Phase 1: Flow development (0 to 5 s) ==="
+
+# Write speciesProperties with Sct=0.7 (doesn't matter for Phase 1 — flow only)
+sed 's/^Sct.*/Sct                         0.7;/' speciesProperties.base > constant/fluid/speciesProperties
+# Add D(T) flag
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+# Save Phase 1 endpoint for reuse
+cp -r 5 5.phase1
+
+# --- Phase 2: Parametric runs (5 to 205s) per Sct ---
+for SCT in $SCT_VALUES; do
+    echo ""
+    echo "=== Phase 2: Sct = $SCT (5 to 205 s, frozenFlow, dt=0.1) ==="
+
+    # Clean previous run, restore Phase 1 endpoint
+    rm -rf 5 205
+    cp -r 5.phase1 5
+
+    # Write speciesProperties with this Sct
+    sed "s/^Sct.*/Sct                         $SCT;/" speciesProperties.base > constant/fluid/speciesProperties
+    echo "" >> constant/fluid/speciesProperties
+    echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+    # Configure Phase 2
+    foamDictionary system/controlDict -entry endTime -set 205
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry writeInterval -set 200
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 10
+    foamDictionary system/controlDict -entry purgeWrite -set 0
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    START=$(date +%s)
+    scaleFoam > log.scaleFoam.sct_${SCT} 2>&1
+    END=$(date +%s)
+    ELAPSED=$((END - START))
+
+    if [ $? -ne 0 ]; then
+        echo "ERROR: Sct=$SCT run failed"
+        continue
+    fi
+
+    echo "Sct=$SCT complete. Wall-clock: ${ELAPSED} s"
+
+    # Save results
+    mkdir -p results/sct_${SCT}
+    cp log.scaleFoam.sct_${SCT} results/sct_${SCT}/
+    [ -d 205 ] && cp -r 205 results/sct_${SCT}/
+
+    # Extract summary
+    echo "--- Summary for Sct=$SCT ---"
+    tail -20 log.scaleFoam.sct_${SCT} | grep -E "scaleThickness|precipitationRate|SI_calcite"
+done
+
+# Clean up
+rm -rf 5.phase1
+
+echo ""
+echo "=== S-03 Sct Sensitivity Study Complete ==="
+echo "Results in: results/sct_*/"
+echo "Run: python3 post.py"

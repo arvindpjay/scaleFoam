@@ -1,0 +1,14 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+species (C_Ca);
+
+C_Ca
+{
+    D       D [0 2 -1 0 0 0 0] 0;
+}

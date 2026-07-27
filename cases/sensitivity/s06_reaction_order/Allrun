@@ -1,0 +1,126 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# S-06: Reaction Order Sensitivity Study
+#
+# Tests: n = 1.3, 2.0, 2.9 (Zuddas & Mucci 1998, 5-70 C)
+# Base: w03t_recalibrated (Re=6000, q''=49 kW/m2, A_r=1.366)
+# D(T) enabled, chemistryLayers 5, phreeqcThreads 4
+# Phase 1 (flow) shared; Phase 2 (5,000 s) per n value.
+#
+# Closes ADR-006 caveat: fixed n approximation.
+# ============================================================
+
+N_VALUES="1.3 2.0 2.9"
+
+echo "=== S-06: Reaction Order Sensitivity Study ==="
+echo "n values: $N_VALUES"
+echo "D(T) enabled, A_r=1.366, chemistryLayers 5, phreeqcThreads 4"
+echo ""
+
+# --- Mesh setup (once) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Copy physics files to constant regions
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../chemistry/phreeqc.dat constant/
+
+# Write speciesProperties (fixed for all runs — only .pqi changes)
+cp speciesProperties.base constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+# --- Phase 1: Flow development (0 to 5s) — shared for all n ---
+echo ""
+echo "=== Phase 1: Flow development (0 to 5 s) ==="
+
+# Write .pqi with default n=2 for Phase 1
+cp w03_fouling.pqi constant/
+
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+# Save Phase 1 endpoint for reuse
+cp -r 5 5.phase1
+
+# --- Phase 2: Parametric runs (5 to 86405 s) per n ---
+for N in $N_VALUES; do
+    echo ""
+    echo "========================================================"
+    echo "  Running n = $N (5 to 5005 s, frozenFlow, dt=0.1)"
+    echo "========================================================"
+
+    # Clean previous Phase 2 time directories, restore Phase 1 endpoint
+    rm -rf 5 5005
+    cp -r 5.phase1 5
+
+    # Write .pqi with this n value (sed PARM(3))
+    sed "s/-parms  1.366  48000  2  58548/-parms  1.366  48000  $N  58548/" \
+        w03_fouling.pqi > constant/w03_fouling.pqi
+
+    # Configure Phase 2
+    foamDictionary system/controlDict -entry endTime -set 5005
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry writeInterval -set 5000
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 10
+    foamDictionary system/controlDict -entry purgeWrite -set 0
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    START=$(date +%s)
+    scaleFoam > log.scaleFoam.n_${N} 2>&1
+    END=$(date +%s)
+    ELAPSED=$((END - START))
+
+    if [ $? -ne 0 ]; then
+        echo "ERROR: n=$N run failed"
+        continue
+    fi
+
+    echo "n=$N complete. Wall-clock: ${ELAPSED} s ($(echo "scale=1; $ELAPSED / 3600" | bc) h)"
+
+    # Save results
+    mkdir -p results/n_${N}
+    cp log.scaleFoam.n_${N} results/n_${N}/
+    [ -d 5005 ] && cp -r 5005 results/n_${N}/
+
+    # Extract summary
+    echo "--- Summary for n=$N ---"
+    tail -20 log.scaleFoam.n_${N} | grep -E "scaleThickness|precipitationRate|SI_calcite"
+done
+
+# Clean up
+rm -rf 5.phase1
+
+echo ""
+echo "=== S-06 Reaction Order Sensitivity Study Complete ==="
+echo "Results in: results/n_*/"
+echo "Run: python3 post.py"

@@ -1,0 +1,15 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf constant/fluid/polyMesh constant/solid/polyMesh
+rm -rf constant/polyMesh constant/cellToRegion
+rm -rf 0 0.ready
+rm -f constant/phreeqc.dat constant/v08_kinetics.pqi
+rm -f log.scaleFoam_*
+rm -rf results_*
+rm -f s01_*.png s01_*.csv
+# Remove any leftover acceleration entries from controlDict
+foamDictionary system/controlDict -entry chemistryInterval -remove 2>/dev/null
+foamDictionary system/controlDict -entry splittingMethod -remove 2>/dev/null

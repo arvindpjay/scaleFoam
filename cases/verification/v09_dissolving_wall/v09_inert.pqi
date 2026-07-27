@@ -1,0 +1,30 @@
+# V-09: Inert PHREEQC — speciation only, no kinetics or equilibrium phases
+# PhreeqcRM will compute pH, SI, activities but will NOT modify concentrations.
+
+SOLUTION 0    Inlet: zero Ca (dissolving wall supplies Ca from the wall)
+    temp      25.0
+    pH        7.0  charge
+    units     mmol/kgw
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+SOLUTION 1    Initial domain: zero Ca
+    temp      25.0
+    pH        7.0  charge
+    units     mmol/kgw
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+END
+
+USER_PUNCH 1
+    -headings   pH_out
+    10  PUNCH -LA("H+")
+END

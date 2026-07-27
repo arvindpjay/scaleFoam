@@ -1,0 +1,105 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# PhreeqcRM threading benchmark
+#
+# Runs w03t_recalibrated case (8000 cells, chemistryLayers 5)
+# for 1000 s with phreeqcThreads = 1, 4, 8, 16
+#
+# Each case: Phase 1 (flow development 0-5s) + Phase 2 (frozen flow 5-1000s)
+# Timing and scale thickness extracted for comparison.
+# ============================================================
+
+RESULTS_FILE="threading_results.csv"
+echo "threads,wall_clock_s,timesteps,time_per_step_ms,max_scale_m,mean_precipRate" > "$RESULTS_FILE"
+
+for N in 1 4 8 16; do
+    DIR="threads_${N}"
+    echo ""
+    echo "========================================================"
+    echo "  Running phreeqcThreads = $N"
+    echo "========================================================"
+    cd "$DIR" || exit 1
+
+    # Clean previous results
+    rm -rf 0 [1-9]* processor* log.* constant/phreeqc.dat constant/w03_fouling.pqi
+
+    # --- Mesh setup ---
+    runApplication blockMesh
+    runApplication topoSet
+    restore0Dir
+    runApplication splitMeshRegions -cellZones -overwrite
+
+    # Remove fluid-only fields from solid region
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+    rm -f 0/fluid/cellToRegion
+
+    # Set boundary conditions
+    runApplication -s fluid changeDictionary -region fluid
+    runApplication -s solid changeDictionary -region solid
+
+    # Copy PHREEQC files
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp w03_fouling.pqi constant/
+
+    # --- Phase 1: Flow development (0 to 5s) ---
+    echo "  Phase 1: Flow development (0-5 s)"
+    foamDictionary system/controlDict -entry endTime -set 5
+    foamDictionary system/controlDict -entry deltaT -set 0.005
+    foamDictionary system/controlDict -entry writeInterval -set 5
+    foamDictionary system/controlDict -entry startFrom -set startTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 1
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+    scaleFoam > log.scaleFoam.phase1 2>&1
+    if [ $? -ne 0 ]; then
+        echo "  ERROR: Phase 1 failed for threads=$N"
+        cd ..
+        continue
+    fi
+    echo "  Phase 1 complete."
+
+    # --- Phase 2: Frozen flow production (5 to 1000s) ---
+    echo "  Phase 2: Frozen flow (5-1000 s, dt=0.1, N_couple=10)"
+    foamDictionary system/controlDict -entry endTime -set 1000
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry writeInterval -set 1000
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 10
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    START=$(date +%s%N)
+    scaleFoam > log.scaleFoam.phase2 2>&1
+    END=$(date +%s%N)
+    ELAPSED_NS=$((END - START))
+    ELAPSED_S=$(echo "scale=2; $ELAPSED_NS / 1000000000" | bc)
+
+    if [ $? -ne 0 ]; then
+        echo "  ERROR: Phase 2 failed for threads=$N"
+        cd ..
+        continue
+    fi
+
+    # Extract metrics (parse [min, max] bracketed values)
+    NSTEPS=$(grep -c "^Time = " log.scaleFoam.phase2)
+    TIME_PER_STEP=$(echo "scale=1; $ELAPSED_NS / $NSTEPS / 1000000" | bc)
+    MAX_SCALE=$(grep "scaleThickness" log.scaleFoam.phase2 | tail -1 | grep -oP '[\d.e+-]+(?=\])'))
+    MEAN_RATE=$(grep "precipitationRate" log.scaleFoam.phase2 | tail -1 | grep -oP '[\d.e+-]+(?=\])')
+
+    echo "$N,$ELAPSED_S,$NSTEPS,$TIME_PER_STEP,$MAX_SCALE,$MEAN_RATE" >> "../$RESULTS_FILE"
+
+    echo "  Phase 2 complete: ${ELAPSED_S}s wall-clock, ${NSTEPS} steps, ${TIME_PER_STEP} ms/step"
+    echo "  Max scale: ${MAX_SCALE}, Mean precip rate: ${MEAN_RATE}"
+
+    cd ..
+done
+
+echo ""
+echo "========================================================"
+echo "  RESULTS SUMMARY"
+echo "========================================================"
+column -t -s',' "$RESULTS_FILE"
+echo ""
+echo "Results saved to: $(pwd)/$RESULTS_FILE"
