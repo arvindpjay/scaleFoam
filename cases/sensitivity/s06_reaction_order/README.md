@@ -69,14 +69,28 @@ supersaturation.
 confirming that the wall chemistry self-regulates. The kinetic rate increases
 with n, but the thermodynamic driving force decreases in compensation.
 
-**Pääkkönen comparison:**
-- n=1.3: 9.1 μm/day (−68%, outside ±47% band)
-- n=2.0: 15.3 μm/day (−47%, borderline)
-- n=2.9: 19.8 μm/day (−32%, within ±47% band)
+**Pääkkönen comparison — BASIS CORRECTED 2026-09-01 (ADR-064).**
 
-n=2.9 gives the closest match to Pääkkönen's experimental rate (29 μm/day),
-consistent with their wall temperature (~65–92°C) falling in the upper range
-of Zuddas & Mucci's data.
+The comparison below previously ran on thickness against Pääkkönen's
+29 μm/day. That is the dense-crystal-versus-porous-deposit comparison
+**ADR-031 prohibits**: scaleFoam reports thickness at calcite density
+(2710 kg/m³) while the Pääkkönen deposit is 59% porous (1104 kg/m³).
+ADR-031 mandates a mass-deposition-rate basis. Converting the same
+simulation output, mdot'' = deltadot * rho:
+
+| n   | δ̇ (μm/day) | ṁ'' (1e-6 kg/m²s) | vs Pääkkönen | verdict |
+|-----|------------|-------------------|--------------|---------|
+| 1.3 | 9.1        | 0.285             | 0.77×        | inside  |
+| 2.0 | 15.3       | 0.480             | 1.30×        | inside  |
+| 2.9 | 19.8       | 0.621             | 1.68×        | OUTSIDE |
+
+Pääkkönen: 29 μm/day at 1104 kg/m³ = 0.371e-6 kg/m²s, ±47% band
+0.196–0.545.
+
+**The ranking inverts.** On the mandated basis n=2.9 is the value the
+data *rejects*, not the closest match. The prohibited basis made every n
+look like an underprediction, so larger always looked better. The 2.16×
+sensitivity ratio is unaffected — it is simulation-to-simulation.
 
 ## ADR-006 Context
 
@@ -85,12 +99,31 @@ For a heated wall with spatial temperature variation (30–92°C in W-03t),
 n is not truly constant. ADR-006 accepted fixed n=2 as a simplification,
 requiring this sensitivity study to quantify the approximation error.
 
-**Conclusion:** The 2.16× sensitivity is significant but bounded. The
-fixed-n=2 approximation introduces up to ~40% rate error depending on
-the effective wall temperature. For the Pääkkönen conditions (wall 65–92°C),
-n ≈ 2.5–2.9 would be more appropriate. Temperature-dependent n could be
-implemented as a PHREEQC BASIC interpolation but is not essential for the
-current dissertation scope — the sensitivity is documented and bounded.
+**Conclusion (revised 2026-09-01, ADR-064):** The 2.16× sensitivity is
+significant but bounded. **n stays fixed at 2**, and the earlier reading
+that "n ≈ 2.5–2.9 would be more appropriate" is withdrawn — it rested on
+the prohibited thickness basis corrected above.
+
+Three reasons n is fixed rather than fitted:
+
+1. **Regime.** Teng et al. (2000) put the spiral-growth to 2D-nucleation
+   transition at Ω = 2.23. Every condition in this programme sits above
+   it — closest approach 1.33× — so the rate law is applied wholly inside
+   the mixed growth regime rather than across the mechanism change. The
+   order used is an effective one for that regime.
+2. **The two modern determinations for that regime bracket 2 from
+   opposite sides**: Bergwerff & van Paassen (2021) recalculate the
+   classical seeded-growth data to 1.77; Zuddas & Mucci (1998) give 2.9
+   at 70°C. Sources that disagree in *direction* are a reason to state a
+   value and report its sensitivity, not to calibrate one.
+3. **A_r and n are confounded.** A_r = 1.366 was itself fitted at n = 2,
+   so any change in n requires an A_r re-fit that invalidates every
+   result currently in the proposal and in Chapters 5 and 6.
+
+No dataset in the validation ladder can identify n. It is therefore a
+stated assumption carrying the 2.16× band from this study, not a
+calibrated parameter. Temperature-dependent n remains implementable as a
+PHREEQC BASIC interpolation and remains out of scope.
 
 ## How to Run
 

@@ -2,6 +2,15 @@
 
 Variant of `w03t_paakkonen_turbulent` with recalibrated A_r and chemistryLayers 5.
 
+> **Basis note (ADR-031, added 2026-09-01).** The μm/day figures below are
+> *dense-calcite-equivalent* thickness (ρ = 2710 kg/m³). The Pääkkönen deposit is
+> 59% porous (ρ_f = 1104 kg/m³), so μm/day-to-μm/day is **not** a like-for-like
+> comparison and ADR-031 mandates a mass-deposition-rate basis for the verdict.
+> On that basis the calibration point agrees at 0.79× (0.292 vs 0.370e-6 kg/m²s),
+> inside the ±47% band, and ADR-031 concluded no A_r recalibration is needed.
+> The thickness numbers stand as reported; the *comparison* runs on mass rate.
+
+
 ## Purpose
 
 Match Pääkkönen experimental scale growth rate (29 μm/day) at Re=6000, q''=49 kW/m².

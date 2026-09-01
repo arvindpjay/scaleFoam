@@ -81,9 +81,18 @@ is too small for the thermal feedback loop to amplify meaningfully.
 The thermal feedback loop (scale insulates wall -> T_wall rises ->
 Omega increases -> faster fouling -> more scale) requires sufficient
 scale thickness for R_scale to produce meaningful dT_wall. From W-04
-(24 h, kappaScale=2.19), scale reached ~29 um with +4.45 C wall
-temperature rise and +18.7% self-acceleration. At 50+ um, the
-kappaScale effect would diverge significantly across variants.
+(24 h, corrected 215 mm geometry, kappaScale=2.19), scale reached
+10.24 um with +4.45 C wall temperature rise and +14.4%
+self-acceleration. At 50+ um, the kappaScale effect would diverge
+significantly across variants.
+
+  NOTE (2026-09-01): this sentence previously read "~29 um ... and
+  +18.7% self-acceleration". Both were wrong and came from different
+  places than the +4.45 C beside them. 29 um/day is Paakkonen's
+  EXPERIMENTAL rate, not a W-04 output; +18.7% is the superseded 75 mm
+  run (Session 42). The corrected 215 mm run (Session 59) gives
+  10.24 um and +14.4%, which is where +4.45 C already came from.
+  See project/VALIDATION.md, W-04.
 
 **Options to resolve this:**
 1. Run S-07 at 86,400 s (24 h) — physically correct but ~3 h per variant
