@@ -1,0 +1,8 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf constant/fluid constant/solid constant/polyMesh
+rm -rf constant/regionProperties constant/g constant/phreeqc.dat constant/w07_pool_fouling.pqi
+rm -f log.*

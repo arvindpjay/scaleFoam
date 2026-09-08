@@ -1,0 +1,45 @@
+=== V-21c: coverage closed form and its use in the solver ===
+
+--- part 1: the arithmetic, against quadrature ---
+=== V-21c: coverage closed form and threshold draw ===
+
+[PASS] closed form for m = 2.0
+       worst |G(s) - Simpson(s)|/tau_c = 6.745e-14 at s/tau_c = 3.49, over 400 values of s spanning 4 coverage times
+[PASS] quadrature path for m = 1.0
+       worst |G(s) - Simpson(s)|/tau_c = 8.451e-14 at s/tau_c = 3.88, over 400 values of s spanning 4 coverage times
+[PASS] quadrature path for m = 3.0
+       worst |G(s) - Simpson(s)|/tau_c = 2.929e-13 at s/tau_c = 3.76, over 400 values of s spanning 4 coverage times
+[PASS] quadrature path for m = 2.5
+       worst |G(s) - Simpson(s)|/tau_c = 2.725e-11 at s/tau_c = 2.50, over 400 values of s spanning 4 coverage times
+[PASS] step-averaged coverage against quadrature
+       worst |mean theta - Simpson| = 8.072e-12 over 60 steps of 1, 60 and 900 s straddling the nucleation time
+[PASS] coverage time zero returns exactly one for a covered face
+       200 steps checked; the return is the literal 1.0 the unpack branches on, so the reduction stays bit for bit
+[PASS] coverage time zero returns the open fraction on the step where the face nucleates
+       200 steps checked at a crossing a quarter of the way through, agreement to 1e-15
+[PASS] threshold draw has unit mean at k = 1
+       mean of 1000000 draws = 0.999350, 0.65 standard errors from one; range [3.879e-07, 12.9766]; every uniform strictly inside (0,1)
+[PASS] threshold draw has unit mean at k = 3
+       mean of 1000000 draws = 0.999776, 0.62 standard errors from one; range [8.167e-03, 2.6316]; every uniform strictly inside (0,1)
+[PASS] the draw is reproducible by seed and changes with it
+       1000 cell indices: the same seed reproduces every value, and a different seed changes them
+
+=== summary ===
+  10/10 passed
+
+--- part 2: the solver, t_ind = 100.0 s, tau_c = 200.0 s ---
+
+=== V-21c: coverage in the solver and in the arithmetic ===
+
+[PASS] shipped step average against an independent Simpson quadrature
+       worst |shipped - Simpson| = 5.962e-14 over 60 steps written by the unit binary; worst at t0 = 830 s, t1 = 831 s, t_n = 100 s
+[PASS] coverage field follows the Avrami form of the face's own nucleation time
+       worst |coverage written - Avrami(t, t_n)| = 2.207e-12 over 480 face-times at 12 written times (worst at t = 400.0 s), with tau_c = 200 s and m = 2
+[PASS] every face that nucleated is fully covered by the end of the run
+       40 of 40 faces nucleated; minimum coverage among them at 1200 s is 0.999999999, and the latest nucleation was at 287.37 s
+
+=== summary ===
+  PASS  shipped step average against an independent Simpson quadrature
+  PASS  coverage field follows the Avrami form of the face's own nucleation time
+  PASS  every face that nucleated is fully covered by the end of the run
+  3/3 passed

@@ -1,0 +1,155 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-21b: the onset statistics the closure actually produces.
+#
+# THE QUESTION.  The closure claims that a face nucleates when its nucleation
+# clock reaches a threshold drawn from a Weibull distribution of unit mean, so
+# that at constant conditions the fraction of faces open by time t follows
+#
+#     k = 1   F(t) = 1 - exp(-t/t_u)          the Poisson-nucleation case
+#     k = 3   F(t) = 1 - exp(-((t/t_u)/lambda_3)^3),  lambda_3 = 1/Gamma(4/3)
+#
+# with t_u the prescribed induction time and the MEAN onset time equal to t_u
+# in both.  That last property is what keeps the calibration behind the
+# induction law untouched, so it is tested as well as the shape.
+#
+# THE CASE.  V-15's stagnant layer over a heated strip, refined along the wall
+# to give a large sample of faces, with the induction law bypassed by a
+# prescribed uniform t_ind.  Every face then sees identical conditions, the
+# clock is exactly t/t_u on all of them, and the only thing that separates
+# their onset times is the threshold each was given.  The sample is therefore a
+# clean draw from the threshold distribution and the comparison is a
+# one-sample Kolmogorov-Smirnov test with nothing fitted.
+#
+# The precipitation is decoupled from the calcium budget (-formula CaCO3 1e-8)
+# and the rate constant is zero, so no deposit can feed back on anything.
+#
+# ACCEPTANCE.  The Kolmogorov-Smirnov distance between the empirical
+# distribution of onset times and the closed form is below the 95 % critical
+# value 1.36/sqrt(N) for the face count, for both k = 1 and k = 3.
+#
+# Spec: the stochastic-onset specification sections 2.1 and 6
+# =============================================================================
+
+V15=../../v15_induction_front
+
+NX=400                   # wall faces: the sample size of the test
+NY=20                    # fluid cells across the 1 mm layer
+HF=0.001
+LX=0.04
+
+TW0=363.15               # wall temperature at x = 0   [K]
+TWG=-750.0               # axial gradient              [K/m]
+TTOP=320.0               # fixed sink at the top of the layer [K]
+
+TUNIF=100.0              # prescribed t_ind [s]; the law is bypassed
+ENDT=800                 # 8 t_u: at k = 1 about 3 faces in 10000 stay bare
+WRITEI=100
+SEED=20260904
+
+DY=$(python3 -c "print(f'{$HF/$NY:.12e}')")
+AV=$(python3 -c "print(f'{$NY/$HF:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$HF/$NY:.12e}')")
+
+echo "=== V-21b: onset statistics ==="
+echo "    $NX wall faces, prescribed t_ind = $TUNIF s, run to $ENDT s"
+echo "    95 % Kolmogorov-Smirnov bound for this sample: \
+$(python3 -c "print(f'{1.36/($NX**0.5):.4f}')")"
+
+# --- assemble the case from V-15's dictionaries, refined along the wall ------
+if [ ! -d "$V15" ]; then echo "V-15 case not found at $V15"; exit 1; fi
+
+rm -rf system constant.orig 0.orig foamio.py *.pqi
+cp -r "$V15/system" .
+cp -r "$V15/constant.orig" .
+cp -r "$V15/0.orig" .
+cp "$V15/foamio.py" .
+cp "$V15"/v15_induction_front.pqi ./v21b_onset.pqi
+
+sed -i -e "s/(40 4  1)/($NX 4  1)/" -e "s/(40 20 1)/($NX $NY 1)/" \
+    system/blockMeshDict
+sed -i "s/v15_induction_front.pqi/v21b_onset.pqi/" \
+    constant.orig/fluid/speciesProperties
+
+# The closure's own keys, on wherever the gate is on.
+cat >> constant.orig/fluid/speciesProperties <<'EOF'
+
+// --- Stochastic onset and coverage closure ----------------------------------
+// Spec: the stochastic-onset specification
+stochasticOnset     INDGATE_VALUE;
+onsetSpread         KSHAPE_VALUE;
+onsetSeed           SEED_VALUE;
+siteQualitySigma    0;
+coverageTime        0;      // no coverage: this case tests onset alone
+neighbourSeeding    0;
+EOF
+
+sed -e "s/^startFrom .*/startFrom       startTime;/" \
+    -e "s/^endTime .*/endTime         $ENDT;/" \
+    -e "s/^writeInterval .*/writeInterval   $WRITEI;/" \
+    system/controlDict.master > system/controlDict
+cleanCase > /dev/null 2>&1
+rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+mkdir -p constant
+cp "$V15/constant/regionProperties" constant/
+cp "$V15/constant/g" constant/
+blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+topoSet > log.topoSet 2>&1
+restore0Dir > /dev/null 2>&1
+splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+    || { echo "splitMeshRegions failed"; exit 1; }
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+
+CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+    -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" -e "s/TTOP/$TTOP/" \
+    system/fluid/changeDictionaryDict.master > system/fluid/changeDictionaryDict
+changeDictionary -region fluid > log.cd.fluid 2>&1
+sed -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" \
+    system/solid/changeDictionaryDict.master > system/solid/changeDictionaryDict
+changeDictionary -region solid > log.cd.solid 2>&1
+cp ../../../../chemistry/phreeqc.dat constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+cp constant.orig/solid/thermophysicalProperties  constant/solid/
+postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+
+sed -e "s/AR_VALUE/0.0/" -e "s/AV_VALUE/$AV/" -e "s/FORMULA_VALUE/1.0e-8/" \
+    v21b_onset.pqi > constant/v21b_onset.pqi
+
+
+run_k()   # $1 = Weibull shape k
+{
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/INDGATE_VALUE/true/" \
+        -e "s/INDA_VALUE/1.053188/" -e "s/INDB_VALUE/5.729808e8/" \
+        -e "s/INDUNIF_VALUE/$TUNIF/" \
+        -e "s/KSHAPE_VALUE/$1/" -e "s/SEED_VALUE/$SEED/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+
+    echo ""
+    echo "--- pass k = $1 ---"
+    for d in $(find . -maxdepth 1 -type d -regextype posix-extended \
+                    -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n'); do
+        [ "$d" = "0" ] || rm -rf "$d"
+    done
+    scaleFoam > "log.scaleFoam.k$1" 2>&1 || { echo "pass k=$1 failed"; exit 1; }
+    rm -rf "pass_k$1"; mkdir -p "pass_k$1"
+    for d in $(find . -maxdepth 1 -type d -regextype posix-extended \
+                    -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n'); do
+        cp -r "$d" "pass_k$1"/
+        [ "$d" = "0" ] || rm -rf "$d"
+    done
+}
+
+run_k 1
+run_k 3
+
+echo ""
+python3 post.py "$TUNIF" "$ENDT" | tee v21b_results.txt

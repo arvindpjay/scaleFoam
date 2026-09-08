@@ -1,0 +1,14 @@
+=== V-21c: coverage in the solver and in the arithmetic ===
+
+[PASS] shipped step average against an independent Simpson quadrature
+       worst |shipped - Simpson| = 5.962e-14 over 60 steps written by the unit binary; worst at t0 = 830 s, t1 = 831 s, t_n = 100 s
+[PASS] coverage field follows the Avrami form of the face's own nucleation time
+       worst |coverage written - Avrami(t, t_n)| = 2.207e-12 over 480 face-times at 12 written times (worst at t = 400.0 s), with tau_c = 200 s and m = 2
+[PASS] every face that nucleated is fully covered by the end of the run
+       40 of 40 faces nucleated; minimum coverage among them at 1200 s is 0.999999999, and the latest nucleation was at 287.37 s
+
+=== summary ===
+  PASS  shipped step average against an independent Simpson quadrature
+  PASS  coverage field follows the Avrami form of the face's own nucleation time
+  PASS  every face that nucleated is fully covered by the end of the run
+  3/3 passed

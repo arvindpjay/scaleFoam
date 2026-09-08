@@ -1,0 +1,5 @@
+key,description,pH,total_C4_mmol_kgw,SI_calcite,Omega,soln_vol_L_per_kgw,charge_err_pct,C_Ca_mol_m3,C_C4_mol_m3,C_Na_mol_m3,C_Cl_mol_m3
+ca20,"Ca 2.0 mmol/L, Cl 4.0, Na and C(4) at the recipe dose, pH 8.10 held",8.1000,5.90748,1.1160,13.0627,1.004551,-4.7769e-11,1.990939,5.880713,5.923045,3.981879
+ca34,"Ca 3.40 mmol/L (= the base water), reproduced here as a check",8.1000,5.86112,1.3098,20.4062,1.004575,-4.0964e-12,3.384514,5.834428,5.922900,6.769028
+ca48,"Ca 4.8 mmol/L, Cl 9.6, Na and C(4) at the recipe dose, pH 8.10 held",8.1000,5.82096,1.4282,26.8037,1.004600,-1.1901e-13,4.778019,5.794305,5.922753,9.556038
+base,"base: measured pH 8.10 held, carbonate by charge balance",8.1000,5.86112,1.3098,20.4062,1.004575,-4.0964e-12,3.384514,5.834428,5.922900,6.769028

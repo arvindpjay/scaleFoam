@@ -1,0 +1,191 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// V-10b Lext_H075 Ca=7.0 DX025 (ADR-043 E1): axial refinement to
+// Delta_x = 0.25 mm in first 100 mm of coupon, 1 mm in last 100 mm.
+// Wall-normal mesh unchanged (40 cells, simpleGrading 30 -> y_c ~ 27 um).
+// Test: does the non-monotone shoulder at xi ~ 3.5 mm in delta(xi)
+// flatten under axial refinement?  If yes -> mesh under-resolution
+// explains the bump (ADR-043 closes positive).  If no -> proceed to E3.
+//
+//   Fluid:    0 < y < 0.01905 m   (H = 3/4", full length)
+//   Solid:   -0.003175 < y < 0   (SS 316L, 1/8" = 3.175 mm, under heated zone only)
+//   Entry:    0        < x < 0.015       (15 mm, unheated adiabatic)
+//   CouponA:  0.015    < x < 0.115       (100 mm, heated, Delta_x=0.25 mm)
+//   CouponB:  0.115    < x < 0.215       (100 mm, heated, Delta_x=1.0 mm)
+//   Exit:     0.215    < x < 0.235       (20 mm, unheated fluid-only)
+//   Cell-size jump at x=0.115 (4x) is >> 112 mm from region of interest.
+
+scale   1;
+
+// x-coordinates (m)
+x0       0;
+x1       0.015;
+x1b      0.115;
+x2       0.215;
+x3       0.235;
+
+// y-coordinates (m)
+yBot    -0.003175;
+yInt     0;
+yTop     0.01905;
+
+// z-coordinates (thin slab for 2D)
+zF       0;
+zB       0.001;
+
+vertices
+(
+    ($x0  $yInt $zF)    //  0
+    ($x1  $yInt $zF)    //  1
+    ($x2  $yInt $zF)    //  2
+    ($x3  $yInt $zF)    //  3
+    ($x0  $yTop $zF)    //  4
+    ($x1  $yTop $zF)    //  5
+    ($x2  $yTop $zF)    //  6
+    ($x3  $yTop $zF)    //  7
+    ($x1  $yBot $zF)    //  8
+    ($x2  $yBot $zF)    //  9
+
+    ($x0  $yInt $zB)    // 10
+    ($x1  $yInt $zB)    // 11
+    ($x2  $yInt $zB)    // 12
+    ($x3  $yInt $zB)    // 13
+    ($x0  $yTop $zB)    // 14
+    ($x1  $yTop $zB)    // 15
+    ($x2  $yTop $zB)    // 16
+    ($x3  $yTop $zB)    // 17
+    ($x1  $yBot $zB)    // 18
+    ($x2  $yBot $zB)    // 19
+
+    ($x1b $yInt $zF)    // 20
+    ($x1b $yTop $zF)    // 21
+    ($x1b $yBot $zF)    // 22
+    ($x1b $yInt $zB)    // 23
+    ($x1b $yTop $zB)    // 24
+    ($x1b $yBot $zB)    // 25
+);
+
+blocks
+(
+    hex ( 0  1  5  4  10 11 15 14) ( 30 40 1) simpleGrading (1 30 1)
+    hex ( 1 20 21  5  11 23 24 15) (400 40 1) simpleGrading (1 30 1)
+    hex (20  2  6 21  23 12 16 24) (100 40 1) simpleGrading (1 30 1)
+    hex ( 2  3  7  6  12 13 17 16) ( 20 40 1) simpleGrading (1 30 1)
+
+    hex ( 8 22 20  1  18 25 23 11) (400  6 1) simpleGrading (1 1 1)
+    hex (22  9  2 20  25 19 12 23) (100  6 1) simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (0  4 14 10)
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (3  7 17 13)
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (4 14 15  5)
+            (5 15 24 21)
+            (21 24 16  6)
+            (6 16 17  7)
+        );
+    }
+    entryWall
+    {
+        type wall;
+        faces
+        (
+            (0  1 11 10)
+        );
+    }
+    exitWall
+    {
+        type wall;
+        faces
+        (
+            (2  3 13 12)
+        );
+    }
+    couponBottom
+    {
+        type wall;
+        faces
+        (
+            (8 22 25 18)
+            (22 9 19 25)
+        );
+    }
+    solidLeft
+    {
+        type wall;
+        faces
+        (
+            (8  1 11 18)
+        );
+    }
+    solidRight
+    {
+        type wall;
+        faces
+        (
+            (9  2 12 19)
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0  1  5  4)
+            (1 20 21  5)
+            (20 2  6 21)
+            (2  3  7  6)
+            (8 22 20  1)
+            (22 9  2 20)
+            (10 14 15 11)
+            (11 15 24 23)
+            (23 24 16 12)
+            (12 16 17 13)
+            (18 11 23 25)
+            (25 23 12 19)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// ************************************************************************* //

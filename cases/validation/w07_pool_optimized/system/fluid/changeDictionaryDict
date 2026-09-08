@@ -1,0 +1,306 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// W-07 OPTIMIZED pool: Fluid region BCs
+// Natural convection, closed domain, no inlet/outlet
+// fluid_to_solid: CHT coupled interface (coupon surface)
+// ptfeWall: adiabatic (PTFE insulation)
+// tubeWall, top: fixedValue 298 K (water bath controlled)
+
+U
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            noSlip;
+        }
+        ptfeWall
+        {
+            type            noSlip;
+        }
+        tubeWall
+        {
+            type            noSlip;
+        }
+        top
+        {
+            type            noSlip;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}
+
+T
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            compressible::turbulentTemperatureCoupledBaffleMixed;
+            Tnbr            T;
+            kappaMethod     fluidThermo;
+            value           uniform 298;
+        }
+        ptfeWall
+        {
+            type            zeroGradient;
+        }
+        tubeWall
+        {
+            type            fixedValue;
+            value           uniform 298;
+        }
+        top
+        {
+            type            fixedValue;
+            value           uniform 298;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}
+
+p_rgh
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            fixedFluxPressure;
+            value           uniform 0;
+        }
+        ptfeWall
+        {
+            type            fixedFluxPressure;
+            value           uniform 0;
+        }
+        tubeWall
+        {
+            type            fixedFluxPressure;
+            value           uniform 0;
+        }
+        top
+        {
+            type            fixedFluxPressure;
+            value           uniform 0;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}
+
+p
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        ptfeWall
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        tubeWall
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        top
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        ptfeWall
+        {
+            type            zeroGradient;
+        }
+        tubeWall
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}
+
+C_C4
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        ptfeWall
+        {
+            type            zeroGradient;
+        }
+        tubeWall
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        ptfeWall
+        {
+            type            zeroGradient;
+        }
+        tubeWall
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        ptfeWall
+        {
+            type            zeroGradient;
+        }
+        tubeWall
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}

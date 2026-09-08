@@ -1,0 +1,46 @@
+# Plummer and Busenberg (1982), Geochim. Cosmochim. Acta 46(6), 1011-1040.
+# Table 14, calcite columns only: "Summary of average experimental and
+# calculated values of Log Kc, Log KA and Log KV". These are P&B's own
+# per-temperature averages and standard deviations, the exact dataset their
+# four-term regression (their eq. 57) was fitted to (source footnote:
+# "These values used in the regression analysis of Table 15").
+# Transcribed from the literature screen corpus's OCR of the source PDF,
+# cross-checked against the paper's own Table 11 (individual free-drift
+# runs, grouped by temperature): the two agree to 0.001-0.006 log units at
+# every shared temperature.
+# Columns: T_degC, log_Kc_exp, std_dev, log_Kc_calc_PB82
+T_degC,log_Kc_exp,std_dev,log_Kc_calc_PB82
+0.2,-8.379,0.011,-8.382
+3.8,-8.397,0.007,-8.391
+4.6,-8.376,0.020,-8.393
+5.0,-8.378,0.020,-8.394
+10.0,-8.410,0.004,-8.410
+14.7,-8.425,0.020,-8.429
+15.1,-8.404,0.020,-8.431
+24.6,-8.489,0.020,-8.478
+25.0,-8.485,0.004,-8.480
+25.5,-8.489,0.003,-8.483
+35.0,-8.553,0.009,-8.543
+37.8,-8.558,0.020,-8.563
+38.0,-8.559,0.020,-8.565
+45.0,-8.628,0.004,-8.620
+51.1,-8.663,0.020,-8.673
+51.6,-8.664,0.020,-8.677
+54.5,-8.706,0.020,-8.704
+54.8,-8.699,0.010,-8.707
+55.0,-8.704,0.005,-8.709
+55.2,-8.688,0.020,-8.711
+57.6,-8.731,0.020,-8.735
+64.6,-8.779,0.012,-8.807
+65.0,-8.803,0.024,-8.812
+72.4,-8.876,0.020,-8.895
+73.0,-8.931,0.020,-8.903
+74.9,-8.914,0.020,-8.925
+75.2,-8.906,0.030,-8.929
+75.4,-8.922,0.020,-8.931
+80.1,-8.995,0.020,-8.990
+81.0,-9.000,0.020,-9.001
+81.7,-9.002,0.020,-9.010
+82.0,-9.018,0.020,-9.014
+88.5,-9.104,0.020,-9.101
+89.7,-9.138,0.010,-9.118

@@ -1,0 +1,82 @@
+#!/bin/bash
+# Ca-scan on V-10b laminar channel (Re=367, q''=52, T=70).
+# Four cases run in parallel, 24 h sim each with foulingPseudoCFL.
+#
+# Case A: extend Re367_q52_T70_adr046 from 1 h -> 24 h (Ca=3.5 default)
+# Cases B/C/D: fresh runs with inlet Ca = 1.5 / 2.5 / 7.0 mol/m^3
+
+cd "${0%/*}" || exit 1
+END=86405
+
+RE=367
+TK=343
+QPP=52000
+
+launch_fresh_case() {
+    local CA_VAL="$1"
+    local TAG="Re367_q52_T70_adr046_Ca${CA_VAL/./_}"
+    local CASE="matrix/${TAG}"
+    echo "LAUNCH ${TAG} (Ca=${CA_VAL})"
+
+    rm -rf "${CASE}"
+    mkdir -p "${CASE}"
+    cp -r 0.orig constant.orig system speciesProperties.base Allrun_single Allclean \
+        "${CASE}/"
+    cp v10b_fouling.pqi "${CASE}/v10b_fouling.pqi"
+
+    # Modify SOLUTION 0 (inlet) and SOLUTION 1 (IC) Ca values.
+    # Original has "Ca        3.50"; sed to target value.
+    # Also scale HCO3 (C(4)) and Na/Cl to maintain charge balance approximately.
+    # For simplicity, keep Na/Cl/HCO3 fixed and let PHREEQC charge-balance via pH.
+    sed -i "s/Ca        3\.50/Ca        ${CA_VAL}/" "${CASE}/v10b_fouling.pqi"
+
+    (
+        cd "${CASE}"
+        source /usr/lib/openfoam/openfoam2312/etc/bashrc
+        ./Allrun_single "${RE}" "${TK}" "${QPP}" "${END}"
+    ) > "${CASE}.log" 2>&1
+    local RC=$?
+    if [ $RC -ne 0 ]; then
+        echo "FAIL ${TAG} (exit $RC)"
+    else
+        echo "DONE ${TAG}"
+    fi
+}
+
+extend_case_A() {
+    local CASE="matrix/Re367_q52_T70_adr046"
+    echo "LAUNCH Re367_q52_T70_adr046 extend (Ca=3.5, t=3605->86405)"
+
+    (
+        cd "${CASE}"
+        source /usr/lib/openfoam/openfoam2312/etc/bashrc
+        # Continue from latest time with pseudoCFL still enabled
+        foamDictionary system/controlDict -entry endTime          -set ${END} > /dev/null
+        foamDictionary system/controlDict -entry startFrom        -set latestTime > /dev/null
+        foamDictionary system/controlDict -entry writeInterval    -set 3600 > /dev/null
+        foamDictionary system/controlDict -entry foulingAcceleration/enabled -set true > /dev/null
+        foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow    -set true > /dev/null
+        scaleFoam >> log.scaleFoam.phase2 2>&1
+    ) > "${CASE}_extend.log" 2>&1
+    local RC=$?
+    if [ $RC -ne 0 ]; then
+        echo "FAIL Re367_q52_T70_adr046 extend (exit $RC)"
+    else
+        echo "DONE Re367_q52_T70_adr046 extend"
+    fi
+}
+
+# Run all four in parallel.
+extend_case_A &
+PID_A=$!
+launch_fresh_case "1.50" &
+PID_B=$!
+launch_fresh_case "2.50" &
+PID_C=$!
+launch_fresh_case "7.00" &
+PID_D=$!
+
+wait $PID_A $PID_B $PID_C $PID_D
+
+echo
+echo "=== Ca-scan complete ==="

@@ -1,0 +1,150 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// V-10b precursor: pure-flow sanity check for EXP-CHANNEL.
+// Fluid-only geometry matching v10b_exp_channel/ main case.
+//   H        = 0.00508 m  (0.200" channel height)
+//   D_h      = 2H = 0.01016 m
+//   Entry    = 0.0762 m   (3", unheated, adiabatic fluid-only wall)
+//   Coupon   = 0.0762 m   (3", no solid here — fluid-only for precursor)
+//   Exit     = 0.0635 m   (2.5", unheated, adiabatic fluid-only wall)
+//   Total    = 0.2159 m
+// 2D: single cell in z, empty front/back patches.
+
+scale   1;
+
+// x-coordinates (m)
+x0       0;
+x1       0.0762;    // entry -> coupon
+x2       0.1524;    // coupon -> exit
+x3       0.2159;    // outlet
+
+// y-coordinates (m)
+yBot     0;
+yTop     0.00508;
+
+// z-coordinates (thin slab for 2D)
+zF       0;
+zB       0.001;
+
+vertices
+(
+    // z = 0 (front)
+    ($x0 $yBot $zF)      // 0
+    ($x1 $yBot $zF)      // 1
+    ($x2 $yBot $zF)      // 2
+    ($x3 $yBot $zF)      // 3
+    ($x0 $yTop $zF)      // 4
+    ($x1 $yTop $zF)      // 5
+    ($x2 $yTop $zF)      // 6
+    ($x3 $yTop $zF)      // 7
+
+    // z = zB (back)
+    ($x0 $yBot $zB)      // 8
+    ($x1 $yBot $zB)      // 9
+    ($x2 $yBot $zB)      // 10
+    ($x3 $yBot $zB)      // 11
+    ($x0 $yTop $zB)      // 12
+    ($x1 $yTop $zB)      // 13
+    ($x2 $yTop $zB)      // 14
+    ($x3 $yTop $zB)      // 15
+);
+
+blocks
+(
+    // Wall-normal grading 30 toward bottom — matches v10b_exp_channel/ mesh
+    hex ( 0  1  5  4   8  9 13 12) (150 40 1) simpleGrading (1 30 1)  // entry
+    hex ( 1  2  6  5   9 10 14 13) ( 80 40 1) simpleGrading (1 30 1)  // coupon
+    hex ( 2  3  7  6  10 11 15 14) ( 32 40 1) simpleGrading (1 30 1)  // exit
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (0  4 12  8)
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (3  7 15 11)
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (4 12 13  5)
+            (5 13 14  6)
+            (6 14 15  7)
+        );
+    }
+    entryWall
+    {
+        type wall;
+        faces
+        (
+            (0  1  9  8)
+        );
+    }
+    coupon
+    {
+        type wall;
+        faces
+        (
+            (1  2 10  9)
+        );
+    }
+    exitWall
+    {
+        type wall;
+        faces
+        (
+            (2  3 11 10)
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            // Front (z = 0)
+            (0  1  5  4)
+            (1  2  6  5)
+            (2  3  7  6)
+            // Back (z = zB)
+            ( 8 12 13  9)
+            ( 9 13 14 10)
+            (10 14 15 11)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// ************************************************************************* //

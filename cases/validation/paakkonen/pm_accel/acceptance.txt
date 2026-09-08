@@ -1,0 +1,10 @@
+run                    a01_rf54_accel against rf54_v027_q576
+compared window        853.0 to 15305.0 s of fouling clock, 26 landings
+reference reaches      15655.0 s
+worst landing, R_f     1.634 %
+end of window, R_f     1.232439e-05 against 1.232391e-05, 0.004 %
+deposition rate        7.765449e-10 against 7.747029e-10 m/s, 0.238 %
+fouling clock          18005.0 s
+flow clock             539.0 s
+clock ratio            33.4
+macro-steps            29

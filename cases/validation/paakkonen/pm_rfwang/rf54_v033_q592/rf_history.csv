@@ -1,0 +1,5 @@
+# rf54_v033_q592: panel a, v=0.33 m/s, U = 0.33 m/s, q = 59200 W/m2, run on the laptop
+# growth_s is measured from the end of the 5 s development phase; R_f = (T_w(t) - T_w(t0)) / q
+time_s,growth_s,growth_min,T_fluid_K,T_solid_K,Rf_fluid_side,Rf_solid_side,Rf_thickness,Rf_whole_zone,delta_wet_m,delta_from_calcite_m,delta_max_m,Q_fluid_W,Q_solid_W,Q_heater_W
+55,50,0.833333,331.645935,331.647937,0,0,0,0,0,0,0,11.8390074,-11.8393191,11.84
+105,100,1.66667,331.647855,331.651864,3.24324324e-08,6.63344595e-08,3.42071517e-08,3.42071517e-08,3.31809371e-08,3.31809371e-08,3.75481921e-08,11.8399044,-11.8399353,11.84

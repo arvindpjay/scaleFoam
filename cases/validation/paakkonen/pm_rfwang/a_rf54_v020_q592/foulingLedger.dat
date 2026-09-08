@@ -1,0 +1,2 @@
+# region	N_wall[mol]	N_flow[mol]	N_macro[mol]	residual[mol]	relative[-]	maxFaceRelative[-]
+fluid	9.5174383e-06	9.564495e-09	9.5078738e-06	-3.3881318e-21	3.5599199e-16	4.724252e-16

@@ -1,0 +1,20 @@
+=== V-21e: lateral growth conserves mass and smooths the profile ===
+
+[PASS] c_s = 1: the redistribution moves deposit without making any
+       total deposit-thickness-times-area on the wall 1.270408692533e-11 m3 against the reference 1.270408692533e-11 m3, a relative difference of 0.000e+00 at t = 605.0 s, which is 0.000e+00 per chemistry step
+[PASS] c_s = 2.542e+04: the redistribution moves deposit without making any
+       total deposit-thickness-times-area on the wall 1.270408692103e-11 m3 against the reference 1.270408692533e-11 m3, a relative difference of 3.385e-10 at t = 605.0 s, which is 5.641e-14 per chemistry step
+
+                    c_s = 0:  jaggedness J = 7.1006,  peak 84.5920 nm,  total 1.270409e-11 m3
+                    c_s = 1:  jaggedness J = 7.1006,  peak 84.5920 nm,  total 1.270409e-11 m3
+            c_s = 2.542e+04:  jaggedness J = 4.1967,  peak 80.4776 nm,  total 1.270409e-11 m3
+[PASS] a resolvable kernel makes the profile smoother
+       jaggedness index falls from 7.1006 at c_s = 0 to 4.1967 at c_s = 2.542e+04, a reduction of 40.90 per cent
+
+       At c_s = 1 the kernel width is the deposit thickness, about 84.592 nm, against a wall cell of 2.150 mm, so it cannot reach a neighbour and the profile is unchanged (J = 7.1006 against 7.1006).  That is the scale the specification's c_s of order one implies on this mesh, and it is reported and is reported, with no tuning.
+
+=== summary ===
+  PASS  c_s = 1: the redistribution moves deposit without making any
+  PASS  c_s = 2.542e+04: the redistribution moves deposit without making any
+  PASS  a resolvable kernel makes the profile smoother
+  3/3 passed

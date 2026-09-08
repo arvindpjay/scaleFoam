@@ -12,17 +12,26 @@
 # PARM(3) = n     : reaction order wrt (Omega - 1) [-]
 # PARM(4) = a_v   : wall face area / cell volume ratio [1/m] = 1/dy1
 #
-# Recalibrated from simulation steady-state (5.0 um/day at A_r=0.2355,
-# target 29 um/day from Paakkonen Re=6000, q''=49 kW/m2):
-#   A_r  = 1.366 mol/(m2 s)  [= 0.2355 * 5.8]
-#   Ea   = 48000 J/mol (Inskeep & Bloom 1985)
+# w03t_reanchor (ADR-073 Decision 4): the -parms line below is overwritten
+# by Allrun's sed step at run time (Ea 48000 -> 54000 J/mol, the effective
+# Turner and Smith 1998 value under ADR-065 Decision 2). A_r is unchanged
+# at 1.366 mol/(m2 s) for this run; ADR-067 Decision 6 forbids fitting A_r
+# to the corrected 43 um/day target, so no refit is attempted here.
+#
+# Prior calibration (superseded for this case, kept for history):
+#   A_r  = 1.366 mol/(m2 s)
+#   Ea   = 54000 J/mol
 #   n    = 2 (Nancollas & Reddy 1971)
 #   a_v  = 58548 1/m (W-03t mesh, dy1 = 17.08 um)
 #
 # References:
-#   Inskeep & Bloom (1985), Geochim. Cosmochim. Acta 49(10), 2165-2180
 #   Nancollas & Reddy (1971), J. Colloid Interface Sci. 37(4), 824-830
 #   Paakkonen et al. (2016), Int. J. Heat Mass Transfer 97, 618-630
+#   Turner and Smith (1998), effective Ea = 54 kJ/mol (ADR-065 Decision 2)
+
+# TARGET (ADR-067 Decision 1, unrounded): 1.3468e-06 kg/(m2 s) on the
+# CaCO3 basis, which is 42.9 um/day of dense calcite at 2710 kg/m3 and
+# 7.38e-06 kg/(m2 s) on the wet-layer basis of Paakkonen 2016 Fig. 5.
 
 RATES
 Calcite
@@ -73,7 +82,7 @@ KINETICS 1
         -tol    1e-8
         -m0     0.01
         -m      0.01
-        -parms  1.366  48000  2  58548
+        -parms  1.366  54000  2  58548
 END
 
 # SELECTED_OUTPUT 1: Diagnostic fields

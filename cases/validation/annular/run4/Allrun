@@ -1,0 +1,295 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# A-16: the annular test section (Run 4) as a case.
+#
+# Spec: the research repository (research repository).
+#
+# PARAMETERS, all derived in the specification and recomputed by generate.py:
+#   sleeve outer radius 30 mm, wall 3.9 mm, heated length 460 mm
+#   annular gap 1.9642 mm  (the one value consistent with 0.2 gpm,
+#                           u = 0.033 m/s and Re 120 to 125 together)
+#   D_h 3.9284 mm,  q'' 31716 W/m2 from 2750 W over 0.0866 m2
+#   inlet 18.0 C (from the viscosity the recorded Re implies)
+#   outlet pressure 35 psi gauge
+#   Run 4 water: Ca 6.9939, C(4) 5.9948, Na 8.9068, Cl 16.8998 mmol/kgw
+#   sleeve material is gap G-3: three variants, aluminium / 316L / Incoloy 800
+#
+# SUB-CASES
+#   clean_graetz   verification: gravity off, constant density, A_r = 0,
+#                  600 s to steady state.  Energy balance, Nu_fd, dTb/ds.
+#   al steel incoloy   production, gravity on, induction gate on, 6 h
+#   steel_nogate       the gate-off control that isolates redistribution
+#
+# FRONT MIGRATION, PART C (FRONT-MIGRATION-DEMO-SPEC-C.md)
+#   al_porous steel_porous   both defects fixed, deposit porosity 0.93 with the
+#                            parallel conductivity law, the test section's full 18 h of
+#                            fouling clock, written every 1800 s.
+#   al_freeflow              the confirmatory test: the flow solved through the
+#                            fouling phase, the macro-step off, real time.
+#                            FREEFLOW_END below sets its length.
+#
+# USAGE
+#   ./Allrun                 the A-16 set, in order
+#   ./Allrun clean_graetz    one sub-case
+#   ./Allrun al_porous       one part-C sub-case
+# =============================================================================
+
+export OMP_NUM_THREADS=4
+NICE="nice -n 10"
+
+PHASE1_END=300          # s, flow and thermal development before the clock starts
+PHASE1_DT=0.05
+PHASE2_DT=0.1
+PROD_END=21900          # s = 300 + 6 h.  Capped at 6 h of the test section's 18: the
+                        # six-species basis costs about 2.5x the four-species
+                        # one and three variants at 18 h do not fit the compute
+                        # budget.  All three variants run the same 6 h so they
+                        # stay comparable, and the fraction is stated.
+CLEAN_DEV_END=30        # s, clean_graetz flow-development phase
+CLEAN_END=1230          # s, clean_graetz thermal steady state
+
+# --- front migration, part C ------------------------------------------------
+PROD_C_END=65100        # s = 300 + 18 h.  The test section's full clock.
+WRITE_C=1800            # s, one frame per macro-step ceiling
+FREEFLOW_END=14700      # s = 300 + 4 h of REAL time, flow solved every step.
+                        # Overridden by the environment: FREEFLOW_END=... ./Allrun al_freeflow
+
+build_mesh()
+{
+    d=$1
+    ( cd "$d" || exit 1
+      rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+      rm -rf [1-9]* 0.[0-9]*
+      blockMesh > log.blockMesh 2>&1 || { echo "blockMesh FAILED in $d"; exit 1; }
+      checkMesh > log.checkMesh 2>&1
+      topoSet   > log.topoSet 2>&1
+      restore0Dir > /dev/null 2>&1
+      splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+          || { echo "splitMeshRegions FAILED in $d"; exit 1; }
+      rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,cellToRegion}
+      rm -f 0/fluid/cellToRegion
+      changeDictionary -region fluid > log.cd.fluid 2>&1
+      changeDictionary -region solid > log.cd.solid 2>&1
+      cp ../../../../../chemistry/phreeqc.dat constant/
+      cp annular_run4.pqi constant/
+      cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+      cp constant.orig/fluid/turbulenceProperties     constant/fluid/
+      cp constant.orig/fluid/speciesProperties        constant/fluid/
+      cp constant.orig/solid/thermophysicalProperties constant/solid/
+      cp constant.orig/solid/fvOptions                constant/solid/
+      postProcess -func writeCellCentres -region fluid -time 0 > log.wcc.fluid 2>&1
+      postProcess -func writeCellCentres -region solid -time 0 > log.wcc.solid 2>&1
+    ) || exit 1
+}
+
+# The workstation is shared.  Wait for the one-minute load average to fall
+# below LOAD_LIMIT before starting a solver, but do not wait for ever: the
+# baseline load on this machine sits near the core count, so the guard caps
+# its own wait and then proceeds at nice 15 with a single process.
+LOAD_LIMIT=19
+LOAD_WAIT_MAX=900
+wait_for_cores()
+{
+    waited=0
+    while true; do
+        busy=$(awk '{printf "%d", $1}' /proc/loadavg)
+        [ "$busy" -le "$LOAD_LIMIT" ] && break
+        [ "$waited" -ge "$LOAD_WAIT_MAX" ] && \
+            { echo "    load $busy after ${waited}s; proceeding at nice 15"; break; }
+        echo "    load $busy, waiting for cores..."
+        sleep 60
+        waited=$((waited+60))
+    done
+}
+
+run_clean()
+{
+    d=${1:-clean_graetz}
+    echo "=== $d: laminar Graetz verification (gravity off, A_r = 0) ==="
+    build_mesh $d
+    wait_for_cores
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $CLEAN_DEV_END
+      foamDictionary system/controlDict -entry deltaT  -set 0.02
+      foamDictionary system/controlDict -entry writeInterval -set $CLEAN_DEV_END
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+    )
+    echo "    phase 1: flow development to ${CLEAN_DEV_END} s"
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase1 2>&1 ) \
+        || { echo "clean_graetz phase 1 FAILED"; tail -20 $d/log.scaleFoam.phase1; return 1; }
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $CLEAN_END
+      foamDictionary system/controlDict -entry deltaT  -set 0.5
+      foamDictionary system/controlDict -entry writeInterval -set 300
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+    )
+    echo "    phase 2: thermal steady state to ${CLEAN_END} s (frozen flow)"
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase2 2>&1 ) \
+        || { echo "clean_graetz phase 2 FAILED"; tail -20 $d/log.scaleFoam.phase2; return 1; }
+    echo "    done: $(grep -c '^Time = ' $d/log.scaleFoam.phase2) steps in phase 2"
+    ( cd $d && python3 ../inlet_flux.py . )
+}
+
+run_production()
+{
+    d=$1
+    echo "=== $d: 18 h at fixed power ==="
+    build_mesh $d
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $PHASE1_END
+      foamDictionary system/controlDict -entry deltaT  -set $PHASE1_DT
+      foamDictionary system/controlDict -entry chemistryInterval -set 20
+      foamDictionary system/controlDict -entry writeInterval -set $PHASE1_END
+      foamDictionary system/controlDict -entry foulingAcceleration/enabled -set false
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+    )
+    wait_for_cores
+    echo "    phase 1: development to ${PHASE1_END} s (dt ${PHASE1_DT}, flow solved)"
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase1 2>&1 ) \
+        || { echo "$d phase 1 FAILED"; tail -25 $d/log.scaleFoam.phase1; return 1; }
+
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $PROD_END
+      foamDictionary system/controlDict -entry deltaT  -set $PHASE2_DT
+      foamDictionary system/controlDict -entry chemistryInterval -set 4
+      foamDictionary system/controlDict -entry writeInterval -set 3600
+      foamDictionary system/controlDict -entry foulingAcceleration/enabled -set true
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+    )
+    echo "    phase 2: 18 h with fouling acceleration (frozen flow, dt ${PHASE2_DT})"
+    START=$(date +%s)
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase2 2>&1 ) \
+        || { echo "$d phase 2 FAILED"; tail -25 $d/log.scaleFoam.phase2; return 1; }
+    END=$(date +%s)
+    echo "    done in $((END-START)) s, $(grep -c 'Fouling macro-step' $d/log.scaleFoam.phase2) macro-steps"
+}
+
+run_production_c()
+{
+    d=$1
+    echo "=== $d: 18 h at fixed power, porous deposit basis, inlet fixed ==="
+    build_mesh $d
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $PHASE1_END
+      foamDictionary system/controlDict -entry deltaT  -set $PHASE1_DT
+      foamDictionary system/controlDict -entry chemistryInterval -set 20
+      foamDictionary system/controlDict -entry writeInterval -set $PHASE1_END
+      foamDictionary system/controlDict -entry foulingAcceleration/enabled -set false
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+    )
+    wait_for_cores
+    echo "    phase 1: development to ${PHASE1_END} s (dt ${PHASE1_DT}, flow solved)"
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase1 2>&1 ) \
+        || { echo "$d phase 1 FAILED"; tail -25 $d/log.scaleFoam.phase1; return 1; }
+    # C-V1: the inlet fix is verified on the flux the solver itself carries,
+    # at the end of the phase whose field the fouling phase then freezes.
+    ( cd $d && python3 ../inlet_flux.py . )
+
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $PROD_C_END
+      foamDictionary system/controlDict -entry deltaT  -set $PHASE2_DT
+      foamDictionary system/controlDict -entry chemistryInterval -set 4
+      foamDictionary system/controlDict -entry writeInterval -set $WRITE_C
+      foamDictionary system/controlDict -entry foulingAcceleration/enabled -set true
+      foamDictionary system/controlDict -entry foulingAcceleration/writeInterval -set $WRITE_C
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+    )
+    echo "    phase 2: 18 h with fouling acceleration (frozen flow, dt ${PHASE2_DT})"
+    START=$(date +%s)
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase2 2>&1 ) \
+        || { echo "$d phase 2 FAILED"; tail -25 $d/log.scaleFoam.phase2; return 1; }
+    END=$(date +%s)
+    echo "    done in $((END-START)) s, $(grep -c 'Fouling macro-step' $d/log.scaleFoam.phase2) macro-steps"
+}
+
+run_freeflow()
+{
+    d=al_freeflow
+    echo "=== $d: the confirmatory free-flow test (flow solved, macro-step off) ==="
+    build_mesh $d
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $PHASE1_END
+      foamDictionary system/controlDict -entry deltaT  -set $PHASE1_DT
+      foamDictionary system/controlDict -entry chemistryInterval -set 20
+      foamDictionary system/controlDict -entry writeInterval -set $PHASE1_END
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+    )
+    wait_for_cores
+    echo "    phase 1: development to ${PHASE1_END} s (dt ${PHASE1_DT}, flow solved)"
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase1 2>&1 ) \
+        || { echo "$d phase 1 FAILED"; tail -25 $d/log.scaleFoam.phase1; return 1; }
+    ( cd $d && python3 ../inlet_flux.py . )
+
+    ( cd $d
+      foamDictionary system/controlDict -entry endTime -set $FREEFLOW_END
+      foamDictionary system/controlDict -entry deltaT  -set $PHASE2_DT
+      foamDictionary system/controlDict -entry chemistryInterval -set 4
+      foamDictionary system/controlDict -entry writeInterval -set 300
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+    )
+    echo "    phase 2: real time to ${FREEFLOW_END} s, flow solved every step"
+    START=$(date +%s)
+    ( cd $d && $NICE scaleFoam > log.scaleFoam.phase2 2>&1 ) \
+        || { echo "$d phase 2 FAILED (or stopped)"; tail -25 $d/log.scaleFoam.phase2; }
+    END=$(date +%s)
+    echo "    done in $((END-START)) s"
+}
+
+python3 generate.py "$@" || exit 1
+echo ""
+
+# -----------------------------------------------------------------------------
+# Seed pass (B-06 configuration c).  With C_Hex and C_Oex transported there is
+# no hand-written initial value for them, and PhreeqcRM reports mol/L while the
+# solver scales by 1000, so the four ions would carry a step at the edge of the
+# chemistry zone if they were written by hand.  One pass with a zero rate
+# coefficient and chemistry over the whole domain fixes every species at what
+# the library itself equilibrates to; generate.py then uses those values for
+# the internal field and for the inlet.  Skipped if seed.json already exists.
+# -----------------------------------------------------------------------------
+seed_pass()
+{
+    [ -f seed.json ] && { echo "seed.json present, skipping the seed pass"; return 0; }
+    echo "=== seed pass: initial composition from PhreeqcRM ==="
+    rm -rf seed && python3 generate.py steel >/dev/null || return 1
+    cp -r steel seed
+    ( cd seed
+      sed -i 's/^        -parms  [0-9.]*/        -parms  0.0/' annular_run4.pqi
+      sed -i 's/^chemistryDepth .*/chemistryDepth      1.0;/' constant.orig/fluid/speciesProperties
+      sed -i 's/^inductionGate .*/inductionGate           false;/' constant.orig/fluid/speciesProperties
+      foamDictionary system/controlDict -entry endTime -set 1e-06 >/dev/null
+      foamDictionary system/controlDict -entry deltaT  -set 1e-06 >/dev/null
+      foamDictionary system/controlDict -entry writeInterval -set 1e-06 >/dev/null
+      foamDictionary system/controlDict -entry foulingAcceleration/enabled -set false >/dev/null
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true >/dev/null
+    )
+    build_mesh seed || return 1
+    ( cd seed && $NICE scaleFoam > log.scaleFoam.seed 2>&1 )
+    python3 seed_extract.py seed || return 1
+    rm -rf seed
+    python3 generate.py "$@" >/dev/null
+    echo ""
+}
+seed_pass "$@" || { echo "seed pass FAILED"; exit 1; }
+
+if [ $# -gt 0 ]; then
+    for c in "$@"; do
+        case "$c" in
+            clean_graetz|clean_graetz_ffp)  run_clean "$c" ;;
+            al_freeflow)             run_freeflow ;;
+            al_porous|steel_porous)  run_production_c "$c" ;;
+            *)                       run_production "$c" ;;
+        esac
+    done
+else
+    run_clean || exit 1
+    for c in steel al incoloy steel_nogate; do
+        run_production $c || exit 1
+    done
+    python3 post.py | tee results.txt
+    python3 plot.py
+fi

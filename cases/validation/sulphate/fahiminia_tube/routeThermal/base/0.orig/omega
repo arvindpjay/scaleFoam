@@ -1,0 +1,19 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      omega;
+}
+
+
+dimensions      [0 0 -1 0 0 0 0];
+internalField   uniform 2.125574e+02;
+boundaryField
+{
+    inlet       { type fixedValue; value uniform 2.125574e+02; }
+    outlet      { type zeroGradient; }
+    "(outerTube|solidInlet|solidOutlet)" { type omegaWallFunction; value uniform 2.125574e+02; }
+    "(fluid_to_solid|solid_to_fluid)" { type omegaWallFunction; value uniform 2.125574e+02; }
+    "(front|back)" { type wedge; }
+}

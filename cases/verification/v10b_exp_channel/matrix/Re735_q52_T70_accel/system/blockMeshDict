@@ -1,0 +1,179 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// V-10b: EXP-CHANNEL (fabricated-channel geometry)
+//   Fluid:    0 < y < 0.00508 m  (H = 0.200" gap, full length)
+//   Solid:   -0.003175 < y < 0   (SS 316L coupon, 1/8" = 3.175 mm, under coupon only)
+//   Entry:    0        < x < 0.0762 m   (3", unheated, fluid-only, adiabatic wall)
+//   Coupon:   0.0762   < x < 0.1524     (3", heated coupon, solid + CHT)
+//   Exit:     0.1524   < x < 0.2159     (2.5", unheated, fluid-only, adiabatic wall)
+//   Laminar: Re = 367-1100, D_h = 2H = 10.16 mm
+//
+// Tier 1: only the SS 316L coupon is modeled as solid. Entry/exit bottom
+// walls are regular fluid wall patches (adiabatic). Constant q'' is applied
+// as fixedGradient on couponBottom — no Cu heater block in Tier 1.
+
+scale   1;
+
+// x-coordinates (m)
+x0       0;
+x1       0.0762;    // entry -> coupon
+x2       0.1524;    // coupon -> exit
+x3       0.2159;    // outlet
+
+// y-coordinates (m)
+yBot    -0.003175;  // solid bottom (coupon)
+yInt     0;         // solid-fluid interface / fluid bottom wall
+yTop     0.00508;   // channel top (H = 5.08 mm)
+
+// z-coordinates (thin slab for 2D)
+zF       0;
+zB       0.001;
+
+vertices
+(
+    // z = 0 (front)
+    ($x0 $yInt $zF)      // 0  entry bottom-left (fluid)
+    ($x1 $yInt $zF)      // 1  entry-coupon at y=0
+    ($x2 $yInt $zF)      // 2  coupon-exit at y=0
+    ($x3 $yInt $zF)      // 3  exit bottom-right
+    ($x0 $yTop $zF)      // 4  entry top-left
+    ($x1 $yTop $zF)      // 5  entry-coupon top
+    ($x2 $yTop $zF)      // 6  coupon-exit top
+    ($x3 $yTop $zF)      // 7  exit top-right
+    ($x1 $yBot $zF)      // 8  coupon solid bottom-left
+    ($x2 $yBot $zF)      // 9  coupon solid bottom-right
+
+    // z = zB (back)
+    ($x0 $yInt $zB)      // 10
+    ($x1 $yInt $zB)      // 11
+    ($x2 $yInt $zB)      // 12
+    ($x3 $yInt $zB)      // 13
+    ($x0 $yTop $zB)      // 14
+    ($x1 $yTop $zB)      // 15
+    ($x2 $yTop $zB)      // 16
+    ($x3 $yTop $zB)      // 17
+    ($x1 $yBot $zB)      // 18
+    ($x2 $yBot $zB)      // 19
+);
+
+blocks
+(
+    // Fluid blocks (y = 0 to 0.00508)
+    // Wall-normal grading 30 toward bottom (heated wall)
+    hex ( 0  1  5  4  10 11 15 14) (150 40 1) simpleGrading (1 30 1)  // entry
+    hex ( 1  2  6  5  11 12 16 15) ( 80 40 1) simpleGrading (1 30 1)  // coupon
+    hex ( 2  3  7  6  12 13 17 16) ( 32 40 1) simpleGrading (1 30 1)  // exit
+
+    // Solid block: coupon ONLY (y = -0.003175 to 0)
+    hex ( 8  9  2  1  18 19 12 11) ( 80  6 1) simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (0  4 14 10)    // fluid inlet
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (3  7 17 13)    // fluid outlet
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (4 14 15  5)     // fluid top - entry
+            (5 15 16  6)     // fluid top - coupon
+            (6 16 17  7)     // fluid top - exit
+        );
+    }
+    entryWall
+    {
+        type wall;
+        faces
+        (
+            (0  1 11 10)     // entry bottom wall (adiabatic, no solid)
+        );
+    }
+    exitWall
+    {
+        type wall;
+        faces
+        (
+            (2  3 13 12)     // exit bottom wall (adiabatic, no solid)
+        );
+    }
+    couponBottom
+    {
+        type wall;
+        faces
+        (
+            (8  9 19 18)     // solid bottom (heater surface — constant q'')
+        );
+    }
+    solidLeft
+    {
+        type wall;
+        faces
+        (
+            (8  1 11 18)     // solid left end
+        );
+    }
+    solidRight
+    {
+        type wall;
+        faces
+        (
+            (9  2 12 19)     // solid right end
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            // Front (z = 0)
+            (0  1  5  4)     // fluid entry
+            (1  2  6  5)     // fluid coupon
+            (2  3  7  6)     // fluid exit
+            (8  9  2  1)     // solid coupon
+            // Back (z = zB)
+            (10 14 15 11)    // fluid entry
+            (11 15 16 12)    // fluid coupon
+            (12 16 17 13)    // fluid exit
+            (18 11 12 19)    // solid coupon
+        );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// ************************************************************************* //

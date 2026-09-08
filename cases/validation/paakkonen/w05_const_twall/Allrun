@@ -2,130 +2,202 @@
 cd "${0%/*}" || exit 1
 . ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
 
-# ============================================================
-# W-05: Constant T_wall — complete the 2x2 behavior matrix
+# =============================================================================
+# W-05: the metal temperature held, with the deposit inside the thermal network
 #
-# Same Paakkonen geometry as W-04 but with fixedValue T=323 K
-# at the heated wall instead of CHT coupling (no solid conduction,
-# no scaleResistanceCoupledMixed).
+# The committed configuration put fixedValue 323 K on the fluid face of the
+# interface and on both sides of it.  The substrate was then isothermal, the
+# deposit sat outside the thermal network, and in the default chemistry
+# temperature mode it acted on nothing: 11.30 um at every deposit conductivity.
+# The rebuild holds 323 K on the OUTER face of the substrate and couples the
+# two regions with scaleResistanceCoupledMixed, so the deposit is a resistance
+# in series between the metal and the water and the surface the water touches
+# cools as the deposit thickens.
 #
-# Sweep: kappaScale (0.5, 1.0, 2.0) x chemistryTemperature (wall, surface)
-# = 6 runs at 86,400 s with foulingPseudoCFL acceleration
+# chemistryTemperature is FIXED at wall and is not swept.  On the conserving
+# interface the fluid face already carries the deposit-surface temperature, so
+# subtracting q'' delta / kappaScale as the surface mode does would count the
+# deposit resistance twice.  See the research repository
+# section 2.5 in the project record.
 #
-# Expected behavior (2x2 matrix, bottom row):
-#   wall mode:    T_chem = T_wall = const  -> linear growth
-#   surface mode: T_chem = T_wall - q''*delta/kappa -> asymptotic
-# ============================================================
+# THE EXISTENCE CONDITION IS STATED BEFORE THE RUN.  A plateau from
+# driving-force extinction needs the bulk undersaturated at bulk temperature.
+# For this water, evaluated on the production database, Omega is 14.50 at the
+# 30 degC bulk and rises with temperature, so there is no saturation
+# temperature to reach and no plateau is available at any thickness.  The case
+# therefore measures the other branch: deceleration without a plateau.
+#
+# Legs
+#   reg      A_r = 0, 60 s.  Zero-deposit regression, run twice, once against
+#            the reference binary, and every written field compared byte for byte
+#   k2.19    the production deposit conductivity, 86 400 s, comparable with the
+#            committed run's 11.30 um
+#   k0.5     the low end of the porous range, 86 400 s
+#   long     kappaScale 0.5 carried to 30 days so that the deceleration is
+#            large enough to read; the deposit passes the first cell height
+#            there and the no-volume assumption is outside its range, which is
+#            stated in the README and does not affect the conclusion
+# =============================================================================
 
-KAPPA_VALUES="0.5 1.0 2.0"
-TEMP_MODELS="wall surface"
+KAPPA_LONG=0.5
+T_LONG=2592000          # s, 30 days
+T_DAY=86405
+AR_DEFAULT=1.366
 
-echo "=== W-05: Constant T_wall (323 K) — 2x2 matrix completion ==="
-echo "kappaScale: $KAPPA_VALUES W/(mK)"
-echo "chemistryTemperature: $TEMP_MODELS"
-echo "foulingPseudoCFL enabled, 86400 s production"
-echo ""
+echo "=== W-05 rebuilt: 323 K held on the outer face of the substrate ==="
 
-# --- Mesh setup (once) ---
+# Allrun edits these two in place, leg by leg.  Keep the committed state and
+# put it back at the end, so what is committed is the case as it starts.
+cp system/controlDict system/controlDict.master
+cp system/fluid/fvSolution system/fluid/fvSolution.master
+
+# --- Mesh setup (once) ------------------------------------------------------
 runApplication blockMesh
 runApplication topoSet
 restore0Dir
 runApplication splitMeshRegions -cellZones -overwrite
 
-rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,alphat,cellToRegion}
 rm -f 0/fluid/cellToRegion
 
-# Copy physics files to constant regions
 cp constant.orig/regionProperties constant/
 cp constant.orig/g constant/
 cp constant.orig/fluid/thermophysicalProperties constant/fluid/
 cp constant.orig/fluid/turbulenceProperties constant/fluid/
 cp constant.orig/solid/thermophysicalProperties constant/solid/
 
-runApplication -s fluid changeDictionary -region fluid
-runApplication -s solid changeDictionary -region solid
+for R in fluid solid; do
+    cp system/$R/changeDictionaryDict system/$R/cdd.keep
+    sed -e "s/KAPPASCALE/$KAPPA_LONG/" system/$R/cdd.keep > system/$R/changeDictionaryDict
+    runApplication -s $R changeDictionary -region $R
+    cp system/$R/cdd.keep system/$R/changeDictionaryDict
+    rm -f system/$R/cdd.keep
+done
 
 cp ../../../../chemistry/phreeqc.dat constant/
 cp w03_fouling.pqi constant/
 
-# Base speciesProperties
-cp speciesProperties.base constant/fluid/speciesProperties
-echo "" >> constant/fluid/speciesProperties
-echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+# cell centres, so that post.py can pick out the wall-adjacent row
+runApplication -s cc postProcess -func writeCellCentres -region fluid -time 0
+mkdir -p results/mesh && cp 0/fluid/C[xyz] results/mesh/ 2>/dev/null
 
-# --- Phase 1: Flow development (0 to 5 s) — shared ---
-echo "=== Phase 1: Flow development (0 to 5 s) ==="
-foamDictionary system/controlDict -entry endTime -set 5
-foamDictionary system/controlDict -entry deltaT -set 0.005
-foamDictionary system/controlDict -entry writeInterval -set 5
-foamDictionary system/controlDict -entry startFrom -set startTime
-foamDictionary system/controlDict -entry chemistryInterval -set 1
-foamDictionary system/controlDict -entry purgeWrite -set 0
-foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
-
-scaleFoam > log.scaleFoam.phase1 2>&1
-if [ $? -ne 0 ]; then echo "ERROR: Phase 1 failed"; exit 1; fi
-echo "Phase 1 complete."
-cp -r 5 phase1_save
-
-# --- Phase 2: Parametric sweep ---
-for TMODEL in $TEMP_MODELS; do
-    for KAPPA in $KAPPA_VALUES; do
-        TAG="kappa_${KAPPA}_${TMODEL}"
+set_species()   # $1 = kappaScale
+{
+    cp speciesProperties.base constant/fluid/speciesProperties
+    {
         echo ""
-        echo "========================================================"
-        echo "  kappaScale=$KAPPA, chemistryTemperature=$TMODEL"
-        echo "========================================================"
+        echo "temperatureDependentD       true;"
+        echo "chemistryTemperature        wall;"
+        echo "kappaScale                  $1;"
+    } >> constant/fluid/speciesProperties
+    foamDictionary system/controlDict -entry foulingAcceleration/kappaScale -set $1 >/dev/null
+}
 
-        # Clean all time directories except 0*, constant, system, phase1_save
-        find . -maxdepth 1 -regex './[0-9].*' ! -name '0' ! -name '0.orig' -exec rm -rf {} +
-        rm -rf processor*
-        cp -r phase1_save 5
-
-        # Set chemistryTemperature and kappaScale in speciesProperties
-        cp speciesProperties.base constant/fluid/speciesProperties
-        echo "" >> constant/fluid/speciesProperties
-        echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
-        echo "chemistryTemperature        ${TMODEL};" >> constant/fluid/speciesProperties
-        echo "kappaScale                  ${KAPPA};" >> constant/fluid/speciesProperties
-
-        # Set kappaScale in foulingAcceleration (controlDict)
-        foamDictionary system/controlDict -entry foulingAcceleration/kappaScale -set ${KAPPA}
-
-        # Configure Phase 2 with foulingPseudoCFL
-        foamDictionary system/controlDict -entry endTime -set 86405
-        foamDictionary system/controlDict -entry deltaT -set 0.1
-        foamDictionary system/controlDict -entry writeInterval -set 86400
-        foamDictionary system/controlDict -entry startFrom -set latestTime
-        foamDictionary system/controlDict -entry chemistryInterval -set 10
-        foamDictionary system/controlDict -entry purgeWrite -set 0
-        foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
-
-        START=$(date +%s)
-        scaleFoam > log.scaleFoam.${TAG} 2>&1
-        END=$(date +%s)
-        ELAPSED=$((END - START))
-
-        if [ $? -ne 0 ]; then
-            echo "ERROR: $TAG failed"
-            continue
-        fi
-
-        echo "$TAG complete. Wall-clock: ${ELAPSED} s"
-
-        # Save results
-        mkdir -p results/${TAG}
-        cp log.scaleFoam.${TAG} results/${TAG}/
-
-        # Extract final scale thickness
-        SCALE=$(grep "scaleThickness" log.scaleFoam.${TAG} | tail -1 | grep -oP '[0-9.e+-]+(?=\] m)')
-        echo "  Final max scaleThickness: $SCALE m"
+set_kappa_in_fields()   # $1 = time directory, $2 = kappaScale
+{
+    for f in $1/fluid/T $1/solid/T; do
+        sed -i "s/^\( *kappaScale *\)[0-9.eE+-]*;/\1$2;/" $f
     done
-done
+}
+
+set_Ar()   # $1 = A_r
+{
+    sed -e "s/^\( *-parms *\)1.366/\1$1/" w03_fouling.pqi > constant/w03_fouling.pqi
+    grep -m1 -- "-parms" constant/w03_fouling.pqi | sed 's/^/    rate law: /'
+}
+
+# --- Phase 1: flow development, shared by every leg --------------------------
+echo ""
+echo "=== Phase 1: flow development, 0 to 5 s ==="
+set_species $KAPPA_LONG
+set_Ar $AR_DEFAULT
+foamDictionary system/controlDict -entry endTime -set 5 >/dev/null
+foamDictionary system/controlDict -entry deltaT -set 0.005 >/dev/null
+foamDictionary system/controlDict -entry writeInterval -set 5 >/dev/null
+foamDictionary system/controlDict -entry startFrom -set startTime >/dev/null
+foamDictionary system/controlDict -entry chemistryInterval -set 1 >/dev/null
+foamDictionary system/controlDict -entry foulingAcceleration/enabled -set false >/dev/null
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false >/dev/null
+
+scaleFoam > log.scaleFoam.phase1 2>&1 || { echo "Phase 1 failed"; exit 1; }
+cp -r 5 phase1_save
+echo "Phase 1 complete."
+
+reset_to_phase1()
+{
+    find . -maxdepth 1 -regex './[0-9].*' ! -name '0' ! -name '0.orig' -exec rm -rf {} +
+    rm -rf processor*
+    cp -r phase1_save 5
+}
+
+run_leg()   # $1 = tag  $2 = kappaScale  $3 = A_r  $4 = endTime  $5 = writeInterval  $6 = accel
+{
+    local TAG=$1 KAP=$2 AR=$3 TEND=$4 WINT=$5 ACC=$6
+    echo ""
+    echo "========================================================"
+    echo "  leg $TAG :  kappaScale = $KAP   A_r = $AR   to t = $TEND s"
+    echo "========================================================"
+    reset_to_phase1
+    set_species $KAP
+    set_Ar $AR
+    set_kappa_in_fields 5 $KAP
+    foamDictionary system/controlDict -entry endTime -set $TEND >/dev/null
+    foamDictionary system/controlDict -entry deltaT -set 0.1 >/dev/null
+    foamDictionary system/controlDict -entry writeInterval -set $WINT >/dev/null
+    foamDictionary system/controlDict -entry startFrom -set latestTime >/dev/null
+    foamDictionary system/controlDict -entry chemistryInterval -set 10 >/dev/null
+    foamDictionary system/controlDict -entry foulingAcceleration/enabled -set $ACC >/dev/null
+    foamDictionary system/controlDict -entry foulingAcceleration/writeInterval -set $WINT >/dev/null
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true >/dev/null
+
+    local T1=$(date +%s)
+    scaleFoam > log.scaleFoam.${TAG} 2>&1 || { echo "leg $TAG failed"; return 1; }
+    echo "  wall clock: $(( $(date +%s) - T1 )) s"
+    mkdir -p results/${TAG}
+    cp log.scaleFoam.${TAG} results/${TAG}/
+    # the accelerated steps are reported here, not on the solver log line
+    [ -f foulingAcceleration.dat ] && cp foulingAcceleration.dat results/${TAG}_fouling.dat
+    python3 post.py ${TAG}
+}
+
+# --- Leg reg: the zero-deposit regression ------------------------------------
+# Run once with the binary on PATH and once with the reference binary named by
+# SCALEFOAM_REF, then compare every written field byte for byte.
+run_leg reg $KAPPA_LONG 0.0 65 20 false
+mkdir -p results/reg_a && for d in $(ls -d [0-9]* 2>/dev/null | grep -v '^0$'); do cp -r $d results/reg_a/; done
+
+if [ -n "$SCALEFOAM_REF" ] && [ -x "$SCALEFOAM_REF" ]; then
+    echo ""
+    echo "  repeating leg reg against the reference binary $SCALEFOAM_REF"
+    reset_to_phase1
+    set_species $KAPPA_LONG
+    set_Ar 0.0
+    set_kappa_in_fields 5 $KAPPA_LONG
+    "$SCALEFOAM_REF" > log.scaleFoam.reg_ref 2>&1 || { echo "reference leg failed"; exit 1; }
+    mkdir -p results/reg_b && for d in $(ls -d [0-9]* 2>/dev/null | grep -v '^0$'); do cp -r $d results/reg_b/; done
+    N=$(find results/reg_a -type f | wc -l)
+    if diff -r results/reg_a results/reg_b > results/reg_diff.txt 2>&1; then
+        echo "  zero-deposit regression: $N files, 0 differ  -> PASS"
+    else
+        echo "  zero-deposit regression: DIFFERENCES, see results/reg_diff.txt -> FAIL"
+    fi
+else
+    echo "  SCALEFOAM_REF not set; the zero-deposit repeat was not run"
+fi
+
+# --- Production legs ---------------------------------------------------------
+run_leg k2.19 2.19 $AR_DEFAULT $T_DAY 7200 true
+run_leg k0.5  0.5  $AR_DEFAULT $T_DAY 7200 true
+run_leg long  $KAPPA_LONG $AR_DEFAULT $T_LONG 86400 true
 
 rm -rf phase1_save
 
+# Allrun edits controlDict and fvSolution in place, leg by leg.  Put them back
+# so that what is committed is the case as it starts, not as the last leg left it.
+cp system/controlDict.master system/controlDict
+cp system/fluid/fvSolution.master system/fluid/fvSolution
+rm -f system/controlDict.master system/fluid/fvSolution.master
+
 echo ""
-echo "=== W-05 Constant T_wall Complete ==="
-echo "Results in: results/*/"
-echo "Run: python3 post.py"
+python3 post.py
+python3 plot.py

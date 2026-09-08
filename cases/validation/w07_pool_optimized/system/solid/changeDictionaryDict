@@ -1,0 +1,46 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// W-07 pool: Solid region (SS 316L coupon, 15 mm radius x 4 mm)
+// couponBottom: fixed temperature (heater contact)
+// couponEdge: adiabatic (embedded in PTFE)
+
+T
+{
+    boundaryField
+    {
+        couponBottom
+        {
+            type            fixedValue;
+            value           uniform 343;
+        }
+        couponEdge
+        {
+            type            zeroGradient;
+        }
+        "solid_to_fluid"
+        {
+            type            compressible::turbulentTemperatureCoupledBaffleMixed;
+            Tnbr            T;
+            kappaMethod     solidThermo;
+            value           uniform 343;
+        }
+        axis
+        {
+            type            empty;
+        }
+        front
+        {
+            type            wedge;
+        }
+        back
+        {
+            type            wedge;
+        }
+    }
+}

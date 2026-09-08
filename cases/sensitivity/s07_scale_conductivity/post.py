@@ -33,6 +33,19 @@ M_CALCITE = 0.10009         # kg/mol
 DY1 = 17.08e-6              # first cell height [m] (W-03t mesh)
 
 
+def basis(key, default, kappa):
+    """Read the deposit basis of one leg from the speciesProperties its run
+    archived.  The growth rate in um/day is a THICKNESS, so it carries the
+    basis: V_m/(1-eps) per mole, not V_m (B-02)."""
+    path = os.path.join(RESULTS_DIR, f'kappa_{kappa}', 'speciesProperties')
+    try:
+        t = open(path).read()
+    except OSError:
+        return default
+    m = re.search(rf'^\s*{key}\s+([-\d.eE+]+)\s*;', t, re.M)
+    return float(m.group(1)) if m else default
+
+
 def parse_log_timeseries(logfile):
     """Extract time series from scaleFoam log file."""
     times, rates, si_vals, scale_vals = [], [], [], []
@@ -108,8 +121,10 @@ for kappa in KAPPA_VALUES:
     scale_final = scale_vals[-1] if len(scale_vals) > 0 else 0.0
     twall_ss = np.mean(twall[-n_avg:]) - 273.15 if len(twall) >= n_avg else 0.0
 
-    # Convert rate to um/day
-    rate_um_day = rate_ss * M_CALCITE / RHO_CALCITE * DY1 * 86400 * 1e6
+    # Convert rate to um/day on the basis this leg declared
+    eps = basis('depositPorosity', 0.0, kappa)
+    vm = basis('molarVolume', M_CALCITE/RHO_CALCITE, kappa)
+    rate_um_day = rate_ss * vm/(1.0 - eps) * DY1 * 86400 * 1e6
 
     # Scale thickness in um
     scale_um = scale_final * 1e6
@@ -189,9 +204,13 @@ n_pass = sum([all_converged, monotonic, all_physical])
 print(f"\n**S-07: {n_pass}/3 CHECKS PASSED** "
       f"(sensitivity ratio {sensitivity_ratio:.2f}x)")
 
-# Paakkonen comparison
+# Reference growth rate.  PROVENANCE UNRESOLVED: the project record could not
+# locate 29 um/day in the source it was attributed to, and it is an experimental
+# rate at conditions that are not stated beside it here.  The comparison is
+# printed as orientation, not as an acceptance test, and no criterion uses it.
 paakkonen_rate = 29.0  # um/day
-print(f"\nPaakkonen target: {paakkonen_rate} um/day (+/-47%)")
+print(f"\nReference growth rate {paakkonen_rate} um/day (+/-47%) — provenance"
+      f" unresolved, orientation only, not an acceptance test")
 for kappa in kappa_sorted:
     r = results[kappa]
     pct = (r['rate_um_day'] - paakkonen_rate) / paakkonen_rate * 100
@@ -277,4 +296,5 @@ ax.grid(True, alpha=0.3)
 plt.tight_layout()
 outfile = os.path.join(CASE_DIR, 's07_scale_conductivity.png')
 plt.savefig(outfile, dpi=150, bbox_inches='tight')
-print(f"\nPlot saved: {outfile}")
+plt.savefig(outfile.replace('.png', '.pdf'), bbox_inches='tight')
+print(f"\nPlot saved: {outfile} and .pdf")

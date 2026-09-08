@@ -1,0 +1,27 @@
+================================================================================================
+EA147T pair: Ea = 147700 J/mol on the transported-excess basis, window 605 to 1205 s
+Rate = slope of the plate-averaged areal deposit between the window endpoints (../m1a_mesh_study/post.py).
+================================================================================================
+run          rate [kg/m2s]     um/day  lin max/min  T_w mean [C]  T_w max [C]  Omega_w max  peak x [mm]  status
+---------------------------------------------------------------------------------------------------------------
+re6000        2.860742e-07     9.1206     1.000020        81.889       91.671       19.690       142.97  ok
+re12000       1.665590e-08     0.5310     1.000074        60.818       65.020       19.006       158.03  ok
+
+================================================================================================
+REYNOLDS RATIO AND THE ARRHENIUS REFERENCE
+================================================================================================
+solver ratio r_s = rate(Re 12000)/rate(Re 6000) = 0.05822  (1.665590e-08 / 2.860742e-07 kg/m2s)
+
+wall temperature summary      T(6000) [C]  T(12000) [C]  r_A at 147.7   r_A at 54  damping r_s/r_A
+plate mean (primary)               81.889        60.818       0.04255     0.31530            1.368
+deposit-weighted mean              88.497        63.616       0.02653     0.26530            2.194
+plate maximum                      91.671        65.020       0.02154     0.24584            2.702
+ADR-085 (82.6 / 61.0 C)            82.600        61.000       0.03964     0.30722            1.469
+
+Against the record:
+  measured, Paakkonen Fig. 5                   r_s = 0.054
+  reset basis, 147.7 kJ/mol (ADR-067)          r_s = 0.207
+  transported basis, 54 kJ/mol (ADR-085)       r_s = 0.361
+  this pair, 147.7 kJ/mol, transported basis   r_s = 0.058
+
+wrote results.csv and ratio.csv

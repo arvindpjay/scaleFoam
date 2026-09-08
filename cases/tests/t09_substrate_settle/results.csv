@@ -1,0 +1,10 @@
+check,quantity,value,expected,verdict,note
+G1,"byte identity, the feature absent from the dict",0 of 31 files differ,0 files differ,PASS,against the build before the settle phase existed
+G1,"byte identity, the dict present, both switches off",0 of 31 files differ,0 files differ,PASS,against the build before the settle phase existed
+G2,how the settle ended,the settled flux,the settled flux,PASS,"710.0 s of flow clock, 7100 steps, exit drift 9.333e-06"
+G2,settled interface flux against the applied power,57590.28 W/m2,57600.0 W/m2 within 0.1 %,PASS,entry 65.70 W/m2; at steady state every watt entering the outer face leaves through the interface
+G3,acceleration on a warming block,"refused, exit 1",refused with the drift and the option named,PASS,the message reports a drift of 181.033037475532 % over the last check interval and names foulingAcceleration.settleSubstrate
+G4,the first landing's interface flux,57585.12 W/m2,the settled 57590.28 W/m2 within 0.1 %,PASS,"at fouling time 1425 s; the same measure on both sides, kappa_s times the solid-side surface-normal gradient"
+G5,the deposit and induction clocks across a settle,"max change: thickness 0.0 m, Psi 0.0",0 m and 0,PASS,"a settle of 60 s that ran the whole stage on its cap, so the chemistry never ran and neither clock could advance.  The case enters the settle carrying the nucleation seed thickness 1.25999147651001e-11 m and a nucleation progress of 0.25, and leaves carrying the same"
+NOTE,the settle at the shipped default tolerance 1e-04,"535.0 s of flow clock, 5350 steps, exit 57513.56 W/m2","reported, not graded",NOTE,"0.1501 % short of the applied 57600.0 W/m2.  The interface flux approaches its steady value geometrically, so the tolerance asked for sets how much of the approach is left on the table; the graded leg asks for 1e-05."
+G6,the deposit ledger after a settle,"global 5.78e-16, worst face 7.01e-16",< 1e-09,PASS,the moles on the wall against the moles booked on the flow clock plus those booked by the macro-steps

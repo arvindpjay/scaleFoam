@@ -1,0 +1,13 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf constant/fluid/polyMesh constant/solid/polyMesh
+rm -rf constant/polyMesh constant/cellToRegion
+rm -rf 0
+rm -f constant/phreeqc.dat constant/v14_thermal_feedback.pqi
+rm -f conservationCheck_fluid.dat
+rm -f v14_*.png
+rm -rf results
+rm -f phreeqc_batch_reference.csv

@@ -53,8 +53,11 @@ T
         }
         "fluid_to_solid"
         {
-            type            fixedValue;
-            value           uniform 323;
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      KAPPASCALE;
+            kappaMethod     fluidThermo;
+            value           uniform 321;
         }
         frontAndBack
         {

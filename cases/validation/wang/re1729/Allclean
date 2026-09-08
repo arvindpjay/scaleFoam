@@ -1,0 +1,7 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+cleanCase0
+rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion
+rm -rf postProcessing processor* log.* allrun.detached.out
+rm -f constant/phreeqc.dat constant/w06_fouling.pqi

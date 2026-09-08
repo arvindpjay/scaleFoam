@@ -40,11 +40,51 @@ Description
     Mixed boundary condition for temperature at a fluid-solid interface with
     dynamic scale (fouling) thermal resistance.
 
-    Reads a volScalarField "scaleThickness" from the mesh and computes
-    per-face thermal resistance R_scale = delta_scale / kappa_scale.
+    Reads a volScalarField of deposit thickness (default name
+    "scaleThickness") and enters the per-face resistance
+    R_scale = delta_scale / kappa_eff into the series network across the
+    interface,
 
-    Standard coupled temperature logic (same as
-    turbulentTemperatureCoupledBaffleMixed) plus dynamic scale layer.
+        T_solid --R_solid--> T_metal --R_scale--> T_deposit --R_fluid--> T_fluid
+
+    The resistance is placed on the NEIGHBOUR conductance of each side, which
+    is the construction the stock thicknessLayers/kappaLayers option of
+    turbulentTemperatureCoupledBaffleMixed uses.  The own-side conductance is
+    then kappa*deltaCoeffs, which is the conductance the finite-volume energy
+    equation applies at the patch, so the mixed weighting and the delivered
+    flux use one and the same network and the deposit is counted exactly once.
+    The fluid face carries the deposit-surface temperature and the solid face
+    the metal-surface temperature.
+
+    The deposit-thickness field exists on the fluid mesh only.  A side whose
+    own mesh does not carry it receives the neighbour's values through the
+    same mapping that carries Tnbr.
+
+    THE DEPOSIT CONDUCTIVITY IS NOT OWNED BY THIS CLASS (B-02).  A CaCO3
+    deposit is calcite plus the water in its pores, and the conductivity the
+    layer actually has is the effective one,
+
+        kappa_eff = eps*kappa_water + (1 - eps)*kappa_solid,
+
+    formed once per fluid region in fluid/createSpeciesFields.H from
+    constant/<region>/speciesProperties and registered on the fluid mesh as
+    depositKappaEff.  This condition looks it up there, and on the solid side
+    it looks it up on the neighbour mesh, which is where the deposit lives.
+    The patch-dictionary entry kappaScale is the SOLID-phase conductivity, the
+    same quantity speciesProperties calls kappaScale; it is still read so that
+    every committed dictionary parses unchanged, and it is checked against the
+    one source.  If the two disagree the condition warns once, names both
+    entries, and uses the one source.  If no source is registered, for example
+    in a single-region harness, the patch-dictionary value is used and the
+    behaviour is what it was before B-02.
+
+    At the default porosity of zero, kappa_eff is kappa_solid exactly, so a
+    case that declares no porosity is unaffected bit-for-bit.
+
+    Spec: the porosity-basis specification
+
+    With no deposit the construction reduces term for term to
+    turbulentTemperatureCoupledBaffleMixed.
 
 Usage
     \verbatim
@@ -52,11 +92,15 @@ Usage
     {
         type            scaleResistanceCoupledMixed;
         Tnbr            T;
-        kappaScale      2.19;   // CaCO3 thermal conductivity [W/(m·K)]
+        kappaScale      2.19;   // CaCO3 SOLID-phase conductivity [W/(m·K)]
         kappaMethod     fluidThermo;
+        scaleThicknessField scaleThickness;  // optional; this is the default
         value           uniform 300;
     }
     \endverbatim
+
+    kappaScale must be given the same value on both sides of the interface and
+    the same value as constant/<fluidRegion>/speciesProperties.
 
 \*---------------------------------------------------------------------------*/
 
@@ -81,8 +125,16 @@ class scaleResistanceCoupledMixedFvPatchScalarField
         //- Name of temperature field on neighbour region
         word TnbrName_;
 
-        //- Thermal conductivity of scale deposit [W/(m·K)]
+        //- Solid-phase thermal conductivity of the deposit [W/(m·K)].
+        //  The patch-dictionary copy; the value actually used is the
+        //  effective conductivity from the one source (see the file header).
         scalar kappaScale_;
+
+        //- Name of the deposit-thickness field [m]
+        word scaleThicknessName_;
+
+        //- Whether the one-source mismatch has already been reported
+        mutable bool kappaMismatchReported_;
 
 public:
 
@@ -145,6 +197,14 @@ public:
 
 
     // Member Functions
+
+        //- Deposit thermal conductivity read from this patch's own
+        //  dictionary entry [W/(m.K)].  Added for the A-29 kappaScale
+        //  cross-check (scaleFoam.C); changes no behaviour.
+        scalar kappaScale() const
+        {
+            return kappaScale_;
+        }
 
         // Mapping functions
 

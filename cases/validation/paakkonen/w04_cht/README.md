@@ -25,7 +25,7 @@ Everything else is identical: mesh (100x80), A_r=1.366, Ea=48 kJ/mol, n=2, chemi
 | Re | 6000 |
 | $q''$ | 49 kW/m² (`externalWallHeatFluxTemperature` on heatedWall) |
 | $T_{inlet}$ | 30 C |
-| Channel length | 215 mm (15 mm unheated + 200 mm heated) |
+| Channel length | 215 mm, heated over its whole length |
 | Channel height | 19 mm (Paakkonen thesis §3.4.1) |
 | Mesh | 100 x 80 (8000 cells) |
 | Wall $y^+$ | 0.18 |
@@ -83,7 +83,9 @@ The `scaleResistanceCoupledMixed` BC adds scale thermal resistance to the harmon
 
 $$\frac{1}{K\Delta_{eff}} = \frac{1}{K\Delta_{base}} + \frac{\delta}{\kappa_{scale}}$$
 
-The wall temperature rise from 10 um of scale exceeds the simple $\Delta T = q'' \cdot \delta / \kappa_{scale} = 0.23$ C estimate because the scale resistance is a significant fraction of the near-wall cell thermal resistance ($R_{scale}/R_{cell} \approx 0.35$). The coupled BC correctly computes the interface temperature from the resistance ratio, giving ~4.5 C of wall temperature rise.
+The wall temperature rise from 10 um of scale exceeds the simple $\Delta T = q'' \cdot \delta / \kappa_{scale} = 0.23$ C estimate; the run reports ~4.5 C, and the ratio $R_{scale}/R_{cell} \approx 0.35$ is the quantity it scales with.
+
+> **Corrected 2026-09-02.** The sentence that stood here ("The coupled BC correctly computes the interface temperature from the resistance ratio, giving ~4.5 C of wall temperature rise") is withdrawn. At fixed heat flux the under-deposit temperature rise is $q''\delta/\kappa_{scale}$ whatever the mesh; a rise that scales with $R_{scale}/R_{cell} = 2\kappa_f\delta/(\kappa_{scale}\Delta y_1)$ depends on the first cell height and is not a physical temperature. V-14 (`cases/verification/v14_thermal_feedback`, 2026-09-02) measured the mechanism: the fluid side of `scaleResistanceCoupledMixed` places the under-deposit temperature at its face and delivers flux through the clean conductance, and the solid side never sees the deposit, so the interface does not conserve energy once a deposit exists (37 % excess flux at 24 um in V-14). The +4.45 C and the +14.4 % acceleration reported above are therefore unverified against a conserving interface and must not be quoted as findings until the interface is fixed and this case re-run (PhdResearch `project/SCALEFOAM-UPGRADE-PROGRAMME.md`, rows A-01 and A-12; the research repository). The sign and mechanism of the feedback stand; the magnitude does not.
 
 ### R_f(t) Comparison to Kern-Seaton
 
@@ -100,9 +102,12 @@ See `w04_Rf_comparison.png` for the visual comparison.
 
 Current results correspond to the 215 mm geometry run (Session 56-58). Previous 75 mm results superseded.
 
+## How to run
+
 ```bash
 source /usr/lib/openfoam/openfoam2312/etc/bashrc
 ./Allrun
+python3 plot.py
 ```
 
 ## Plots
@@ -121,4 +126,66 @@ source /usr/lib/openfoam/openfoam2312/etc/bashrc
 3. **Modest feedback at 24 h**: The 14.4% rate increase over 24 h would compound significantly over days-to-weeks. At thicker deposits ($\delta > 100$ um), the feedback becomes dominant.
 4. **No Kern-Seaton asymptote**: $R_f(t)$ shows no sign of saturating. This directly contradicts the asymptotic fouling model under constant heat flux conditions.
 5. **Wall-clock tractable**: 2.9 h for 24 h physical time, enabled by frozenFlow + chemistryLayers 5 + chemistryInterval 10.
-6. **Geometry corrected**: 215 mm domain matches Paakkonen thesis geometry (H=19 mm, L=200 mm heated + 15 mm unheated). Results consistent with previous 75 mm run (same scale, rate, and T_wall values).
+6. **Geometry corrected**: 215 mm domain, H = 19 mm, heated over its whole length; the test section's own plate is 200 mm after a 540 mm approach. Results consistent with previous 75 mm run (same scale, rate, and T_wall values).
+
+---
+
+## Discussion
+
+What this case established before A-12: the sign and the mechanism of thermal
+feedback under a fixed heat flux, and the axial separation between the deposit
+peak (about 35 mm) and the wall-temperature peak (about 154 mm), which is the
+transport-limitation signature. Both stand.
+
+What it did not establish: the magnitude. The wall-temperature rise reported
+above scales with $R_{scale}/R_{cell}$, which depends on the first cell height,
+and a wall temperature that depends on the mesh is not a physical temperature.
+V-14 traced that to the boundary condition and A-12 corrected it; the re-run in
+`../w04_accel` gives the magnitude. Read this README for the configuration and
+the mechanism, and `../w04_accel` for the numbers.
+
+## Provenance
+
+| Artefact | Made by | From |
+|---|---|---|
+| `w04_time_evolution.png`, `.pdf`; `w04_axial_profiles.*`; `w04_Rf_comparison.*` | `plot_w04_results.py`, driven by `plot.py` | `log.scaleFoam.phase2` and the written time directories |
+| `w04_twall_option{1,2,3}.*` | `plot_twall_options.py`, driven by `plot.py` | `log.scaleFoam.phase2` |
+| the tables above | the Session 56-58 run of this case, pre-A-12 | that run's logs |
+| `0.orig` | copied from `../w03t_recalibrated` on 2026-09-02 | see the section below |
+
+The committed figures are from the pre-A-12 run and are kept with it. They are
+not regenerated here, because this case has not been re-run on the corrected
+interface.
+
+---
+## Superseded by the A-12 re-run, 2026-09-02
+
+**The +4.45 C and the +14.4 % above were produced with the pre-A-12 boundary
+condition and are not findings.** V-14 measured that condition as
+non-conserving once a deposit exists, and A-12 corrected it by moving the
+deposit resistance onto the neighbour conductance of each side
+(the research repository;
+the research repository; solver branch
+`a12-interface-fix`, boundary condition commit `e474bfa`).
+
+The re-run is the accelerated variant of this case,
+`../w04_accel`, whose README carries the numbers in a dated section. In summary,
+over 6 to 24 h at the same mesh and parameters:
+
+| Quantity | This README, pre-A-12 | A-12 re-run in `../w04_accel` |
+|---|---|---|
+| $\delta_{max}$ at 24 h | 10.24 µm | 9.2998 µm |
+| Wall-temperature rise | +4.45 C | +0.0006 K at the water-side surface, +0.150 K at the metal under the deposit peak |
+| Rate acceleration | +14.4 % | $-0.004$ % |
+| Closed-form bound $q''\delta/\lambda_{scale}$ | 0.23 K at 10.24 µm | 0.208 K at 9.2998 µm |
+
+**This case has not itself been re-run on the corrected interface.** The
+accelerated variant reproduced this case to within 0.5 % before the correction,
+so it is the right stand-in, but a like-for-like baseline re-run is still owed.
+Until it exists, quote `../w04_accel` and not the tables above.
+
+The `0.orig` directory this case needs was missing from the repository and was
+restored from `../w03t_recalibrated`, whose mesh, `constant/` and every
+`system/` dictionary except the two `changeDictionaryDict` files are identical
+to this case's, the difference in those two being the thermal boundary condition
+that `changeDictionary` applies after `restore0Dir`.

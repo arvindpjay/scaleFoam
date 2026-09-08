@@ -1,0 +1,279 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+U
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform (0.254 0 0);
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            noSlip;
+        }
+        "fluid_to_solid"
+        {
+            type            noSlip;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+T
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 303;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            compressible::turbulentTemperatureCoupledBaffleMixed;
+            Tnbr            T;
+            kappaMethod     fluidThermo;
+            value           uniform 303;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p_rgh
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            zeroGradient;
+        }
+        outlet
+        {
+            type            fixedValue;
+            value           uniform 1e5;
+        }
+        top
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        outlet
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        top
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+k
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 2.0182e-4;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            kLowReWallFunction;
+            value           uniform 2.0182e-4;
+        }
+        "fluid_to_solid"
+        {
+            type            kLowReWallFunction;
+            value           uniform 2.0182e-4;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+omega
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 9.775;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            omegaWallFunction;
+            value           uniform 9.775;
+        }
+        "fluid_to_solid"
+        {
+            type            omegaWallFunction;
+            value           uniform 9.775;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+nut
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            calculated;
+            value           uniform 0;
+        }
+        outlet
+        {
+            type            calculated;
+            value           uniform 0;
+        }
+        top
+        {
+            type            nutLowReWallFunction;
+            value           uniform 0;
+        }
+        "fluid_to_solid"
+        {
+            type            nutLowReWallFunction;
+            value           uniform 0;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+alphat
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            calculated;
+            value           uniform 0;
+        }
+        outlet
+        {
+            type            calculated;
+            value           uniform 0;
+        }
+        top
+        {
+            type            compressible::alphatWallFunction;
+            Prt             0.85;
+            value           uniform 0;
+        }
+        "fluid_to_solid"
+        {
+            type            compressible::alphatWallFunction;
+            Prt             0.85;
+            value           uniform 0;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 3.4;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

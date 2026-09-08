@@ -1,0 +1,167 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-21g: the two persistent per-face fields the closure carries.
+#
+# THE QUESTION.  Two of the closure's terms give a face a property it keeps for
+# the whole run, in place of a rate it recomputes each step, and each has to be
+# shown to reach the arithmetic it is supposed to reach.
+#
+#   attachmentEfficiency  eta_f, log-normal of unit mean, standing for the
+#                         local variation in how readily material integrates
+#                         into the deposit already on the face.  It multiplies
+#                         the post-onset rate, so the extent a face keeps must
+#                         be its own eta_f times the extent it would have kept,
+#                         and the mean over the plate must be one, which is what
+#                         leaves the plate-averaged rate and the anchor
+#                         calibration alone.
+#
+#   depositPorosity       phi_f, drawn uniformly in a stated range.  The
+#                         deposit MASS is the conserved quantity, so a face's
+#                         thickness per mole is V_m/(1 - phi_f) and its
+#                         conductivity is the porous mixing rule at its own
+#                         phi_f.  The test is that the thickness per reported
+#                         mole is that number face by face, which is the
+#                         statement that the per-face basis reaches the deposit
+#                         arithmetic instead of the case's single value.
+#
+# THE CASE.  V-15's stagnant layer with the induction law bypassed by a
+# prescribed uniform induction time and no spread on the threshold, so every
+# face nucleates at the same instant and the ONLY thing that separates the
+# faces is the property under test.
+#
+# The run stops one chemistry step after that instant.  The reason is that the
+# deposit draws calcium out of the wall row, so a face that keeps more of the
+# reaction extent leaves less calcium behind it and reacts more slowly on the
+# step after, and two runs that differ in the efficiency have already parted
+# company by the second step.  On the FIRST depositing step the two passes hold
+# identical solutions, so the reaction extent PhreeqcRM returns is the same
+# number face by face and the ratio between the passes is the efficiency and
+# nothing else.  The induction time is set to 101 s against a 2 s step so that
+# the gate opens part way through a step, which puts a fraction on the factor
+# as well.
+#
+# Spec: the stochastic-onset specification sections 2.6 and 2.7
+# =============================================================================
+
+V15=../../v15_induction_front
+
+NY=20
+HF=0.001
+TW0=363.15
+TWG=-750.0
+TTOP=320.0
+
+TUNIF=101.0
+ENDT=102
+WRITEI=51
+SEED=20260904
+SIGMA_ETA=0.3
+PORO_MIN=0.3
+PORO_MAX=0.6
+
+AV=$(python3 -c "print(f'{$NY/$HF:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$HF/$NY:.12e}')")
+
+echo "=== V-21g: attachment efficiency and per-face deposit porosity ==="
+echo "    attachmentSigma $SIGMA_ETA, porosityRange ($PORO_MIN $PORO_MAX)"
+
+if [ ! -d "$V15" ]; then echo "V-15 case not found at $V15"; exit 1; fi
+
+rm -rf system constant.orig 0.orig foamio.py *.pqi
+cp -r "$V15/system" .
+cp -r "$V15/constant.orig" .
+cp -r "$V15/0.orig" .
+cp "$V15/foamio.py" .
+cp "$V15"/v15_induction_front.pqi ./v21g_attachment.pqi
+
+sed -i "s/v15_induction_front.pqi/v21g_attachment.pqi/" \
+    constant.orig/fluid/speciesProperties
+
+cat >> constant.orig/fluid/speciesProperties <<EOF
+
+// --- Stochastic onset and coverage closure ----------------------------------
+// The threshold spread and the coverage are both off, so every face nucleates
+// at the same instant and the only difference between the two passes is the
+// attachment efficiency and the porosity each face is given.
+// Spec: the stochastic-onset specification
+stochasticOnset     INDGATE_VALUE;
+onsetSpread         0;
+onsetSeed           $SEED;
+coverageTime        0;
+attachmentSigma     SIGMA_VALUE;
+PORORANGE_VALUE
+EOF
+
+sed -e "s/^startFrom .*/startFrom       startTime;/" \
+    -e "s/^endTime .*/endTime         $ENDT;/" \
+    -e "s/^writeInterval .*/writeInterval   $WRITEI;/" \
+    system/controlDict.master > system/controlDict
+cleanCase > /dev/null 2>&1
+rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+mkdir -p constant
+cp "$V15/constant/regionProperties" constant/
+cp "$V15/constant/g" constant/
+blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+topoSet > log.topoSet 2>&1
+restore0Dir > /dev/null 2>&1
+splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+    || { echo "splitMeshRegions failed"; exit 1; }
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+
+CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+    -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" -e "s/TTOP/$TTOP/" \
+    system/fluid/changeDictionaryDict.master > system/fluid/changeDictionaryDict
+changeDictionary -region fluid > log.cd.fluid 2>&1
+sed -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" \
+    system/solid/changeDictionaryDict.master > system/solid/changeDictionaryDict
+changeDictionary -region solid > log.cd.solid 2>&1
+cp ../../../../chemistry/phreeqc.dat constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+cp constant.orig/solid/thermophysicalProperties  constant/solid/
+postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+
+sed -e "s/AR_VALUE/1.366/" -e "s/AV_VALUE/$AV/" -e "s/FORMULA_VALUE/1.0e-8/" \
+    v21g_attachment.pqi > constant/v21g_attachment.pqi
+run_pass()   # $1 = pass name, $2 = attachmentSigma, $3 = porosityRange entry
+{
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/INDGATE_VALUE/true/" \
+        -e "s/INDA_VALUE/1.053188/" -e "s/INDB_VALUE/5.729808e8/" \
+        -e "s/INDUNIF_VALUE/$TUNIF/" \
+        -e "s/SIGMA_VALUE/$2/" -e "s|PORORANGE_VALUE|$3|" \
+        constant.orig/fluid/speciesProperties \
+        > constant/fluid/speciesProperties
+
+    echo ""
+    echo "--- pass $1: attachmentSigma $2, $3 ---"
+    for d in $(find . -maxdepth 1 -type d -regextype posix-extended \
+                    -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n'); do
+        [ "$d" = "0" ] || rm -rf "$d"
+    done
+    scaleFoam > "log.scaleFoam.$1" 2>&1 \
+        || { echo "pass $1 failed"; exit 1; }
+    rm -rf "pass_$1"; mkdir -p "pass_$1"
+    for d in $(find . -maxdepth 1 -type d -regextype posix-extended \
+                    -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n'); do
+        cp -r "$d" "pass_$1"/
+        [ "$d" = "0" ] || rm -rf "$d"
+    done
+}
+
+# The reference pass: no efficiency spread and no porosity range, so the rate
+# law alone sets what each face deposits.  Both passes hold identical solutions
+# up to the step on which the gate opens, so on that step they see the same
+# reaction extent and differ only in the fraction of it each face keeps.
+run_pass ref 0 "// porosityRange absent: the case's single porosity"
+run_pass soc "$SIGMA_ETA" "porosityRange       ($PORO_MIN $PORO_MAX);"
+
+echo ""
+python3 post.py "$SIGMA_ETA" "$PORO_MIN" "$PORO_MAX" | tee v21g_results.txt

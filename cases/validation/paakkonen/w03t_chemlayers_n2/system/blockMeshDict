@@ -9,7 +9,10 @@ FoamFile
 // W-03t: Paakkonen turbulent geometry
 //   Fluid:    0 < y < 0.019 m  (19 mm channel height)
 //   Solid:   -0.002 < y < 0    (2 mm SS316L substrate)
-//   Length:   0 < x < 0.215 m  (15 mm unheated inlet + 200 mm heated)
+//   Length:   0 < x < 0.215 m  (heated over the whole length:
+//             patch heatedWall is faces (0 1 7 6), the entire
+//             bottom face of the solid, and the flux is applied
+//             over all of it)
 //   Re = 6000, y+ < 1 at heated wall
 
 scale   1;
@@ -52,9 +55,9 @@ blocks
     hex (0 1 2 3 6 7 8 9) (100 5 1) simpleGrading (1 1 1)
 
     // Fluid: 100 x 80 with two-sided wall grading
-    // Bottom 35%: 30 cells, expansion 50 (first cell ~47 um at heated wall, grows toward center)
+    // Bottom 35%: 30 cells, expansion 50 (first cell ~17.08 um at heated wall, grows toward center; corrected 2026-09-02, verified against grading math and checkMesh, not ~47 um)
     // Middle 30%: 20 cells, uniform
-    // Top 35%: 30 cells, expansion 0.02 (shrinks toward top wall, last cell ~47 um)
+    // Top 35%: 30 cells, expansion 0.02 (shrinks toward top wall, last cell ~17.08 um)
     hex (3 2 4 5 9 8 10 11) (100 80 1)
     simpleGrading
     (

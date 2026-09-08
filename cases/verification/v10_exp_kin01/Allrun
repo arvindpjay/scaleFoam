@@ -1,0 +1,6 @@
+#!/bin/bash
+# V-10: thin wrapper so this case has an Allrun by the standard name.
+# Runs the single-leg shakedown (Re=400, T_surface=343 K); see
+# Allrun_matrix for the full 9-leg Re x T_surface sweep.
+cd "${0%/*}" || exit 1
+exec ./Allrun_single

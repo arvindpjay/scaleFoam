@@ -1,0 +1,158 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-19: the reservoir depletion balance, and the exponential it produces.
+#
+# A short isothermal channel over a solid strip, with a manufactured wall rate
+# law first order in total calcium.  The problem is then linear in the inlet
+# value, so deposition per unit concentration K and the domain's effective
+# holdup V_eff are constants of the case and the reservoir equation has an
+# exact exponential solution.
+#
+# Three passes on one mesh:
+#   P  reservoir effectively infinite   measures K and V_eff at steady state,
+#                                       and seeds the other two passes
+#   D  reservoir V_res, no make-up      c_res(t) = c0 exp(-t/tau) predicted
+#                                       from P, tau = (V_res + V_eff)/K
+#   M  reservoir V_res, make-up Q = K   approach to c_inf = Q c_mk/(K+Q) with
+#                                       tau' = (V_res + V_eff)/(K + Q)
+#
+# In every pass the circuit ledger
+#   N_res + N_fluid + N_deposit - N_makeup + N_bleed - N_tot(0)
+# must be zero to round-off for every species.
+#
+# Spec: the reservoir-balance specification
+# =============================================================================
+
+K_RATE=0.05             # manufactured rate constant PARM(1) [1/s]
+VRES=4.0e-9             # reservoir volume for passes D and M [m3]
+VRES_PROBE=1.0e6        # pass P: large enough that the inlet cannot move [m3]
+
+CA0=3.5                 # inlet composition [mol/m3], matching the .pqi
+C40=5.88
+NA0=5.88
+CL0=7.0
+
+END_P=100               # s; 25 residence times and 20 wall-normal mixing times
+WRITE_P=10
+
+echo "=== V-19: reservoir depletion balance ==="
+echo "    manufactured rate constant k = $K_RATE 1/s"
+echo "    reservoir volume V_res       = $VRES m3"
+echo "    inlet calcium c0             = $CA0 mol/m3"
+
+build_mesh()
+{
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+    blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+    topoSet > log.topoSet 2>&1
+    restore0Dir >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+    changeDictionary -region fluid > log.cd.fluid 2>&1
+    changeDictionary -region solid > log.cd.solid 2>&1
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+    postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+}
+
+set_case()   # $1 = V_res, $2 = Q_makeup, $3..$6 = make-up composition
+{
+    sed -e "s/K_VALUE/$K_RATE/" \
+        v19_reservoir_depletion.pqi > constant/v19_reservoir_depletion.pqi
+    sed -e "s/VRES_VALUE/$1/" -e "s/QMK_VALUE/$2/" \
+        -e "s/CMK_CA/$3/" -e "s/CMK_C4/$4/" \
+        -e "s/CMK_NA/$5/" -e "s/CMK_CL/$6/" \
+        constant.orig/fluid/speciesProperties.master \
+        > constant/fluid/speciesProperties
+}
+
+ctrl()   # $1 endTime, $2 writeInterval
+{
+    sed -e "s/ENDTIME/$1/" -e "s/WRITEINTERVAL/$2/" \
+        system/controlDict.master > system/controlDict
+}
+
+timedirs()
+{
+    find . -maxdepth 1 -type d -regextype posix-extended \
+        -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n' | sort -g
+}
+
+save_pass()   # $1 = pass name
+{
+    rm -rf pass_$1
+    mkdir -p pass_$1
+    for d in $(timedirs); do cp -r "$d" pass_$1/; done
+    cp log.scaleFoam.$1 pass_$1/ 2>/dev/null
+    cp conservationCheck_fluid.dat pass_$1/ 2>/dev/null
+    for d in $(timedirs); do [ "$d" = "0" ] || rm -rf "$d"; done
+}
+
+seed_from()   # $1 = seed directory holding fluid/ and solid/
+{
+    rm -rf 0/fluid 0/solid
+    cp -r "$1"/fluid "$1"/solid 0/
+    # The reservoir must start fresh from the inlet value, not continue the
+    # probe pass's ledger.
+    rm -rf 0/fluid/uniform
+}
+
+# --- Pass P: probe.  Reservoir present but effectively infinite -------------
+# Running the probe WITH the balance on is deliberate: K and V_eff are then read
+# from the same diagnostic, on the same code path, that the other two passes
+# use.  At V_res = 1e6 m3 the inlet moves by about 1e-14 mol/m3 over the pass.
+echo ""
+echo "--- Pass P: probe, V_res = $VRES_PROBE m3, $END_P s ---"
+build_mesh
+set_case $VRES_PROBE 0 0 0 0 0
+ctrl $END_P $WRITE_P
+scaleFoam > log.scaleFoam.P 2>&1 || { echo "pass P failed"; exit 1; }
+mkdir -p seed
+rm -rf seed/fluid seed/solid
+cp -r $END_P/fluid $END_P/solid seed/
+rm -rf seed/fluid/uniform
+save_pass P
+
+python3 post.py probe pass_P/conservationCheck_fluid.dat $VRES_PROBE $VRES || exit 1
+read K_MEAS VEFF TAU VEFF_C4 < .probe
+END_D=$(python3 -c "print(int(round(2*$TAU)))")
+WRITE_D=$(python3 -c "print(round(2*$TAU/40, 3))")
+echo "    K = $K_MEAS m3/s, V_eff = $VEFF m3, tau = $TAU s"
+echo "    pass D endTime $END_D s, writeInterval $WRITE_D s"
+
+# --- Pass D: deplete, no make-up --------------------------------------------
+echo ""
+echo "--- Pass D: V_res = $VRES m3, Q = 0, $END_D s ---"
+build_mesh
+seed_from seed
+set_case $VRES 0 0 0 0 0
+ctrl $END_D $WRITE_D
+scaleFoam > log.scaleFoam.D 2>&1 || { echo "pass D failed"; exit 1; }
+save_pass D
+
+# --- Pass M: deplete with make-up at Q = K ----------------------------------
+TAU_M=$(python3 -c "print(($VRES+$VEFF)/(2*$K_MEAS))")
+END_M=$(python3 -c "print(int(round(2*$TAU_M)))")
+WRITE_M=$(python3 -c "print(round(2*$TAU_M/40, 3))")
+echo ""
+echo "--- Pass M: V_res = $VRES m3, Q = $K_MEAS m3/s, $END_M s ---"
+build_mesh
+seed_from seed
+set_case $VRES $K_MEAS $CA0 $C40 $NA0 $CL0
+ctrl $END_M $WRITE_M
+scaleFoam > log.scaleFoam.M 2>&1 || { echo "pass M failed"; exit 1; }
+save_pass M
+
+printf "VRES %s\nCA0 %s\nK_RATE %s\n" "$VRES" "$CA0" "$K_RATE" > .params
+
+echo ""
+python3 post.py report $VRES $CA0 | tee v19_results.txt
+python3 plot.py

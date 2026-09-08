@@ -28,6 +28,8 @@ divSchemes
     div(phiV,C_C4)  Gauss linearUpwind default;
     div(phiV,C_Na)  Gauss linearUpwind default;
     div(phiV,C_Cl)  Gauss linearUpwind default;
+    div(phiV,C_Hex) Gauss linearUpwind default;
+    div(phiV,C_Oex) Gauss linearUpwind default;
     div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;
 }
 

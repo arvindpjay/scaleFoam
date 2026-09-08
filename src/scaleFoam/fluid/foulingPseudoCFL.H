@@ -34,8 +34,19 @@ Description
 //
 // Criterion 1 (absolute):   dtFoul <= maxDeltaScale / deltaDot
 // Criterion 2 (fractional): dtFoul <= 0.2 * max(delta, deltaRef) / deltaDot
+// Criterion 3 (induction):  dtFoul <= (xi_f - Psi_f) * t_ind over BARE wall
+//                           cells, only when the induction gate is on.  xi_f
+//                           is the face's own onset threshold, which is one
+//                           unless the stochastic closure is on
 //
-// where deltaDot = precipRate * V_cell * Vm_calcite / A_face  [m/s]
+// Criterion 3 exists because a bare face has deltaDot = 0 and is therefore
+// invisible to criteria 1 and 2: without it a macro-step would step straight
+// over an onset and the front would appear to jump.  Spec:
+// the induction-gate specification section 8.4
+//
+// where deltaDot = precipRate * V_cell * V_m/(1-eps) / A_face  [m/s], the same
+// deposit basis scaleAccumulation.H uses, so the step criterion is measured on
+// the thickness the solver actually stores (B-02).
 //
 // Inputs:  precipitationRateFluid, scaleThicknessFluid, fluidRegions
 // Outputs: dtFoul [s]
@@ -64,10 +75,33 @@ Description
                 const scalar A = magSf[faceI];
                 const scalar R = precipRate[cellI];  // mol/m3/s
 
+                // Criterion 3: do not step over an onset.  Checked before
+                // the deltaDot criteria because a bare face has R = 0 and
+                // would otherwise be skipped by the guard below.
+                if (inductionGateFluid[i])
+                {
+                    // With the stochastic closure on, the face nucleates at
+                    // its OWN threshold, so the remaining progress is measured
+                    // against that rather than against one.
+                    const scalar thresh = stochasticOnsetFluid[i]
+                        ? onsetThresholdFluid[i][cellI]
+                        : 1.0;
+                    const scalar psi = inductionProgressFluid[i][cellI];
+                    if (psi < thresh)
+                    {
+                        const scalar tInd = inductionTimeFluid[i][cellI];
+                        if (tInd > SMALL)
+                        {
+                            dtFoul = min(dtFoul, (thresh - psi)*tInd);
+                        }
+                    }
+                }
+
                 if (R < SMALL || A < SMALL) continue;
 
                 // Local deposit growth rate [m/s]
-                const scalar deltaDot = R * V * Vm_calcite / A;
+                const scalar deltaDot =
+                    R * V * VmEffCellFluid[i][cellI] / A;
 
                 const scalar delta =
                     max(scaleThick[cellI], foulingDeltaRef);
@@ -77,6 +111,67 @@ Description
 
                 // Criterion 2: fractional thickness change (20%)
                 dtFoul = min(dtFoul, 0.2 * delta / (deltaDot + VSMALL));
+            }
+        }
+    }
+
+    // Criterion 4 (closed parcel): no macro-step may remove more than
+    // parcelStepFraction of the chamber's remaining dissolved inventory.
+    //
+    // WHY IT EXISTS.  In an off-phase the chamber is closed and its calcium is
+    // finite.  The rate law is convex in the supersaturation, (Omega - 1)^n, so
+    // extrapolating the rate at the head of a macro-step over the whole step
+    // removes more than the true integral does; without a bound on that the
+    // parcel can be driven past its own equilibrium and the deposit ends the
+    // phase ABOVE the calcite a closed parcel of that water can give.  The
+    // unit case measured exactly that before this criterion existed: the
+    // off-phase laid 1.20 times the closed-parcel maximum, and the single step
+    // that did most of it removed a fifth of the chamber in one go.
+    //
+    // The bound is on the SOLUTION side, through the measured stoichiometric
+    // ratio, for the same reason the debit itself is.  It is inert in an
+    // on-phase, where the inlet resupplies, and inert without the closed
+    // parcel.  Spec: the duty-cycle specification section 4.2.
+    if (dutyClosedParcel && !dutyStateOn)
+    {
+        forAll(fluidRegions, i)
+        {
+            const label jInvPc = dutyInventoryIndexFluid[i];
+            if (jInvPc < 0) continue;
+
+            const scalar rhoPc = dutyRhoFluid[i][jInvPc];
+            if (rhoPc <= VSMALL) continue;
+
+            const fvMesh& meshPc = fluidRegions[i];
+            const volScalarField& precipPc = precipitationRateFluid[i];
+
+            scalar ratePc = 0.0;
+            const fvBoundaryMesh& bMeshPc = meshPc.boundary();
+            forAll(bMeshPc, patchI)
+            {
+                const fvPatch& patchPc = bMeshPc[patchI];
+                if (!isA<mappedPatchBase>(patchPc.patch())) continue;
+
+                const labelUList& wcPc = patchPc.faceCells();
+                forAll(wcPc, faceI)
+                {
+                    ratePc +=
+                        max(precipPc[wcPc[faceI]], 0.0)
+                       *meshPc.V()[wcPc[faceI]];
+                }
+            }
+            reduce(ratePc, sumOp<scalar>());
+
+            const scalar nPc =
+                gSum(speciesFluid[i][jInvPc].primitiveField()*meshPc.V());
+
+            if (ratePc*rhoPc > VSMALL && nPc > VSMALL)
+            {
+                dtFoul = min
+                (
+                    dtFoul,
+                    dutyParcelStepFraction*nPc/(ratePc*rhoPc)
+                );
             }
         }
     }

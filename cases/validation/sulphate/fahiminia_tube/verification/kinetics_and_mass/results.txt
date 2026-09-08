@@ -1,0 +1,24 @@
+
+=== F-18 verification 2 and 3: gypsum in a closed isothermal box ===
+
+  t(s)   Omega_min  Omega_max   rate_max      N_Ca(mol)     N_dep(mol)   delta(um)
+    5.0    1.27729    1.53833  1.0522e+00  2.418335059017e-07  2.239491445764e-09    0.00999
+   10.0    1.21460    1.53833  9.5135e-01  2.413417788624e-07  2.731677639403e-09    0.01860
+   15.0    1.19147    1.53833  8.8738e-01  2.409133574745e-07  3.160506794418e-09    0.02655
+   20.0    1.18073    1.53833  8.4021e-01  2.405175283994e-07  3.556715187891e-09    0.03403
+   25.0    1.17469    1.53833  8.0285e-01  2.401432256110e-07  3.931377096505e-09    0.04114
+   30.0    1.17070    1.53833  7.7197e-01  2.397851095015e-07  4.289837931851e-09    0.04797
+   35.0    1.16773    1.53833  7.4569e-01  2.394400768023e-07  4.635203317360e-09    0.05455
+   40.0    1.16534    1.53832  7.2286e-01  2.391060806289e-07  4.969521090137e-09    0.06091
+   45.0    1.16331    1.53831  7.0271e-01  2.387816517101e-07  5.294262482781e-09    0.06710
+   50.0    1.16154    1.53828  6.8470e-01  2.384656729438e-07  5.610546524984e-09    0.07311
+
+  [PASS] check 1  the rate is positive wherever Omega > 1 (min Omega 1.16154), never negative, and the reaction extent is monotone
+  [PASS] check 2  calcium  solution plus deposit closes to 9.902e-07 of the initial inventory once the water of crystallisation is accounted for (criterion 1e-06); 1.320e-05 without it
+  [PASS] check 2  sulphur  solution plus deposit closes to 8.640e-07 of the initial inventory once the water of crystallisation is accounted for (criterion 1e-06); 1.308e-05 without it
+  [PASS] check 3  the water of crystallisation: the calcium inventory drifts +1.3201e-05 against +1.2211e-05 predicted from two waters per mole of gypsum, relative 8.109e-02 (criterion 1e-01)
+         3.371055e-09 mol of gypsum removes 1.2498e-13 m3 of water from a 1.0000e-08 m3 domain, that is 1.2498e-05 of it
+  [INFO] per mole of gypsum deposited: calcium 0.999044, sulphur 0.999053, excess oxygen 3.8595 (4 from the sulphate), excess hydrogen +0.2733
+         the excess hydrogen and oxygen are charge-balance and speciation quantities, not stoichiometric ones, and are reported rather than scored
+
+=== OVERALL: PASS ===

@@ -1,0 +1,17 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// The bulk velocity is the test section's controlled variable, so it is imposed
+// directly and the streamwise pressure gradient follows.
+momentumSource
+{
+    type            meanVelocityForce;
+    selectionMode   all;
+    fields          (U);
+    Ubar            (0.2 0 0);
+}

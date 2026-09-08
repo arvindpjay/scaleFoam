@@ -1,0 +1,28 @@
+# Reference chemistry: equilibrium Ca (SI(Calcite) = 0) for this case's own
+# water at TEMP_VALUE degC, against this worktree's own chemistry/phreeqc.dat
+# (the four-term Plummer and Busenberg 1982 calcite line, ADR-073). Read-only
+# diagnostic run through the solver's own PhreeqcRM instance so the number is
+# in the solver's own mol/m3 field units, not reconciled from an external
+# tool's mol/kgw output. Not part of the V-12-at-90C verification case
+# itself; see ../README.md and the research repository
+
+SOLUTION 1
+    units     mol/kgw
+    temp      TEMP_VALUE
+    pH        10.0
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+EQUILIBRIUM_PHASES 1
+    Calcite     0.0   0.0
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -pH                 true
+END

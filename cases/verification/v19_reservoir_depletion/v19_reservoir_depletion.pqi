@@ -1,0 +1,68 @@
+# V-19: reservoir depletion balance.
+#
+# The rate law here is MANUFACTURED, not the production one.  It is first order
+# in total calcium and carries no supersaturation term and no temperature term,
+#
+#     moles = -k * TOT("Ca") * TIME      [mol per litre of solution]
+#
+# so that the whole transport-plus-reaction problem is linear in the inlet
+# value.  Deposition per unit concentration K is then a constant of the case,
+# the reservoir equation is linear with constant coefficients, and its solution
+# is an exponential in closed form.  Under the production law (Omega-1)^n with
+# n = 2 that is not so: K falls as the reservoir depletes and the exponential
+# is only the tangent at t = 0.  The point of this case is the balance, not the
+# chemistry, so the chemistry is made as simple as it can be.
+#
+# PARM(1) = k [1/s].  k dy1^2 / D = 0.025 at the shipped value, so the wall
+# cell is not depletion-controlled and the domain follows the inlet.
+
+SOLUTION 0    Inlet, set by the reservoir at run time
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.5
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+SOLUTION 1    Domain initial condition, same composition
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.5
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+RATES
+Calcite
+    -start
+10  moles = -PARM(1) * TOT("Ca") * TIME
+200 SAVE moles
+    -end
+END
+
+KINETICS 1
+    Calcite
+        -tol     1e-12
+        -m0      0.0
+        -m       0.0
+        -formula CaCO3  1.0
+        -parms   K_VALUE
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

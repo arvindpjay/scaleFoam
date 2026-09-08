@@ -1,0 +1,9 @@
+# Run artefacts: Allrun regenerates every one of these from the committed
+# sources (0.orig/, constant.orig/, system/fluid/changeDictionaryDict.master
+# and w06_fouling.pqi).
+*/constant/
+*/allrun.detached.out
+*/allrun.smoke.out
+*/conservationCheck_fluid.dat
+*/system/fluid/changeDictionaryDict
+w06_growth_rate.*

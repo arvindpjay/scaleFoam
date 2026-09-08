@@ -1,0 +1,79 @@
+# V-15: induction front on an axially graded wall temperature.
+#
+# The rate law is the production form, unchanged:
+#
+#     R = A_r exp(-E_a / R T) (Omega - 1)^n      [mol/(m2 s)]
+#
+# What varies between the passes is the KINETICS -formula coefficient and A_r,
+# and only the induction keys in speciesProperties change the gate.
+#
+# -formula CaCO3 FORMULA_VALUE.  The solver derives the deposition rate from
+# the change in KINETICS reaction extent, not from the calcium removed, so
+# scaling the formula lets a mole of reaction build a mole of deposit while
+# drawing almost none of the calcium (V-14 established this lever).  Passes A
+# and B set it to 1e-8, which holds Omega at a bare face fixed by the imposed
+# temperature field alone: t_ind(x) is then constant in time and the front
+# position is an exact level set.  Pass C sets it to 1 and lowers A_r, so that
+# the suppressed reaction is real and its residue, if the gate left one, would
+# be visible in the calcium field.
+
+SOLUTION 0    Reservoir composition at the top of the layer
+    units     mol/kgw
+    temp      25.0
+    pH        10.0
+    Ca        1.1e-04
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+SOLUTION 1    Initial domain, uniform
+    units     mol/kgw
+    temp      25.0
+    pH        10.0
+    Ca        1.1e-04
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+RATES
+Calcite
+    -start
+1  REM Production fouling rate law, unchanged (ADR-016)
+2  REM R_wall = A_r * exp(-Ea/(R*TK)) * (Omega-1)^n  [mol/(m2 s)]
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+# PARM(1) = A_r [mol/(m2 s)]   PARM(2) = E_a = 48000 J/mol (ADR-065)
+# PARM(3) = n = 2 (ADR-064)    PARM(4) = a_v = 1/dy1 [1/m]
+KINETICS 1
+    Calcite
+        -tol     1e-12
+        -m0      0.01
+        -m       0.01
+        -formula CaCO3  FORMULA_VALUE
+        -parms   AR_VALUE  48000  2  AV_VALUE
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

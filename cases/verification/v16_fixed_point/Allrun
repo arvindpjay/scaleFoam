@@ -1,0 +1,154 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-16: the constant wall temperature fixed point.
+#
+# The metal temperature is held and the deposit sits in series between it and
+# the water.  As the deposit thickens the surface the water touches cools
+# toward the bulk, the driving force falls with it, and growth either stops at
+# a thickness fixed by thermodynamics alone or decelerates to a finite floor
+# and continues.  Which of the two happens is decided by ONE inequality, and
+# the case runs both branches.
+#
+#   T_c(x_f) = T_b + P_c / (G + x_f),   G = kappa_s (R_s + R_f)
+#                                       P_c = (T_0 - T_b) kappa_s R_fc
+#   x_inf    = P_c / (T* - T_b) - G,    exists iff T_b < T* < T_c(0)
+#
+# and x_inf carries no kinetic parameter at all.
+#
+# Legs
+#   A  T* = 345 K, n = 2   plateau at 16.373 um, hyperbolic approach, slope -1
+#   B  T* = 345 K, n = 1   the same plateau, exponential approach
+#   C  T* = 310 K, n = 2   T* below T_b, so no plateau: the rate decelerates to
+#                          a finite floor and the deposit grows without bound
+#
+# Specification: the research repository in the project record
+# =============================================================================
+
+NY=40
+HF=0.001          # m, water layer
+T0=360            # K, held on the outer face of the metal
+TB=320            # K, held on the outer face of the water layer
+KSC=0.02          # W/(m K), deposit conductivity (kappaScale)
+DEV=200           # s of thermal development before the deposit starts
+
+#        leg  T*    n   A_r     endTime  writeInterval
+LEGS=(  "A   345    2   3.0e5   200000   20000"
+        "B   345    1   3.0e5    20000    2000"
+        "C   310    2   2.0e3   200000   20000" )
+
+BVAL=0.1          # 1/K, slope of the manufactured saturation ratio
+
+DY=$(python3 -c "print(f'{$HF/$NY:.12e}')")
+AV=$(python3 -c "print(f'{$NY/$HF:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$HF/$NY:.12e}')")
+
+echo "=== V-16: the constant wall temperature fixed point ==="
+echo "    Ny = $NY   dy = $DY m   a_v = $AV 1/m   chemistryDepth = $CD m"
+echo "    T_metal = $T0 K held, T_bulk = $TB K held, kappaScale = $KSC W/(m K)"
+
+build_mesh()
+{
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid/polyMesh constant/solid/polyMesh constant/polyMesh \
+           constant/cellToRegion 0
+    sed -e "s/NY_VALUE/$NY/" system/blockMeshDict.master > system/blockMeshDict
+    blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+    topoSet > log.topoSet 2>&1
+    restore0Dir >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+    CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+    C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+    NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+    CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+    cp system/fluid/changeDictionaryDict system/fluid/cdd.keep
+    sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+        system/fluid/cdd.keep > system/fluid/changeDictionaryDict
+    changeDictionary -region fluid > log.cd.fluid 2>&1
+    cp system/fluid/cdd.keep system/fluid/changeDictionaryDict
+    rm -f system/fluid/cdd.keep
+    changeDictionary -region solid > log.cd.solid 2>&1
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+}
+
+set_case()   # $1 = A_r   $2 = n   $3 = T*
+{
+    sed -e "s/AR_VALUE/$1/" -e "s/N_VALUE/$2/" -e "s/AV_VALUE/$AV/" \
+        -e "s/B_VALUE/$BVAL/" -e "s/TSTAR_VALUE/$3/" v16_fixed_point.pqi \
+        > constant/v16_fixed_point.pqi
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/KINWALL_VALUE/false/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+}
+
+ctrl()   # $1 startFrom, $2 endTime, $3 chemistryInterval, $4 writeInterval
+{
+    sed -e "s/^startFrom .*/startFrom       $1;/" \
+        -e "s/^endTime .*/endTime         $2;/" \
+        -e "s/^chemistryInterval .*/chemistryInterval $3;/" \
+        -e "s/^writeInterval .*/writeInterval   $4;/" \
+        system/controlDict.master > system/controlDict
+}
+
+cp system/controlDict system/controlDict.master
+mkdir -p results
+
+for SPEC in "${LEGS[@]}"; do
+    set -- $SPEC
+    LEG=$1; TSTAR=$2; NORD=$3; AR=$4; TEND=$5; WINT=$6
+
+    echo ""
+    echo "========================================================================"
+    echo "  leg $LEG :  T* = $TSTAR K   n = $NORD   A_r = $AR   to t = $TEND s"
+    echo "========================================================================"
+
+    # --- Pass 0: seed the initial field from PhreeqcRM -----------------------
+    build_mesh
+    sed -e "s/CDEPTH_VALUE/1.0/" -e "s/KINWALL_VALUE/false/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+    set_case 0.0 $NORD $TSTAR
+    sed -e "s/CDEPTH_VALUE/1.0/" -e "s/KINWALL_VALUE/false/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+    ctrl startTime 2 1000000000 2
+    scaleFoam > log.scaleFoam.seed 2>&1
+    [ -d 2 ] || { echo "seed pass produced no output; see log.scaleFoam.seed"; exit 1; }
+    python3 - <<'PYEOF'
+import re, os
+for f in ('C_Ca','C_C4','C_Na','C_Cl'):
+    t = open(os.path.join('2','fluid',f)).read()
+    m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(\s*([-\d.eE+]+)', t) \
+        or re.search(r'internalField\s+uniform\s+([-\d.eE+]+)\s*;', t)
+    v = float(m.group(1))
+    p = f'0.orig/{f}'; s = open(p).read()
+    open(p,'w').write(re.sub(r'internalField\s+uniform\s+\S+;',
+                             f'internalField   uniform {v:.12e};', s))
+PYEOF
+    rm -rf 2
+
+    # --- Pass 1: thermal development, no deposit ----------------------------
+    build_mesh
+    set_case 0.0 $NORD $TSTAR
+    ctrl startTime $DEV 1 $DEV
+    scaleFoam > log.scaleFoam.dev.$LEG 2>&1 || { echo "development failed"; exit 1; }
+    postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+
+    # --- Pass 2: deposit growth ---------------------------------------------
+    set_case $AR $NORD $TSTAR
+    ctrl latestTime $TEND 1 $WINT
+    scaleFoam > log.scaleFoam.$LEG 2>&1 \
+        || { echo "leg $LEG failed, see log.scaleFoam.$LEG"; exit 1; }
+    tail -n 60 log.scaleFoam.$LEG | grep -m1 "ExecutionTime" | sed 's/^/    /'
+
+    python3 post.py $LEG $TSTAR $NORD $AR $DEV | tee results/${LEG}.txt
+done
+
+cp system/controlDict.master system/controlDict; rm -f system/controlDict.master
+echo ""
+python3 plot.py

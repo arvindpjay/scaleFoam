@@ -7,7 +7,11 @@
 
 ---
 
-## 1. Scope
+## Purpose
+
+Pure-flow precursor for the V-10b geometry: verify the physical entry length gives the expected developing-flow pattern at the coupon, extract $k_m(x)$, and compare to the Leveque analytical solution (V-09-style benchmark), before running the full reactive V-10b case.
+
+## Configuration
 
 - Same fluid geometry as `../v10b_exp_channel/` (entry 76.2 + coupon 76.2 + exit 63.5 mm, $H = 5.08$ mm, 2D slab, empty front/back)
 - **No solid region, no chemistry, no species, no fouling** — pure isothermal laminar flow
@@ -32,7 +36,7 @@ Inlet velocities: $U_\mathrm{inlet} = Re \cdot \nu / D_h$ with $D_h = 2H = 10.16
 | 735 | 0.029881 |
 | 1100 | 0.044721 |
 
-## 2. Directory Layout
+### Directory layout
 
 ```
 v10b_precursor/
@@ -56,7 +60,7 @@ v10b_precursor/
 
 Mesh (identical to main case): 10,480 fluid cells, grading 30 toward bottom, $\Delta y_1 \approx 14\,\mu\mathrm{m}$ (first-cell centroid at ~7 μm). 2D: 1 cell in z, empty front/back.
 
-## 3. How to Run
+## How to run
 
 ```bash
 source /usr/lib/openfoam/openfoam2312/etc/bashrc
@@ -64,7 +68,7 @@ source /usr/lib/openfoam/openfoam2312/etc/bashrc
 python3 postProcess.py    # generates PNGs + CSV + report
 ```
 
-## 4. Results
+## Results
 
 All three cases converged in $\leq 612$ SIMPLE iterations (residuals < $10^{-5}$/$10^{-6}$ control targets). Wall-clock: **~20 s per case.**
 
@@ -140,7 +144,7 @@ Evaluated at $\xi = 1\,\mathrm{mm}$ with $D = 2.0 \times 10^{-9}$ m²/s and $S =
 
 All exceed the 3-cells target in the parent spec. ✓
 
-## 5. Acceptance Checklist
+### Acceptance checklist
 
 | Criterion | Target | Result |
 |---|---|---|
@@ -149,13 +153,24 @@ All exceed the 3-cells target in the parent spec. ✓
 | ≥ 3 cells inside $\delta_m$ at coupon inlet | ≥3 | 5–7 cells — ✓ |
 | SIMPLE convergence | all residuals below threshold | converged in ≤612 iter — ✓ |
 
-## 6. Handoff to `../v10b_exp_channel/`
+## Discussion
 
 - The Lévêque-with-wall-shear formula (prefactor 0.978) should be used in the main-case post-processing as the analytical $k_m(x)$ reference; the 0.8075 form is retained in the parent README for cross-reference but is a half-gap convention.
 - Flow reaches quasi-FD wall shear at the coupon for all three Re — $k_m$ non-uniformity in the main case will be dominated by Ca depletion and the $\xi^{-1/3}$ BL growth along the coupon, **not** by incomplete hydrodynamic development.
 - Optional: the steady flow field at `matrix/re{Re}/600/U` can be mapped to the main case as an initial condition to shorten Phase 1 transient. Not required — main case will be started with the scaled inlet profile and will reach quasi-steady flow in well under the 1 h writeInterval.
 
-## 7. Files
+## Status
+
+**PASS**, 4/4 acceptance checklist items (table above). Not re-run this
+pass; existing data, figures and CSV reviewed, not regenerated (the README
+states this case runs in about 1 minute wall time for all 3 Re, so a
+re-run would be cheap, but was not judged necessary given the existing
+results already carry full provenance). Solver: `simpleFoam` (not
+`scaleFoam`), so no scaleFoam commit applies; branch `case-hygiene`,
+reviewed 2026-09-02. `Allrun` added this pass as a thin wrapper around the
+pre-existing `Allrun_matrix`, for naming-convention consistency.
+
+## Provenance
 
 | File | Purpose |
 |---|---|

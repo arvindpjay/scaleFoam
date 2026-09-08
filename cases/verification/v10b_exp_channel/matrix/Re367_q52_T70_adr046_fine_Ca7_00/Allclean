@@ -1,0 +1,14 @@
+#!/bin/bash
+# Remove mesh/solution artefacts; keep source files and results/.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions 2>/dev/null || true
+
+cleanCase 2>/dev/null || true
+
+# Extra removals specific to split-region scaleFoam cases
+rm -rf 0 constant
+rm -f  log.* *.xy
+rm -rf processor*
+rm -f  conservationCheck_fluid.dat foulingAcceleration.dat foulingPseudoCFL.dat error.inp
+
+echo "Case cleaned."

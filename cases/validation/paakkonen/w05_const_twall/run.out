@@ -1,0 +1,121 @@
+=== W-05 rebuilt: 323 K held on the outer face of the substrate ===
+Running blockMesh on /home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall
+Running topoSet on /home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall
+Running changeDictionary on /home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall
+Running changeDictionary on /home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall
+Running postProcess on /home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall
+
+=== Phase 1: flow development, 0 to 5 s ===
+kappaScale      0.5;
+    rate law:         -parms  1.366  48000  2  58548
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+enabled         false;
+frozenFlow      false;
+Phase 1 complete.
+
+========================================================
+  leg reg :  kappaScale = 0.5   A_r = 0.0   to t = 65 s
+========================================================
+kappaScale      0.5;
+    rate law:         -parms  0.0  48000  2  58548
+endTime         65;
+deltaT          0.1;
+writeInterval   20;
+startFrom       latestTime;
+chemistryInterval 10;
+enabled         false;
+writeInterval   20;
+frozenFlow      true;
+  wall clock: 16 s
+/home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall/post.py:149: RuntimeWarning: invalid value encountered in scalar divide
+  f"  measured ratio {r[-1]/r[0]:.5f}")
+/home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall/post.py:153: RuntimeWarning: invalid value encountered in scalar divide
+  f"{r[-1]/r[0]/pred[-1]:.5f}")
+
+  leg reg   kappaScale = 0.5 W/(m K)   to t = 65 s = 0.02 h = 0.00 d
+    plate-mean x_f     0.0000 ->    0.0000 um    max 0.0005 um
+    R_f = x_f/kappaScale at the end : 5.9360e-11 m2 K/W
+    metal face T 320.9750 -> 320.9763 K,  water face T 320.9750 -> 320.9763 K
+    deposit drop T_metalFace - T_waterFace : 0.00001 -> 0.00000 K
+    reacting cell T 320.7464 -> 320.7477 K (+0.0013 K)
+    plate-mean growth rate 0.00000 -> 0.00000 um/h,  measured ratio nan
+    ratio predicted from the surface temperature alone 1.00009
+    residual, which is what the composition contributes: nan
+    still growing at the end time: NO, it has flattened
+
+  repeating leg reg against the reference binary /home/andam/OpenFOAM/andam-v2312/platforms/linux64GccDPInt32Opt/bin/scaleFoam
+kappaScale      0.5;
+    rate law:         -parms  0.0  48000  2  58548
+  zero-deposit regression: 124 files, 0 differ  -> PASS
+
+========================================================
+  leg k2.19 :  kappaScale = 2.19   A_r = 1.366   to t = 86405 s
+========================================================
+kappaScale      2.19;
+    rate law:         -parms  1.366  48000  2  58548
+endTime         86405;
+deltaT          0.1;
+writeInterval   7200;
+startFrom       latestTime;
+chemistryInterval 10;
+enabled         true;
+writeInterval   7200;
+frozenFlow      true;
+  wall clock: 282 s
+
+  leg k2.19   kappaScale = 2.19 W/(m K)   to t = 86405 s = 24.00 h = 1.00 d
+    plate-mean x_f     0.0000 ->    2.4317 um    max 7.0603 um
+    R_f = x_f/kappaScale at the end : 1.1104e-06 m2 K/W
+    metal face T 320.9750 -> 320.9787 K,  water face T 320.9750 -> 320.9568 K
+    deposit drop T_metalFace - T_waterFace : 0.00001 -> 0.02191 K
+    reacting cell T 320.7464 -> 320.7284 K (-0.0179 K)
+    plate-mean growth rate 0.10158 -> 0.10127 um/h,  measured ratio 0.99696
+    ratio predicted from the surface temperature alone 0.99869
+    residual, which is what the composition contributes: 0.99827
+    still growing at the end time: yes, no plateau
+
+========================================================
+  leg k0.5 :  kappaScale = 0.5   A_r = 1.366   to t = 86405 s
+========================================================
+kappaScale      0.5;
+    rate law:         -parms  1.366  48000  2  58548
+endTime         86405;
+deltaT          0.1;
+writeInterval   7200;
+startFrom       latestTime;
+chemistryInterval 10;
+enabled         true;
+writeInterval   7200;
+frozenFlow      true;
+  wall clock: 267 s
+
+  leg k0.5   kappaScale = 0.5 W/(m K)   to t = 86405 s = 24.00 h = 1.00 d
+    plate-mean x_f     0.0000 ->    2.4296 um    max 7.0040 um
+    R_f = x_f/kappaScale at the end : 4.8592e-06 m2 K/W
+    metal face T 320.9750 -> 320.9866 K,  water face T 320.9750 -> 320.8915 K
+    deposit drop T_metalFace - T_waterFace : 0.00001 -> 0.09507 K
+    reacting cell T 320.7464 -> 320.6641 K (-0.0823 K)
+    plate-mean growth rate 0.10158 -> 0.10109 um/h,  measured ratio 0.99520
+    ratio predicted from the surface temperature alone 0.99399
+    residual, which is what the composition contributes: 1.00121
+    still growing at the end time: yes, no plateau
+
+========================================================
+  leg long :  kappaScale = 0.5   A_r = 1.366   to t = 2592000 s
+========================================================
+kappaScale      0.5;
+    rate law:         -parms  1.366  48000  2  58548
+endTime         2592000;
+deltaT          0.1;
+writeInterval   86400;
+startFrom       latestTime;
+chemistryInterval 10;
+enabled         true;
+writeInterval   86400;
+frozenFlow      true;

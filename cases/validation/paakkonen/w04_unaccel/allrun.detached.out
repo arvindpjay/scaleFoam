@@ -1,0 +1,51 @@
+=== W-04u: Paakkonen CHT with thermal feedback, unaccelerated, 5 h ===
+scaleResistanceCoupledMixed BC (conserving form, ADR-071)
+A_r = 1.366 mol/(m2 s), Ea = 54000 J/mol, n = 2
+transported excess H/O, four-term calcite line, D(T), Strang/interval 1
+deposit basis: eps = 0.0, kappa_s = 2.19, kappa_w = 0.66
+               kappa_eff = 2.19 W/(m K), thickness basis V_m/(1-eps)
+
+Running blockMesh on /home/andam/scaleFoam-wt/w04rerun/cases/validation/paakkonen/w04_unaccel
+Running topoSet on /home/andam/scaleFoam-wt/w04rerun/cases/validation/paakkonen/w04_unaccel
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/w04rerun/cases/validation/paakkonen/w04_unaccel
+Running changeDictionary on /home/andam/scaleFoam-wt/w04rerun/cases/validation/paakkonen/w04_unaccel
+Running changeDictionary on /home/andam/scaleFoam-wt/w04rerun/cases/validation/paakkonen/w04_unaccel
+kappaScale      2.19;
+# Current parameter set (2026-09-03, programme row A-12 re-run).  The -parms
+        -parms  1.366  54000  2  58548
+
+=== Phase 1: Flow development (0 to 5 s, dt=0.005) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+splittingMethod SNIA;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+
+=== Phase 2: Frozen flow + chemistryLayers 5 (5 to 18005 s, dt=0.1, Strang, N=1, macro-stepping OFF) ===
+endTime         18005;
+deltaT          0.1;
+writeInterval   3600;
+startFrom       latestTime;
+chemistryInterval 1;
+splittingMethod Strang;
+enabled         false;
+purgeWrite      0;
+frozenFlow      true;
+chemistryLayers = 5 (set in speciesProperties)
+A_r = 1.366, Ea = 54000 J/mol (ADR-086 basis)
+
+Phase 2 complete.
+Wall-clock time: 14216 seconds
+
+=== Production Summary ===
+Timesteps: 51000
+Wall-clock: 14216 s
+Time/step: .278 s
+  Chemistry zone: 500/8000 cells (5 layers, 6.25 %, wall-normal BFS)
+
+=== W-04 CHT run complete ===

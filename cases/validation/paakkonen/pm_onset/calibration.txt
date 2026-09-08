@@ -1,0 +1,252 @@
+Induction times from: writing/figures/data/paakkonen_induction_times.csv
+
+=== reading method: threshold ===
+figure                   condition                     t_ind role            T_s    Omega    tau_w
+2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4     23.2 fit         334.623   17.733  0.29051
+2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4     32.6 held out    334.623   17.733  0.29051
+2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4     21.6 fit         344.541   16.596  0.17416
+2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4    175.7 fit         335.501   17.697  0.29051
+2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4    205.0 fit         330.828   18.246  0.40720
+2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4        - held out    326.928   18.682  0.56440
+2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4    156.6 held out    332.098   17.835  0.29051
+2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4     63.6 held out    337.038   17.632  0.29051
+2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4    209.3 held out    335.392   17.702  0.29051
+2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4     30.0 held out    344.400   16.603  0.17416
+2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4     41.3 held out    335.392   17.702  0.29051
+2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4     98.5 held out    330.734   18.250  0.40720
+2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4    235.6 held out    326.847   18.686  0.56440
+2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0     24.7 held out    341.594   13.360  0.17416
+2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4     39.8 held out    341.594   16.748  0.17416
+2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8     47.0 held out    341.594   18.995  0.17416
+
+least squares on the fit set, 3 parameters
+  A = 90.308464 log10 s,  B = -2.811257e+10 K^3,   INADMISSIBLE, B < 0  p = 16.252717,  RMS residual 4.8965 in log10 (a factor of 7.88e+04)
+least squares on the fit set with p held at 1, 2 parameters
+  A = -4.795438 log10 s,  B = 2.555905e+09 K^3,   p = 1.000000,  RMS residual 0.5280 in log10 (a factor of 3.373)
+least squares on every 2012 point, 3 parameters
+  A = -0.200239 log10 s,  B = 1.062770e+09 K^3,   p = 2.112228,  RMS residual 0.3486 in log10 (a factor of 2.232)
+least squares on every 2012 point with p held at 1, 2 parameters
+  A = -4.914726 log10 s,  B = 2.603558e+09 K^3,   p = 1.000000,  RMS residual 0.5391 in log10 (a factor of 3.46)
+least squares on every point, 3 parameters
+  A = 3.901531 log10 s,  B = -1.988277e+08 K^3,   INADMISSIBLE, B < 0  p = 1.779423,  RMS residual 0.2601 in log10 (a factor of 1.82)
+
+Residuals on least squares on the fit set, 3 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit            23.2     24.79    1.068
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       32.6     24.79    0.760
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit            21.6     26.88    1.244
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           175.7     94.92    0.540
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit           205.0     285.5    1.392
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out          -     908.6        -
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      156.6    0.4777    0.003
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       63.6     951.6   14.962
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      209.3     81.02    0.387
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out       30.0     22.29    0.743
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       41.3     81.02    1.962
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out       98.5       246    2.497
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      235.6     798.5    3.389
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out       24.7 3.762e-17    0.000
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out       39.8    0.5382    0.014
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out       47.0 1.456e+07 309715.375
+
+Residuals on least squares on the fit set with p held at 1, 2 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit            23.2     79.27    3.417
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       32.6     79.27    2.432
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit            21.6     22.15    1.025
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           175.7     70.16    0.399
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit           205.0     146.5    0.715
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out          -     296.2        -
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      156.6     113.5    0.725
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       63.6     56.89    0.895
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      209.3     71.18    0.340
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out       30.0     22.53    0.751
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       41.3     71.18    1.723
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out       98.5     148.5    1.508
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      235.6     299.7    1.272
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out       24.7     930.2   37.660
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out       39.8      31.6    0.794
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out       47.0     6.669    0.142
+
+Residuals on least squares on every 2012 point, 3 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit            23.2     83.48    3.598
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       32.6     83.48    2.561
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit            21.6     20.62    0.955
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           175.7     79.35    0.452
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit           205.0     191.1    0.932
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out          -     445.6        -
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      156.6     96.92    0.619
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       63.6     72.73    1.144
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      209.3     79.83    0.381
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out       30.0     20.77    0.692
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       41.3     79.83    1.933
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out       98.5     192.2    1.951
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      235.6     447.7    1.900
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out       24.7     97.57    3.950
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out       39.8     23.91    0.601
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out       47.0     12.52    0.266
+
+Residuals on least squares on every 2012 point with p held at 1, 2 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit            23.2     85.83    3.700
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       32.6     85.83    2.633
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit            21.6     23.64    1.095
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           175.7     75.79    0.431
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit           205.0     159.5    0.778
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out          -     324.6        -
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      156.6     123.7    0.790
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       63.6     61.22    0.963
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      209.3     76.91    0.367
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out       30.0     24.06    0.802
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       41.3     76.91    1.862
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out       98.5     161.7    1.642
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      235.6     328.5    1.394
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out       24.7      1065   43.102
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out       39.8     33.96    0.853
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out       47.0     6.961    0.148
+
+Residuals on least squares on every point, 3 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit            23.2     75.33    3.247
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       32.6     75.33    2.311
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit            21.6     32.16    1.489
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           175.7     76.05    0.433
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit           205.0     134.5    0.656
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out          -     233.4        -
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      156.6     73.25    0.468
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       63.6      77.3    1.215
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      209.3     75.96    0.363
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out       30.0     32.12    1.071
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       41.3     75.96    1.839
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out       98.5     134.3    1.364
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      235.6     233.2    0.990
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out       24.7     24.05    0.974
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out       39.8     31.29    0.786
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out       47.0     35.31    0.751
+
+=== reading method: intercept ===
+figure                   condition                     t_ind role            T_s    Omega    tau_w
+2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4        - fit         334.623   17.733  0.29051
+2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4     13.7 held out    334.623   17.733  0.29051
+2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4      5.5 fit         344.541   16.596  0.17416
+2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4    134.3 fit         335.501   17.697  0.29051
+2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4     85.3 fit         330.828   18.246  0.40720
+2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4    308.2 held out    326.928   18.682  0.56440
+2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4    128.3 held out    332.098   17.835  0.29051
+2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4     45.0 held out    337.038   17.632  0.29051
+2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4    126.1 held out    335.392   17.702  0.29051
+2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4      9.2 held out    344.400   16.603  0.17416
+2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4     16.1 held out    335.392   17.702  0.29051
+2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4        - held out    330.734   18.250  0.40720
+2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4    224.2 held out    326.847   18.686  0.56440
+2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0        - held out    341.594   13.360  0.17416
+2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4        - held out    341.594   16.748  0.17416
+2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8      9.2 held out    341.594   18.995  0.17416
+
+least squares on the fit set, 3 parameters
+  A = -829.409434 log10 s,  B = 2.685118e+11 K^3,   p = -125.434516,  RMS residual 17.4087 in log10 (a factor of 2.563e+17)
+least squares on the fit set with p held at 1, 2 parameters
+  A = -13.483540 log10 s,  B = 5.218195e+09 K^3,   p = 1.000000,  RMS residual 0.4622 in log10 (a factor of 2.898)
+least squares on every 2012 point, 3 parameters
+  A = -7.366110 log10 s,  B = 3.264962e+09 K^3,   p = 1.580525,  RMS residual 0.3642 in log10 (a factor of 2.313)
+least squares on every 2012 point with p held at 1, 2 parameters
+  A = -10.481319 log10 s,  B = 4.274999e+09 K^3,   p = 1.000000,  RMS residual 0.3953 in log10 (a factor of 2.485)
+least squares on every point, 3 parameters
+  A = 0.501684 log10 s,  B = 7.366581e+08 K^3,   p = 2.507280,  RMS residual 0.3145 in log10 (a factor of 2.063)
+
+Residuals on least squares on the fit set, 3 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit               - 4.986e+07        -
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       13.7 4.986e+07 3639454.257
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit             5.5       5.5    1.000
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           134.3     134.3    1.000
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit            85.3      85.3    1.000
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out      308.2     22.57    0.073
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      128.3 1.199e+24 9344747431688686010368.000
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       45.0 3.684e-08    0.000
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      126.1     609.5    4.833
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out        9.2     32.78    3.563
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       16.1     609.5   37.857
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out          -     353.3        -
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      224.2     77.45    0.345
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out          - 1.667e+28        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out          - 9.162e+16        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out        9.2 9.461e-55    0.000
+
+Residuals on least squares on the fit set with p held at 1, 2 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit               -     63.81        -
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       13.7     63.81    4.658
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit             5.5      8.05    1.464
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           134.3     49.73    0.370
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit            85.3     157.4    1.845
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out      308.2     471.1    1.529
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      128.3     132.8    1.035
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       45.0     32.42    0.720
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      126.1     51.22    0.406
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out        9.2     8.334    0.906
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       16.1     51.22    3.181
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out          -     161.8        -
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      224.2     482.5    2.152
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out          - 1.659e+04        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out          -     16.64        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out        9.2    0.6943    0.075
+
+Residuals on least squares on every 2012 point, 3 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit               -     55.75        -
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       13.7     55.75    4.070
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit             5.5     9.366    1.703
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           134.3      47.7    0.355
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit            85.3     135.4    1.587
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out      308.2     367.2    1.191
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      128.3      88.2    0.687
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       45.0      36.5    0.811
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      126.1     48.59    0.385
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out        9.2     9.571    1.040
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       16.1     48.59    3.018
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out          -     137.8        -
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      224.2     372.8    1.663
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out          -      1109        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out          -     14.75        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out        9.2     2.021    0.220
+
+Residuals on least squares on every 2012 point with p held at 1, 2 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit               -     57.87        -
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       13.7     57.87    4.224
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit             5.5     9.677    1.759
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           134.3     47.18    0.351
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit            85.3     128.9    1.511
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out      308.2     335.7    1.089
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      128.3     105.5    0.822
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       45.0     33.23    0.738
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      126.1     48.33    0.383
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out        9.2     9.955    1.082
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       16.1     48.33    3.002
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out          -     131.8        -
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      224.2     342.3    1.527
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out          -      5020        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out          -     17.54        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out        9.2       1.3    0.141
+
+Residuals on least squares on every point, 3 parameters
+  figure                   condition                  role       measured predicted   factor
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 fit               -     45.56        -
+  2012 Fig. 6              0.27 m/s 57.6 kW/m2 Ca 3.4 held out       13.7     45.56    3.326
+  2012 Fig. 8a             0.20 m/s 59.2 kW/m2 Ca 3.4 fit             5.5     10.14    1.843
+  2012 Fig. 8a             0.27 m/s 59.2 kW/m2 Ca 3.4 fit           134.3     43.99    0.328
+  2012 Fig. 8a             0.33 m/s 59.2 kW/m2 Ca 3.4 fit            85.3     115.1    1.349
+  2012 Fig. 8a             0.40 m/s 59.2 kW/m2 Ca 3.4 held out      308.2     290.8    0.944
+  2012 Fig. 8b             0.27 m/s 53.0 kW/m2 Ca 3.4 held out      128.3     50.53    0.394
+  2012 Fig. 8b             0.27 m/s 62.0 kW/m2 Ca 3.4 held out       45.0     41.41    0.920
+  2012 Fig. 8b             0.27 m/s 59.0 kW/m2 Ca 3.4 held out      126.1     44.17    0.350
+  2016 Fig. 7 (Re=6000)    0.20 m/s 59.0 kW/m2 Ca 3.4 held out        9.2     10.19    1.107
+  2016 Fig. 7 (Re=8000)    0.27 m/s 59.0 kW/m2 Ca 3.4 held out       16.1     44.17    2.743
+  2016 Fig. 7 (Re=10000)   0.33 m/s 59.0 kW/m2 Ca 3.4 held out          -     115.5        -
+  2016 Fig. 7 (Re=12000)   0.40 m/s 59.0 kW/m2 Ca 3.4 held out      224.2     291.8    1.302
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 2.0 held out          -     29.77        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 3.4 held out          -     11.23        -
+  2016 Fig. 8              0.20 m/s 55.0 kW/m2 Ca 4.8 held out        9.2     7.172    0.780
+

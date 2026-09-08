@@ -1,33 +1,24 @@
 # V-09: Dissolving Wall — Lévêque Mass Transfer Verification
 
+
 ## Purpose
+
 
 Verify that scaleFoam's species transport equation (convection-diffusion)
 correctly reproduces the analytical Lévêque solution for mass transfer from a
 constant-concentration wall into laminar channel flow. This is a pure transport
 verification — no chemistry, no thermal coupling.
 
-## What It Tests
+### What It Tests
+
 
 - Species advection-diffusion equation (`cEqn.H`)
 - Bounded TVD scheme (`limitedLinear 1`) for species transport
 - Wall boundary condition (fixedValue) for dissolved species
 - Correct development of concentration boundary layer at high Sc
 
-## Analytical Reference
+## Configuration
 
-The Lévêque solution describes local mass transfer in the entry region
-(Gz >> 1) of a channel with a constant-concentration wall:
-
-$$Sh(x) = \frac{D_h}{\Gamma(4/3)} \left(\frac{\gamma_w}{9 D x}\right)^{1/3}$$
-
-where $\gamma_w = 6 U_{mean}/h$ is the wall shear rate for fully developed
-parabolic flow, and $\Gamma(4/3) = 0.893$.
-
-For developing flow (Re = 500, entrance effects), the post-processing uses
-the local $\gamma_w$ extracted from the simulation velocity field.
-
-## Case Setup
 
 **Geometry:** 2D channel with solid substrate
 - Fluid: 200 mm × 15 mm, 100 × 60 cells (graded toward wall, expansion ratio 5)
@@ -53,7 +44,34 @@ the local $\gamma_w$ extracted from the simulation velocity field.
 - Advection scheme: `Gauss limitedLinear 1` (TVD, bounded)
 - Isothermal: T = 300 K throughout
 
-## Acceptance Criteria
+## How to run
+
+
+```
+cd ~/scaleFoam/cases/v09_dissolving_wall
+./Allclean && ./Allrun
+```
+
+Requires OpenFOAM v2312 environment and PhreeqcRM libraries.
+
+## Results
+
+### Analytical Reference
+
+
+The Lévêque solution describes local mass transfer in the entry region
+(Gz >> 1) of a channel with a constant-concentration wall:
+
+$$Sh(x) = \frac{D_h}{\Gamma(4/3)} \left(\frac{\gamma_w}{9 D x}\right)^{1/3}$$
+
+where $\gamma_w = 6 U_{mean}/h$ is the wall shear rate for fully developed
+parabolic flow, and $\Gamma(4/3) = 0.893$.
+
+For developing flow (Re = 500, entrance effects), the post-processing uses
+the local $\gamma_w$ extracted from the simulation velocity field.
+
+### Acceptance Criteria
+
 
 | # | Criterion | Pass Condition | Result |
 |---|-----------|---------------|--------|
@@ -64,6 +82,7 @@ the local $\gamma_w$ extracted from the simulation velocity field.
 **V-09: 3/3 CHECKS PASSED** (mean error 4.6%, max error 17.0%)
 
 ## Discussion
+
 
 ### Sherwood Number Comparison
 
@@ -106,23 +125,19 @@ resolved with ~4 cells inside it.
    120 s ensures the concentration BL reaches steady state at all
    x-locations (the BL-edge residence time at x = 200 mm is ~60 s).
 
-## How to Run
+## Status
 
-```
-cd ~/scaleFoam/cases/v09_dissolving_wall
-./Allclean && ./Allrun
-```
+V-09 in project/VALIDATION.md. **PASS**, 3/3 acceptance criteria (Results
+table above). `0.orig/` is committed, so `./Allrun` is reproducible; not
+re-run this pass. Mesh grading comment corrected 2026-09-02 (A-28, see
+`system/blockMeshDict`); solver commit not recorded at run time; branch
+`case-hygiene`.
 
-Requires OpenFOAM v2312 environment and PhreeqcRM libraries.
+## Provenance
 
-## Files
 
 - `Allrun` / `Allclean` — run/clean scripts
 - `v09_inert.pqi` — inert PHREEQC input (speciation only, no kinetics)
 - `constant.orig/` — physics files (thermophysicalProperties, speciesProperties)
 - `post.py` — Lévêque comparison: computes Sh(x), 3 acceptance checks, 4-panel plot
 - `v09_leveque_comparison.png` — Sh comparison, error, C(y) profile, γ_w(x)
-
-## Validation ID
-
-V-09 in project/VALIDATION.md

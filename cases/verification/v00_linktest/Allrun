@@ -1,0 +1,11 @@
+#!/bin/bash
+# V-00: OpenFOAM + PhreeqcRM link test. No physics is solved (endTime = 0);
+# this only checks that testPhreeqcLink builds against both toolchains,
+# creates a mesh/field and initializes a PhreeqcRM instance.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+runApplication blockMesh
+runApplication testPhreeqcLink
+
+echo "V-00 complete. See log.testPhreeqcLink for the toolchain report."

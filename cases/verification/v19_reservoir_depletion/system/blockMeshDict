@@ -1,0 +1,70 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| V-19: reservoir depletion balance                                            |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A short, shallow, isothermal channel over a solid strip.  The geometry is
+// chosen so that the domain relaxes far faster than the reservoir depletes:
+//
+//   residence time      L/U            = 4.0 s
+//   wall-normal mixing  H^2/(pi^2 D)   = 5.1 s
+//   depletion time      (V_res+V_eff)/K ~ 400 s
+//
+// which is what makes the exponential closed form exact rather than
+// approximate.  A uniform mesh is used because the wall cell is deliberately
+// NOT depletion-controlled here: the manufactured rate law is weak enough that
+// the cell Damkohler number k dy1^2 / D is 0.025.
+
+scale   1;
+
+yBot    -0.0002;    // 0.2 mm solid strip
+yInt     0;         // reacting wall
+yTop     0.0002;    // 0.2 mm channel
+
+xIn      0;
+xOut     0.02;      // 20 mm, 20 cells -> dx = 1 mm
+
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    ($xIn  $yBot $zFront) ($xOut $yBot $zFront) ($xOut $yInt $zFront)
+    ($xIn  $yInt $zFront) ($xOut $yTop $zFront) ($xIn  $yTop $zFront)
+    ($xIn  $yBot $zBack)  ($xOut $yBot $zBack)  ($xOut $yInt $zBack)
+    ($xIn  $yInt $zBack)  ($xOut $yTop $zBack)  ($xIn  $yTop $zBack)
+);
+
+blocks
+(
+    hex (0 1 2 3 6 7 8 9)   (20 4  1)  simpleGrading (1 1 1)
+    hex (3 2 4 5 9 8 10 11) (20 10 1)  simpleGrading (1 1 1)
+);
+
+edges ( );
+
+boundary
+(
+    inlet       { type patch; faces ( (3 9 11 5)  ); }
+    outlet      { type patch; faces ( (2 4 10 8)  ); }
+    top         { type wall;  faces ( (5 11 10 4) ); }
+    heatedWall  { type wall;  faces ( (0 1 7 6)   ); }
+    solidInlet  { type wall;  faces ( (0 6 9 3)   ); }
+    solidOutlet { type wall;  faces ( (1 2 8 7)   ); }
+    frontAndBack
+    {
+        type empty;
+        faces ( (0 3 2 1) (3 5 4 2) (6 7 8 9) (9 8 10 11) );
+    }
+);
+
+mergePatchPairs ( );
+
+// ************************************************************************* //

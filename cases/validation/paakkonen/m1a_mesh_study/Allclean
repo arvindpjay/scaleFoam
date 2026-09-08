@@ -1,0 +1,8 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+for c in level1 level2 level3 level4 ab_linearUpwind \
+         depth_34um depth_57um depth_228um repeat_level1; do
+    [ -x "$c/Allclean" ] && ( cd "$c" && ./Allclean )
+    rm -f "$c/allrun.out"
+done
+rm -f post.out results.csv m1a_mesh_study.png m1a_mesh_study.pdf

@@ -107,4 +107,12 @@ Description
 
         cEqn.solve(Cj.select(finalIter));
     }
+
+    // Suspended solid rides the same flux and the same turbulent diffusivity
+    // the aqueous species do, and is sourced by the part of the reaction that
+    // did not anchor.  It exists only when the onset closure is on.
+    if (suspendedActiveFluid[i])
+    {
+        #include "suspendedSolid.H"
+    }
 }

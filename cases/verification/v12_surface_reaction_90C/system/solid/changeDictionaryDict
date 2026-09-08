@@ -1,0 +1,34 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The solid carries no heat flux on any external face.  It exists only
+// because the solver is multi-region; the case is isothermal throughout.
+
+T
+{
+    internalField   uniform 363.15;
+    boundaryField
+    {
+        heatedWall        { type zeroGradient; }
+        solidInlet        { type zeroGradient; }
+        solidOutlet       { type zeroGradient; }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      2.19;
+            kappaMethod     solidThermo;
+            value           uniform 363.15;
+        }
+        frontAndBack      { type empty; }
+    }
+}
+
+// ************************************************************************* //

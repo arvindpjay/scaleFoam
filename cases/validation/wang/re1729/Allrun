@@ -1,0 +1,127 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# W-06 (Wang et al. 2016), Re = 1729, u = 0.16 m/s
+#
+# Axisymmetric wedge of the 6 mm ID smooth tube, imposed wall temperature
+# ramp 45 -> 55 C, anchor kinetics held (A_r = 1.366, Ea = 54 kJ/mol, n = 2).
+# See README.md and ACCEPTANCE.md (committed before this run).
+#
+# Do NOT rebuild the solver: the installed binary is used as installed.
+# ============================================================
+
+echo "=== W-06 Re = 1729 (u = 0.16 m/s) ==="
+
+build_mesh()
+{
+    rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+    blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+    topoSet   > log.topoSet   2>&1 || { echo "topoSet failed";   exit 1; }
+    cp -r 0.orig 0
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,cellToRegion}
+    rm -f 0/fluid/cellToRegion
+
+    cp constant.orig/regionProperties constant/
+    cp constant.orig/g constant/
+    mkdir -p constant/fluid constant/solid
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+    cp constant.orig/fluid/speciesProperties         constant/fluid/
+    cp ../../../../chemistry/phreeqc.dat constant/
+    cp w06_fouling.pqi constant/
+
+    CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+    C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+    NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+    CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+    HEX=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Hex)
+    OEX=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Oex)
+    sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+        -e "s/HEX_IN/$HEX/" -e "s/OEX_IN/$OEX/" \
+        system/fluid/changeDictionaryDict.master > system/fluid/changeDictionaryDict
+    changeDictionary -region fluid > log.changeDictionary.fluid 2>&1 || exit 1
+    changeDictionary -region solid > log.changeDictionary.solid 2>&1 || exit 1
+}
+
+ctrl()   # $1 startFrom  $2 endTime  $3 deltaT  $4 writeInterval
+         # $5 chemistryInterval  $6 splittingMethod  $7 frozenFlow
+{
+    foamDictionary system/controlDict -entry startFrom         -set "$1" >/dev/null
+    foamDictionary system/controlDict -entry endTime           -set "$2" >/dev/null
+    foamDictionary system/controlDict -entry deltaT            -set "$3" >/dev/null
+    foamDictionary system/controlDict -entry writeInterval     -set "$4" >/dev/null
+    foamDictionary system/controlDict -entry chemistryInterval -set "$5" >/dev/null
+    foamDictionary system/controlDict -entry splittingMethod   -set "$6" >/dev/null
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set "$7" >/dev/null
+}
+
+# --- Seed pass: take EVERY transported species from PhreeqcRM ---------------
+# The initial field and the inlet condition must be PhreeqcRM's own
+# equilibration of THIS case's SOLUTION 1, for every species and not only for
+# the excess H and O.  A hand-written placeholder that is a per cent or two off
+# is not a small error: PhreeqcRM re-imposes electroneutrality on the totals it
+# is handed, so a chloride deficit of 2.7 per cent is paid for out of the
+# carbonate system and lifts the wall pH from 7.55 to about 8.07, which is a
+# factor of 3.3 in the carbonate activity and therefore in Omega.  The first
+# launch of this family was stopped for exactly that: wall Omega came out near
+# 20 against the 5.72 the project's speciation check records.
+#
+# Every placeholder in 0.orig is therefore ZERO, so that the equilibrated value
+# in the range createPhreeqcRM.H prints at solver start is unambiguously the
+# upper bound.
+if ! grep -q 'SEEDED' 0.orig/C_Ca; then
+    echo "--- Seed pass: equilibrate, read every species from PhreeqcRM ---"
+    build_mesh
+    ctrl startTime 0.01 0.005 1 1 SNIA false
+    scaleFoam > log.scaleFoam.seed 2>&1
+    for f in C_Ca C_C4 C_Na C_Cl C_Hex C_Oex; do
+        V=$(sed -n "s/.*$f: initial range \[[^,]*, \([-0-9.eE+]*\)\].*/\1/p" \
+            log.scaleFoam.seed | head -1)
+        if [ -z "$V" ]; then
+            echo "ERROR: could not read $f initial range from log.scaleFoam.seed"
+            exit 1
+        fi
+        case "$V" in 0|0.0|0.000000) echo "ERROR: $f seeded zero"; exit 1;; esac
+        sed -i -e "s|^internalField.*|internalField   uniform $V;   // SEEDED from PhreeqcRM|" \
+               0.orig/$f
+        echo "    seed $f = $V mol/m3"
+    done
+fi
+
+# --- Build the production case ---------------------------------------------
+build_mesh
+
+# --- Phase 1: flow development, 0 to 10 s ----------------------------------
+# dt = 0.002, NOT 0.02.  At 0.02 the startup transient diverges on this mesh
+# (Courant 0.3 -> 3.5 -> 19 -> 3146 over six steps) even with the pressure
+# equation converging to 1e-9 continuity: the wall-normal grading gives an
+# aspect ratio of 1180 and two pressure correctors are not enough to hold it
+# through the initial acceleration.  At 0.002 the maximum Courant number is
+# 0.06 and the transient is smooth.  By t = 2 s the axial profile at mid-tube
+# already matches Hagen-Poiseuille to 2 % at every radius, so 10 s is ample.
+echo "--- Phase 1: 0 to 10 s, dt = 0.002, flow solved ---"
+ctrl startTime 10 0.002 10 50 SNIA false
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then echo "ERROR: phase 1 failed, see log.scaleFoam.phase1"; exit 1; fi
+echo "Phase 1 complete."
+
+# --- Phase 2: production, 10 to 3610 s -------------------------------------
+# ADR-072/ADR-083 production setting: Strang, chemistry every flow step, with
+# the transported excess H and O that interval 1 requires.  The acceptance
+# window is production-phase 1200 to 3600 s, i.e. t = 1210 to 3610 s.
+echo "--- Phase 2: 10 to 3610 s, dt = 0.1, frozen flow, Strang, interval 1 ---"
+ctrl latestTime 3610 0.1 300 1 Strang true
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
+END=$(date +%s)
+if [ $RC -ne 0 ]; then echo "ERROR: phase 2 failed, see log.scaleFoam.phase2"; exit 1; fi
+echo "Phase 2 complete.  Wall clock: $((END - START)) s"
+echo "Snapshots: $(ls -d [0-9]* 2>/dev/null | sort -g | tr '\n' ' ')"
+echo "Next: python3 ../post_w06.py"

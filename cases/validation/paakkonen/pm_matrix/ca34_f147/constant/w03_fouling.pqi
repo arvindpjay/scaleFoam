@@ -1,0 +1,99 @@
+# Rebuilt Paakkonen anchor (ADR-094, track M0): wall reaction and water.
+#
+# Rate expression, evaluated in the wall cell row and converted to a
+# volumetric sink by a_v = 1/dy1:
+#
+#   R_wall = A_r * exp(-Ea/(R*T)) * (Omega - 1)^n   [mol/(m2 s)]
+#
+# PARM(1) = A_r [mol/(m2 s)], PARM(2) = Ea [J/mol],
+# PARM(3) = n [-],            PARM(4) = a_v [1/m] = 1/dy1
+#
+# EXECUTED VALUES IN THIS FILE
+#   A_r  = 3.6914e14 mol/(m2 s)
+#   Ea   = 147700 J/mol   (apparent value of Paakkonen et al. 2016)
+#   n    = 2     (ADR-064, fixed on regime grounds)
+#   a_v  = 58539.8 1/m   (dy1 = 17.0824 um)
+#
+# TARGET, on the CaCO3 basis (ADR-067 Decision 1, unrounded)
+#   1.3468e-06 kg/(m2 s) = 42.9 um/day of dense calcite at 2710 kg/m3,
+#   which is 7.38e-06 kg/(m2 s) on the wet-layer basis of Paakkonen 2016
+#   Fig. 5 (porosity 0.93, conversion factor 5.48).  Bound +/- 15 %.
+#
+# WATER: ca34, Ca 3.40 mmol/L (= the base water), reproduced here as a check
+#   Speciated at 30 C by the precursor in pm_anchor/water/ on the project's
+#   own database (four-term Plummer and Busenberg calcite line, ADR-073):
+#   pH 8.1000, total C(4) 5.86112 mmol/kgw, SI_calcite 1.3098, Omega 20.4062.
+#   Transported closed: the loop is closed between reservoir and test section
+#   and one pass over the plate takes about a second, so no gas exchange
+#   occurs inside the modelled domain.
+#
+# References:
+#   Paakkonen et al. (2012), Int. J. Heat Mass Transfer 55, 6927-6937
+#   Paakkonen et al. (2015), Int. J. Heat Mass Transfer 83, 84-98
+#   Paakkonen et al. (2016), Int. J. Heat Mass Transfer 97, 618-630
+#   Turner and Smith (1979), converted, ADR-065
+
+RATES
+Calcite
+    -start
+1  REM Wall reaction for CaCO3 crystallisation fouling
+2  REM R_wall = A_r * exp(-Ea/(R*TK)) * (Omega-1)^n  [mol/(m2 s)]
+3  REM PARM(1) = A_r [mol/(m2 s)], PARM(2) = Ea [J/mol]
+4  REM PARM(3) = n [-], PARM(4) = a_v = A_face/V_cell [1/m]
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+70 REM Convert surface rate [mol/(m2 s)] to moles per litre per TIME
+80 REM moles = -rate_wall [mol/(m2 s)] * a_v [1/m] / 1000 [m3/L] * TIME [s]
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+# SOLUTION 0: inlet
+SOLUTION 0    Ca 3.40 mmol/L (= the base water), reproduced here as a check
+    temp      30.0
+    pH        8.1000
+    units     mmol/kgw
+    Ca        3.40000
+    C(4)      5.86112
+    Na        5.95000
+    Cl        6.80000
+END
+
+# SOLUTION 1: domain initial condition, identical composition
+SOLUTION 1    Ca 3.40 mmol/L (= the base water), reproduced here as a check
+    temp      30.0
+    pH        8.1000
+    units     mmol/kgw
+    Ca        3.40000
+    C(4)      5.86112
+    Na        5.95000
+    Cl        6.80000
+END
+
+# KINETICS 1: the wall reaction, with the executed parameters
+KINETICS 1
+    Calcite
+        -tol    1e-8
+        -m0     0.01
+        -m      0.01
+        -parms  3.6914e14  147700  2  58539.8
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

@@ -1,0 +1,58 @@
+# scaleFoam default PHREEQC input file
+# Defines solution compositions and equilibrium phase assemblage
+# for CaCO3 scale formation simulations.
+
+# SOLUTION 0: Boundary condition (for cases that need a distinct inlet)
+# By default, same as SOLUTION 1. Override per case.
+SOLUTION 0    Inlet / boundary condition
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.5
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+# SOLUTION 1: Synthetic hard water (domain initial condition)
+# Ca = 3.5 mmol/kgw (140 mg/L as CaCO3)
+# C(4) = 5.88 mmol/kgw as HCO3 (359 mg/L as HCO3)
+# Na = 5.88 mmol/kgw (charge balance with 2*Ca + Na = HCO3 + Cl)
+# Cl = 7.0 mmol/kgw (from CaCl2 + NaCl)
+# pH adjusted for charge balance (target ~8.0)
+# Ionic strength ~ 0.02 mol/kgw (well within WATEQ DH validity)
+SOLUTION 1    Synthetic hard water
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.5
+    C(4)      5.88 as HCO3
+    Na        5.88
+    Cl        7.0
+END
+
+# EQUILIBRIUM_PHASES 1: Calcite allowed to precipitate
+# SI target = 0.0 (equilibrium), initial moles = 0.0 (no mineral present)
+# PhreeqcRM will precipitate calcite when SI > 0 and dissolve when SI < 0
+EQUILIBRIUM_PHASES 1
+    Calcite   0.0   0.0
+END
+
+# SELECTED_OUTPUT 1: Diagnostic fields for post-processing
+# Written to PhreeqcRM selected output array, extracted per timestep
+SELECTED_OUTPUT 1
+    -reset        false
+    -si           Calcite
+    -totals       Ca  C(4)
+END
+
+# USER_PUNCH 1: Derived quantities
+# Column 1: Omega = 10^SI(Calcite) — saturation ratio
+# Column 2: delta_m_calcite — moles of calcite in equilibrium phase assemblage
+# Column 3: pH_out — solution pH (as -log10(a_H+))
+USER_PUNCH 1
+    -headings   Omega  delta_m_calcite  pH_out
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH EQUI("Calcite")
+    30  PUNCH -LA("H+")
+END

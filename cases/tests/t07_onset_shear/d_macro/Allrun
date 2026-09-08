@@ -1,0 +1,113 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# T-07 sub-case: d_macro
+#   macro-stepping on, t_ind 30 s lengthened to 60 s by the term
+#
+#   Lid velocity      U_lid   = 0.1 m/s
+#   Wall shear        tau_w   = 0.04 Pa   (mu U_lid / H, uniform)
+#   Reference shear   tau_ref = 0.02 Pa
+#   Exponent          p       = 1.0
+#   Expected factor   f       = 2
+#   Prescribed t_ind          = 30 s, so the gate sees 60 s
+#   Fouling macro-step        = on
+#
+# Spec: the research repository
+# ============================================================
+
+set -e
+
+# The shared construction guards: every stage at least one write interval
+# long, and setFields checked rather than trusted where a case seeds a field.
+# cases/scripts/caseGuards.sh carries both.
+. "${0%/*}/../../../scripts/caseGuards.sh"
+
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+cp ../../../../chemistry/phreeqc.dat constant/
+sed "s/-parms  .*/-parms  1.366  54000  2  10000/" t07_fouling.pqi \
+    > constant/t07_fouling.pqi
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+set +e
+
+# --- Phase 1: flow development, 0 to 40 s, gate off ----------------
+# The gate is off here on purpose: the clock must not start until the flow
+# has developed, because a developing wall shear would put a transient into
+# a term that the specification reads at the developed value.
+cat speciesProperties.base > constant/fluid/speciesProperties
+
+sfg_stage_window "flow development" 0 40 40
+foamDictionary system/controlDict -entry endTime -set 40
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 40
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry writeControl -set runTime
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+RC1=$?
+if [ $RC1 -ne 0 ]; then
+    echo "phase 1 exited $RC1 -- see log.scaleFoam.phase1"
+    exit $RC1
+fi
+
+# --- Phase 2: production, 40 to 140 s, frozen flow, gate on ----
+{
+  cat speciesProperties.base
+  echo ""
+  cat <<'GATEEOF'
+inductionGate               true;
+inductionTimeUniform        30.0;
+inductionShearExponent      1.0;
+inductionShearTauRef        0.02;
+GATEEOF
+} > constant/fluid/speciesProperties
+
+sfg_stage_window production 40 140 20
+foamDictionary system/controlDict -entry endTime -set 140
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set 20
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+cat >> system/controlDict <<'ACCEOF'
+
+foulingAcceleration
+{
+    enabled                 true;
+    startTime               40;
+    maxDeltaT               40;
+    maxDeltaScale           1e-04;
+    deltaRef                1e-06;
+    equilibrationSteps      50;
+    equilibrationTime       5;
+    equilibrationTolerance  0;
+    writeInterval           40;
+    writeOffset             40;
+    reportInterval          1;
+}
+ACCEOF
+
+scaleFoam > log.scaleFoam.phase2 2>&1
+RC2=$?
+if [ $RC2 -ne 0 ]; then
+    echo "phase 2 exited $RC2 -- see log.scaleFoam.phase2"
+    exit $RC2
+fi
+echo "done"

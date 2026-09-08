@@ -1,0 +1,35 @@
+=== V-15: per-face induction gate ===
+
+[PASS] A  prescribed t_ind: every face opens at that time
+       t_ind prescribed 600.0 s.  The solver log records 40 faces opening, all on the single chemistry step at t = 602.0 s (chemistry step 2.0 s), so |t_open - t_ind| = 2.0 s <= one step.  All 40 wall faces have Psi >= 1 at the end of the run: True
+
+    wall row 40 cells, dx = 1.000 mm
+    T_cell 60.043 to 88.550 degC, Omega 9.924 to 10.629
+    closed-form t_ind 1976.8 to 6697.8 s
+    drift of the gate's inputs between the first and last write: max |dT| = 0.0000 K, max relative |dOmega| = 54.0779 %
+
+       t / s   x_f observed / mm   closed form / mm   error / mm  cells / dx   open
+         720              29.000             29.000        0.000       0.000     29
+        1380              40.000             40.000        0.000       0.000     40
+        1980              40.000             40.000        0.000       0.000     40
+        2640              40.000             40.000        0.000       0.000     40
+        3300              40.000             40.000        0.000       0.000     40
+[PASS] B  front position within one axial cell of the closed form
+       worst |x_f - closed form| = 0.000 mm over 5 times, against one cell = 1.000 mm.  The closed form is the additivity integral of the specification, integrated in Python from the run's own written T and Omega at 55 times
+[PASS] B  onset ordered by wall temperature (the falsifier)
+       40 of 40 faces opened; sorting them by decreasing T_cell gives a non-decreasing sequence of opening times: True
+[PASS] B  deposit exactly zero on every face that has not opened
+       max |scaleThickness| over all cells with Psi < 1, over all writes, = 0.000e+00 m
+[PASS] C  suppressed reaction leaves the transported species byte-identical
+       C_Ca and C_C4 compared byte for byte at 5 written times (100, 200, 300, 400, 500 s), gate closed throughout, against the same case with A_r = 0: all identical
+[PASS] C  the reaction really ran, and its one-step bias is bounded
+       max relative |Omega(gated) - Omega(no reaction)| over the wall row = 1.9847 %, which is the reaction extent of ONE chemistry step and does not accumulate (the totals are restored every step).  It is non-zero, so PhreeqcRM did react and the suppression is real, not a no-op.  max |calciteMoles(gated) - calciteMoles(no reaction)| = 0.000e+00 mol/m3: the discarded reaction extent is subtracted, so the reported deposit inventory carries none of it (both runs sit at the -m0 seed of 0.01 mol/L = 10 mol/m3)
+
+=== summary ===
+  PASS  A  prescribed t_ind: every face opens at that time
+  PASS  B  front position within one axial cell of the closed form
+  PASS  B  onset ordered by wall temperature (the falsifier)
+  PASS  B  deposit exactly zero on every face that has not opened
+  PASS  C  suppressed reaction leaves the transported species byte-identical
+  PASS  C  the reaction really ran, and its one-step bias is bounded
+  6/6 passed

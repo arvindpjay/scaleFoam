@@ -1,0 +1,32 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+
+// The tube is its own resistance element: the alternating current runs through
+// the tube wall, so the volumetric generation is uniform and fixed and arrives
+// through constant/solid/fvOptions.  Every other solid face is adiabatic; the
+// experiment insulated the test section with ceramic fibre tape.
+
+T
+{
+    boundaryField
+    {
+        outerTube   { type zeroGradient; }
+        solidInlet  { type zeroGradient; }
+        solidOutlet { type zeroGradient; }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      1.698168;
+            kappaMethod     solidThermo;
+            value           uniform 323.15;
+        }
+        "(front|back)" { type wedge; }
+    }
+}

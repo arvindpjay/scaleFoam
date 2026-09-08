@@ -1,0 +1,79 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# G3: kineticsRegion is parsed and never applied.
+#
+# The bounding-box membership test isInKineticsRegion is built in
+# fluid/createPhreeqcRM.H and never called by the KINETICS cell
+# assignment, which filters on kineticsPatchList/wallCellSet alone
+# (review findings F-18, F-57).  A case that sets kineticsRegion would,
+# before this guard, get no spatial restriction and no warning -- it
+# would read the Info line printed at parse time and reasonably believe
+# the restriction was active.  This guard (A-29 row 3) must FatalError as
+# soon as the key is found, before PhreeqcRM's initial equilibration.
+# Mesh and dictionaries are otherwise identical to ea147_re6000; only
+# speciesProperties.kineticsRegion is added, and endTime is held at
+# startTime so the guard is the only thing this run has to pay for.
+# ============================================================
+
+echo "=== G3: kineticsRegion must FatalError ==="
+
+# --- Mesh setup (identical to ea147_re6000) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/
+
+# --- speciesProperties: set a bounding box, any box, it is never applied ---
+cp speciesProperties.base constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "kineticsRegion      ((0 0 -1) (1 1 1));   // triggers guard 3" \
+    >> constant/fluid/speciesProperties
+
+# --- controlDict: zero timesteps requested; the guard fires during setup ---
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry startTime -set 0
+foamDictionary system/controlDict -entry endTime -set 0
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.g3 2>&1
+RC=$?
+
+echo "Exit code: $RC (expect non-zero)"
+
+MSG1="'kineticsRegion' is set in speciesProperties but is"
+MSG2="not implemented"
+
+if [ $RC -eq 0 ]; then
+    echo "FAIL: scaleFoam exited 0; guard 3 did not fire"
+    exit 1
+fi
+
+if grep -qF "$MSG1" log.scaleFoam.g3 && grep -qF "$MSG2" log.scaleFoam.g3
+then
+    echo "PASS: guard 3 aborted with the expected message"
+    exit 0
+else
+    echo "FAIL: scaleFoam aborted but the guard 3 message is not in log.scaleFoam.g3"
+    exit 1
+fi

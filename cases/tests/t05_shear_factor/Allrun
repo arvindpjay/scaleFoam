@@ -1,0 +1,32 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# ============================================================
+# T-05: the wall-shear residence-time factor on the deposition rate
+#
+# Builds the fourteen sub-cases from one template, runs them in sequence and
+# writes results.csv and the table in README.md.
+#
+# The sub-cases run one at a time on purpose: two OpenFOAM cases started
+# together from this script were seen to lose the region fields that
+# splitMeshRegions writes.
+#
+# Spec: the research repository
+# ============================================================
+
+set -e
+
+python3 t05_generate.py
+
+CASES="a0_off a1_m0 a2_matched \
+       b_v005_off b_v005_on b_v010_off b_v010_on b_v010_frozen \
+       c_supp c_extrap \
+       g1_thermal_refused g2_tauref_zero g3_wallonly g4_negative_exponent"
+
+set +e
+for c in $CASES; do
+    ( cd "$c" && ./Allrun > allrun.out 2>&1; echo "$c exit $?" )
+done
+
+echo ""
+python3 post.py | tee results.txt

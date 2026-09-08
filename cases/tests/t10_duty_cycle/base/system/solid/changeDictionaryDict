@@ -1,0 +1,45 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+T
+{
+    boundaryField
+    {
+        // The outer face of the sheath wall is held at a temperature rather
+        // than given a flux.  A small-heater element is off while the faucet
+        // is shut, and the chamber then sits against metal that is hot and
+        // cooling; a constant flux into a chamber with both ends closed would
+        // drive it past boiling within minutes of flow clock, which is not
+        // what the unit does and not the mechanism under test.
+        heatedWall
+        {
+            type            fixedValue;
+            value           uniform 343;
+        }
+        solidInlet
+        {
+            type            zeroGradient;
+        }
+        solidOutlet
+        {
+            type            zeroGradient;
+        }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaMethod     solidThermo;
+            kappaScale      5.0885714;
+            value           uniform 303;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

@@ -23,6 +23,10 @@
 #   Nancollas & Reddy (1971), J. Colloid Interface Sci. 37(4), 824-830
 #   Paakkonen et al. (2016), Int. J. Heat Mass Transfer 97, 618-630
 
+# TARGET (ADR-067 Decision 1, unrounded): 1.3468e-06 kg/(m2 s) on the
+# CaCO3 basis, which is 42.9 um/day of dense calcite at 2710 kg/m3 and
+# 7.38e-06 kg/(m2 s) on the wet-layer basis of Paakkonen 2016 Fig. 5.
+
 RATES
 Calcite
     -start

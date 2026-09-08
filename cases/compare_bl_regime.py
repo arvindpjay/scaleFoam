@@ -25,10 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-OUTPUT_PNG = Path(
-    "/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/"
-    "2026-04-17/bl_regime_comparison.png"
-)
+OUTPUT_PNG = Path(__file__).parent / "presentations" / "2026-04-17" / "bl_regime_comparison.png"
 
 V10B_CASE = Path("/home/andam/scaleFoam/cases/verification/v10b_exp_channel/"
                  "matrix/Re367_q52_T70")

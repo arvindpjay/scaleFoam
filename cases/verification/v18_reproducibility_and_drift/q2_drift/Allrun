@@ -1,0 +1,127 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-18 Q2: the bare-face drift, reduced to the smallest case that shows it.
+#
+# One column of four fluid cells over a two-cell heater block.  No flow, no
+# gravity, uniform temperature, species diffusivity 1e-30 m2/s, A_r = 0.  The
+# wall cell is therefore a closed batch reactor: nothing transports into it,
+# nothing reacts inside it, and every change in its calcium and carbon totals
+# is the pack / react / unpack round trip through PhreeqcRM together with the
+# ADR-018 reset of the non-transported components.
+#
+# One thing changes per leg.
+#
+#   L1  base60        SOLUTION 30 degC, wall 60 degC, reset on, 4 threads
+#   L2  match30       wall 30 degC: the temperature mismatch removed
+#   L3  noreset       kineticsWallOnly false: the reset and SetComponentH2O off
+#   L4  thread1       one PhreeqcRM thread
+#   L5  interval10    chemistryInterval 10, so a tenth as many chemistry calls
+#                     over the same physical time
+#   L6  hot90         wall 90 degC: the mismatch doubled
+# =============================================================================
+
+NY=4                        # fluid cells across the 1 mm layer
+HF=0.001
+DIFF=1e-30                  # negligible species diffusivity
+AR=0.0                      # zero rate: nothing precipitates
+
+DY=$(python3 -c "print(f'{$HF/$NY:.12e}')")
+AV=$(python3 -c "print(f'{$NY/$HF:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$HF/$NY:.12e}')")
+
+echo "=== V-18 Q2: bare-face drift ==="
+echo "    fluid Ny = $NY   dy = $DY m   a_v = $AV 1/m   chemistryDepth = $CD m"
+echo "    D_j = $DIFF m2/s (transport suppressed)   A_r = $AR (no reaction)"
+
+build_mesh()   # $1 = wall temperature [K]
+{
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+    blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+    topoSet > log.topoSet 2>&1
+    restore0Dir >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+    CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+    C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+    NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+    CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+    sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+        -e "s/TWALL/$1/" \
+        system/fluid/changeDictionaryDict.master \
+        > system/fluid/changeDictionaryDict
+    changeDictionary -region fluid > log.cd.fluid 2>&1
+    sed -e "s/TWALL/$1/" system/solid/changeDictionaryDict.master \
+        > system/solid/changeDictionaryDict
+    changeDictionary -region solid > log.cd.solid 2>&1
+    cp ../../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+}
+
+set_case()   # $1 = kineticsWallOnly, $2 = threads, $3 = SOLUTION temp degC,
+             # $4 = waterInventoryReset
+{
+    sed -e "s/AR_VALUE/$AR/" -e "s/AV_VALUE/$AV/" -e "s/TSOL_VALUE/$3/" \
+        v18_drift.pqi > constant/v18_drift.pqi
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/WALLONLY_VALUE/$1/" \
+        -e "s/NTHREAD_VALUE/$2/" -e "s/DIFF_VALUE/$DIFF/" \
+        -e "s/H2ORESET_VALUE/$4/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+}
+
+ctrl()   # $1 = chemistryInterval, $2 = writeInterval
+{
+    sed -e "s/NCHEM_VALUE/$1/" -e "s/WRITE_VALUE/$2/" \
+        system/controlDict.master > system/controlDict
+}
+
+timedirs()
+{
+    find . -maxdepth 1 -type d -regextype posix-extended \
+        -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n' | sort -g
+}
+
+save_leg()   # $1 = leg name
+{
+    rm -rf leg_$1
+    mkdir -p leg_$1
+    for d in $(timedirs); do cp -r "$d" leg_$1/; done
+    cp log.scaleFoam.$1 leg_$1/ 2>/dev/null
+    for d in $(timedirs); do [ "$d" = "0" ] || rm -rf "$d"; done
+}
+
+run_leg()   # $1 name, $2 T_wall K, $3 kineticsWallOnly, $4 threads,
+            # $5 chemistryInterval, $6 writeInterval, $7 SOLUTION temp degC,
+            # $8 waterInventoryReset
+{
+    echo ""
+    echo "--- leg $1: T_wall = $2 K, kineticsWallOnly $3, threads $4," \
+         "chemistryInterval $5, SOLUTION $7 degC, waterInventoryReset $8 ---"
+    ctrl "$5" "$6"
+    build_mesh "$2"
+    set_case "$3" "$4" "$7" "$8"
+    scaleFoam > log.scaleFoam.$1 2>&1 || { echo "leg $1 failed"; exit 1; }
+    save_leg "$1"
+}
+
+#        name        T_wall  wallOnly thr Nchem write  T_sol  H2Oreset
+run_leg base60      333.15 true   4  1    2      30.0   true
+run_leg match30     303.15 true   4  1    2      30.0   true
+run_leg noreset     333.15 false  4  1    2      30.0   true
+run_leg thread1     333.15 true   1  1    2      30.0   true
+run_leg interval10  333.15 true   4  10   2      30.0   true
+run_leg hot90       363.15 true   4  1    2      30.0   true
+run_leg soln60      333.15 true   4  1    2      60.0   true
+run_leg soln60w30   303.15 true   4  1    2      60.0   true
+run_leg noh2oreset  333.15 true   4  1    2      30.0   false
+
+echo ""
+python3 post.py | tee q2_results.txt
+python3 plot.py

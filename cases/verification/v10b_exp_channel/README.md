@@ -166,7 +166,7 @@ This gives $\Omega\left(25\,°\mathrm{C}\right) \approx 5.5$ at the inlet; super
 | `foulingAcceleration.deltaRef` | `1e-6` m | Reference thickness for 20% fractional-growth rule |
 | `foulingAcceleration.equilibrationSteps / Time` | `100` / `10 s` | Micro-steps between macro-steps |
 | `foulingAcceleration.kappaScale` | `2.19` W/(m·K) | Scale thermal conductivity for resistance BC |
-| `operatorSplitting` | `SNIA` | Default (ADR-013) |
+| `splittingMethod` | `SNIA` | Default (ADR-013); corrected 2026-09-02, this row previously named the key `operatorSplitting`, which does not exist in `system/controlDict` (verified: `splittingMethod SNIA;` at line 51) |
 | `frozenFlow` | `off` | Flow evolves live (T-coupling requires it) |
 
 ### 5.5 Numerical schemes
@@ -174,7 +174,10 @@ This gives $\Omega\left(25\,°\mathrm{C}\right) \approx 5.5$ at the inlet; super
 Inherit unchanged from V-10:
 
 - **Time:** `Euler` (1st order implicit)
-- **Divergence (species):** `Gauss upwind` — stable at $Sc \sim 1100$
+- **Divergence (species):** `Gauss linearUpwind default` — corrected 2026-09-02,
+  this line previously said `Gauss upwind`; verified against
+  `system/fluid/fvSchemes:24-27` (`div(phiV,C_*) Gauss linearUpwind default;`).
+  Stable at $Sc \sim 1100$
 - **Divergence (U):** `Gauss linearUpwind`
 - **Laplacian:** `Gauss linear corrected`
 - **PIMPLE:** 2 outer correctors, 1 non-orthogonal corrector
@@ -245,6 +248,27 @@ After `v10b_blind_predictions.csv` is committed, it is **locked** — channel me
 
 ---
 
+## Status (added 2026-09-02, not part of the original numbered spec)
+
+This README is a locked pre-run specification (architecture review D1.12b:
+"a locked spec with an unchecked checklist and no results section"), and
+that description still holds: it has never been updated with a Results
+section. The Section 6 checklist boxes are all unchecked, but the matrix
+has in fact run: `v10b_matrix_results.csv`, `v10b_blind_predictions.csv`
+and `v10b_arrhenius_recovery.csv` are on disk, and `matrix/` holds 47
+subdirectories, well beyond the 18-case matrix this spec describes (the
+directory has accumulated further exploratory work: `adr046`/`adr048`/
+`adr049` mesh-rule tests, an `M1_sweep/`, and a turbulent Re=6000
+falsification family, per the architecture review D1.12b). Reconciling the
+checklist and adding a real Results section synthesizing ~47 sub-cases and
+roughly 50 ad hoc analysis scripts in this directory is outside what this
+pass can responsibly verify number-by-number; it is not attempted here so
+as not to misrepresent a partial read as a complete one. Two specific
+stale strings in this README were corrected 2026-09-02 (A-23): the species
+divergence scheme (was "Gauss upwind", is `Gauss linearUpwind default`)
+and the splitting key name (was "operatorSplitting", is `splittingMethod`)
+in Section 5. Solver commit not recorded; branch `case-hygiene`.
+
 ## 8. Presentation Reference — TODO
 
-This parameter spec is the technical backing for the V-10b slides in the April 17 advisor presentation. **Action:** once V-10b runs complete, add an **"Appendix: V-10b Solver Parameters"** slide (or reference block) to `knowledge/presentations/2026-04-17/update_slides.md` that points back to this README, so the advisor and committee can audit the exact configuration if needed. See TASKBOARD.md entry.
+This parameter spec is the technical backing for the V-10b slides in the April 17 advisor presentation. **Action:** once V-10b runs complete, add an **"Appendix: V-10b Solver Parameters"** slide (or reference block) to the research repository that points back to this README, so the advisor and committee can audit the exact configuration if needed. See TASKBOARD.md entry.

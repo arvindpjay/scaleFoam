@@ -1,0 +1,19 @@
+=== V-21b: onset statistics against the closed form ===
+
+[PASS] k = 1: onset distribution matches the closed form
+       Kolmogorov-Smirnov distance D = 0.0566 against the 95 % bound 0.0680 for N = 400 faces (0 still bare at 800 s, kept as censored). Closed form F(t) = 1 - exp(-((t/100)/1.000000)^1).
+[PASS] k = 1: mean onset time is the deterministic induction time
+       sample mean 90.674 s against t_ind = 100.000 s, standard error 4.268 s (2.19 standard errors; the 0 censored faces are excluded from this mean and pull it low)
+       spread: 5 % 4.17 s, median 63.96 s, 95 % 273.77 s, min 0.347 s, max 478.52 s
+[PASS] k = 3: onset distribution matches the closed form
+       Kolmogorov-Smirnov distance D = 0.0566 against the 95 % bound 0.0680 for N = 400 faces (0 still bare at 800 s, kept as censored). Closed form F(t) = 1 - exp(-((t/100)/1.119847)^3).
+[PASS] k = 3: mean onset time is the deterministic induction time
+       sample mean 97.676 s against t_ind = 100.000 s, standard error 1.703 s (1.36 standard errors; the 0 censored faces are excluded from this mean and pull it low)
+       spread: 5 % 38.84 s, median 96.48 s, 95 % 156.66 s, min 16.955 s, max 188.71 s
+
+=== summary ===
+  PASS  k = 1: onset distribution matches the closed form
+  PASS  k = 1: mean onset time is the deterministic induction time
+  PASS  k = 3: onset distribution matches the closed form
+  PASS  k = 3: mean onset time is the deterministic induction time
+  4/4 passed

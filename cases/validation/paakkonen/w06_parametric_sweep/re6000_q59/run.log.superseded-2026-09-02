@@ -1,0 +1,38 @@
+=== W-06f: Paakkonen Re=6000 q=59 parametric run ===
+A_r=1.366 (unchanged), Re=6000 (U=0.127 m/s), q''=59 kW/m2, chemistryLayers 5
+
+Running blockMesh on /home/andam/scaleFoam/cases/w06f_re6000_q59
+Running topoSet on /home/andam/scaleFoam/cases/w06f_re6000_q59
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam/cases/w06f_re6000_q59
+Running changeDictionary on /home/andam/scaleFoam/cases/w06f_re6000_q59
+Running changeDictionary on /home/andam/scaleFoam/cases/w06f_re6000_q59
+
+=== Phase 1: Flow development (0 to 5 s, dt=0.0025) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 10;
+frozenFlow      false;
+Phase 1 complete.
+
+=== Phase 2: Frozen flow + chemistryLayers 5 (5 to 86405 s, dt=0.1, N=10) ===
+endTime         86405;
+deltaT          0.1;
+writeInterval   21600;
+startFrom       latestTime;
+chemistryInterval 10;
+purgeWrite      0;
+frozenFlow      true;
+chemistryLayers=5 | A_r=1.366 | Re=6000
+Phase 2 complete. Wall-clock: 20399 s
+
+=== Production Summary ===
+Timesteps: 864000 | Wall-clock: 20399 s
+  Chemistry zone: 500/8000 cells (5 layers, 6.25%)
+  SI_calcite: [0, 1.3757913]
+  precipitationRate: [0, 0.20655308] mol/m3/s
+  scaleThickness on fluid_to_solid: [0, 1.1258139e-05] m
+
+=== W-06a run complete ===

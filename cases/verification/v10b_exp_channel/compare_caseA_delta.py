@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).parent))
 from compare_adr049_smoke import wall_row_fluid, _smooth  # noqa: E402
 
-OUT = Path("/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/2026-04-18")
+OUT = Path(__file__).parent / "presentations" / "2026-04-18"
 OUT.mkdir(parents=True, exist_ok=True)
 
 T = 86400

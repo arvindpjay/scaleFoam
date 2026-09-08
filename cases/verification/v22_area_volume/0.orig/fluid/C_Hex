@@ -1,0 +1,9 @@
+FoamFile
+{ version 2.0; format ascii; class volScalarField; location "0/fluid"; object C_Hex; }
+dimensions      [0 -3 0 0 1 0 0];
+internalField   uniform 25.552624;
+boundaryField
+{
+    frontAndBack { type empty; }
+    ".*"         { type zeroGradient; }
+}

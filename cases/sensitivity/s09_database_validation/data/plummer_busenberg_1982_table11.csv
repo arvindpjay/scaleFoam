@@ -1,0 +1,55 @@
+# Plummer and Busenberg (1982), Geochim. Cosmochim. Acta 46(6), 1011-1040.
+# Table 11, calcite: "Summary of experimental solubility data for calcite in
+# CO2-H2O solutions", individual free-drift runs, grouped here by reported
+# temperature to one decimal place. Cross-check dataset for
+# plummer_busenberg_1982_table14.csv (P&B's own averages); the two agree to
+# 0.001-0.006 log units at every shared temperature.
+# Columns: T_degC, log_Kc_run (one row per individual run in the source table)
+T_degC,log_Kc_run
+54.5,-8.699
+54.8,-8.699
+54.8,-8.691
+54.8,-8.699
+54.8,-8.714
+54.8,-8.692
+54.8,-8.686
+54.8,-8.699
+54.8,-8.712
+55.0,-8.710
+55.0,-8.699
+55.0,-8.703
+55.0,-8.705
+55.2,-8.688
+57.6,-8.732
+57.6,-8.730
+64.5,-8.783
+64.7,-8.770
+64.7,-8.767
+64.7,-8.794
+64.9,-8.803
+65.0,-8.822
+65.0,-8.818
+65.1,-8.770
+72.4,-8.876
+73.0,-8.938
+73.0,-8.927
+73.0,-8.928
+73.0,-8.930
+74.9,-8.925
+74.9,-8.903
+75.2,-8.919
+75.2,-8.892
+75.4,-8.923
+75.4,-8.923
+75.4,-8.919
+80.1,-8.994
+80.1,-8.994
+80.1,-8.998
+81.0,-9.000
+81.7,-9.002
+82.0,-9.018
+88.5,-9.104
+89.7,-9.140
+89.7,-9.139
+89.7,-9.133
+89.7,-9.140

@@ -1,0 +1,39 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+
+species             (C_Ca C_S C_Na C_Cl C_Hex C_Oex);
+
+phreeqcDatabase     "pitzer.dat";
+phreeqcInputFile    "box_gypsum.pqi";
+phreeqcThreads      1;
+phreeqcInitialSolution  1;
+phreeqcInitialKinetics  1;
+phreeqcRebalanceFraction 0;
+
+phreeqcMineral      Gypsum;
+
+kineticsWallOnly    true;
+chemistryDepth      2.000000e-03;   // the whole water height is speciated
+chemistryTemperature    wall;
+
+depositPorosity     0.345;
+kappaScale          1.698168;
+kappaWater          0.66;
+molarVolume         7.470000e-05;
+molarMass           0.17217;
+
+temperatureDependentD   true;
+Sct                 0.7;
+
+C_Ca { D D [0 2 -1 0 0 0 0] 7.9e-10; phreeqcName Ca; }
+C_S { D D [0 2 -1 0 0 0 0] 1.07e-09; phreeqcName S; }
+C_Na { D D [0 2 -1 0 0 0 0] 1.33e-09; phreeqcName Na; }
+C_Cl { D D [0 2 -1 0 0 0 0] 2.03e-09; phreeqcName Cl; }
+C_Hex { D D [0 2 -1 0 0 0 0] 2.3e-09; phreeqcName H; }
+C_Oex { D D [0 2 -1 0 0 0 0] 2.3e-09; phreeqcName O; }

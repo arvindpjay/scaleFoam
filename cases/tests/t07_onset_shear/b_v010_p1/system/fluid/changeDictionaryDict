@@ -1,0 +1,231 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+U
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            fixedValue;
+            value           uniform (0.1 0 0);
+        }
+        "fluid_to_solid"
+        {
+            type            noSlip;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+T
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            compressible::turbulentTemperatureCoupledBaffleMixed;
+            Tnbr            T;
+            kappaMethod     fluidThermo;
+            value           uniform 303;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p_rgh
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_C4
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        fluidEndA
+        {
+            type            cyclic;
+        }
+        fluidEndB
+        {
+            type            cyclic;
+        }
+        movingLid
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

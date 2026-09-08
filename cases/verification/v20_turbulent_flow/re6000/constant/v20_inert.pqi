@@ -1,0 +1,38 @@
+# V-20: inert PHREEQC file, speciation only, no kinetics or equilibrium
+# phases. C_Ca is carried purely as a passive tracer at the anchor's own
+# inlet water chemistry (30 C, pH 8, Ca 3.40 mmol/kgw) so that the flow and
+# thermal fields being verified here run inside the same multi-region,
+# multi-species machinery the production anchor uses, with no wall
+# reaction and no deposit feedback. chemistryInterval is set very large in
+# controlDict so PhreeqcRM is consulted only at the start, exactly the
+# pattern already used for V-09 (cases/verification/v09_dissolving_wall).
+
+SOLUTION 0    Inlet / boundary condition (anchor's own water, inert here)
+    temp      30.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.40
+    C(4)      5.95 as HCO3
+    Na        5.95
+    Cl        6.80
+END
+
+SOLUTION 1    Domain initial condition (same composition)
+    temp      30.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.40
+    C(4)      5.95 as HCO3
+    Na        5.95
+    Cl        6.80
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+END
+
+USER_PUNCH 1
+    -headings   pH_out
+    10  PUNCH -LA("H+")
+END

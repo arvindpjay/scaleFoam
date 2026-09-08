@@ -1,0 +1,88 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# G1: foulingAcceleration.enabled and kernSeatonKr > 0 must not compose.
+#
+# The fouling macro-step advances scaleThickness directly and bypasses
+# fluid/scaleAccumulation.H (and its Kern-Seaton removal term) entirely, so
+# running both silently breaks the deposit-balance invariant U-7 checks
+# (thickness = deposited - removed) from the first macro-step.  This guard
+# (A-29 row 1, review finding F-6) must FatalError before a single flow
+# timestep runs.  Mesh and dictionaries are otherwise identical to
+# ea147_re6000; only speciesProperties.kernSeatonKr and
+# controlDict.foulingAcceleration are added, and endTime is held at
+# startTime so the guard is the only thing this run has to pay for.
+# ============================================================
+
+echo "=== G1: foulingAcceleration + kernSeatonKr must FatalError ==="
+
+# --- Mesh setup (identical to ea147_re6000) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/
+
+# --- speciesProperties: enable Kern-Seaton removal ---
+cp speciesProperties.base constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "kernSeatonKr        1e-4;   // triggers guard 1 with foulingAcceleration below" \
+    >> constant/fluid/speciesProperties
+
+# --- controlDict: enable fouling acceleration, zero timesteps requested ---
+# The guard fires during setup, before the time loop, so endTime = startTime
+# is enough: no PIMPLE iteration and no chemistry step is needed to reach it.
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry startTime -set 0
+foamDictionary system/controlDict -entry endTime -set 0
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+cat >> system/controlDict << 'EOF'
+
+foulingAcceleration
+{
+    enabled         true;
+    startTime       0;
+}
+EOF
+
+scaleFoam > log.scaleFoam.g1 2>&1
+RC=$?
+
+echo "Exit code: $RC (expect non-zero)"
+
+MSG1="foulingAcceleration.enabled is true and"
+MSG2="do not compose"
+
+if [ $RC -eq 0 ]; then
+    echo "FAIL: scaleFoam exited 0; guard 1 did not fire"
+    exit 1
+fi
+
+if grep -qF "$MSG1" log.scaleFoam.g1 && grep -qF "$MSG2" log.scaleFoam.g1
+then
+    echo "PASS: guard 1 aborted with the expected message"
+    exit 0
+else
+    echo "FAIL: scaleFoam aborted but the guard 1 message is not in log.scaleFoam.g1"
+    exit 1
+fi

@@ -1,0 +1,85 @@
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    object          controlDict;
+}
+
+// ============================================================
+// Accelerated leg "rf54_v040_q592" of the Wang-panel family (ADR-094, track M1b).
+//
+//   Panel a: 0.40 m/s at 59.2 kW/m2.
+//
+//   inlet velocity   0.4 m/s
+//   heat flux        59200 W/m2
+//   Ea               54000 J/mol,  A_r 1.366 mol/(m2 s)
+//   restart          s_rf54_v040_q592/605, the unaccelerated development
+//   acceleration     from 625 s, landings every 900 s of fouling clock
+//   endTime          21605 s of fouling clock (360 min after the 5 s development)
+//
+// The history is read from foulingAcceleration.dat, which the solver writes at
+// the END of the equilibration window after each macro-step, so the deposit and
+// the fields it drives belong to one fouling time.  Function objects fire on
+// runTime.write() and are suppressed inside a window, so none are asked for.
+// ============================================================
+
+application     scaleFoam;
+
+startFrom       latestTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         21605;
+
+deltaT          0.1;
+
+writeControl    adjustableRunTime;
+
+writeInterval   1000000;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  8;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   8;
+
+runTimeModifiable true;
+
+adjustTimeStep  no;
+
+chemistryInterval 1;
+
+splittingMethod Strang;
+
+foulingAcceleration
+{
+    enabled                 true;
+    startTime               625;
+    maxDeltaT               900;
+    maxDeltaScale           5e-06;
+    deltaRef                1e-06;
+    equilibrationSteps      200;      // cap
+    equilibrationTime       20;       // cap
+    equilibrationTolerance  1e-05;
+    equilibrationCheckSteps 10;
+    equilibrationMinSteps   100;
+    writeInterval           900;
+    writeOffset             5;
+    reportInterval          1;
+    kappaScale              5.0885714;
+}
+
+functions
+{
+}
+
+// ************************************************************************* //

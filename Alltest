@@ -14,8 +14,17 @@ echo "  scaleFoam test suite"
 echo "============================================="
 echo ""
 
-# Source OpenFOAM environment for T2
+# Source OpenFOAM environment for T2.  The OpenFOAM bashrc resets
+# FOAM_USER_APPBIN, and the wmake check at the end of this script links into
+# whatever that points at, so a run from a worktree with a private binary would
+# otherwise overwrite the shared one while other work is running against it.
+SAVED_FOAM_USER_APPBIN="$FOAM_USER_APPBIN"
 . /usr/lib/openfoam/openfoam2312/etc/bashrc 2>/dev/null || true
+if [ -n "$SAVED_FOAM_USER_APPBIN" ]; then
+    export FOAM_USER_APPBIN="$SAVED_FOAM_USER_APPBIN"
+    export PATH="$FOAM_USER_APPBIN:$PATH"
+fi
+echo "  binaries: $FOAM_USER_APPBIN"
 
 # --- T1: Single-cell kinetics test ---
 echo "--- T1: Single-cell kinetics unit test ---"
@@ -28,6 +37,21 @@ if ./t01_kinetics_batch > /dev/null 2>&1; then
     PASS=$((PASS + 1))
 else
     echo "[FAIL] T1: Kinetics batch test"
+    FAIL=$((FAIL + 1))
+fi
+
+# --- T3: Kern-Seaton removal unit test ---
+echo ""
+echo "--- T3: Kern-Seaton removal unit test ---"
+cd "$ROOT/cases/tests/t03_kern_seaton_unit"
+make -s clean 2>/dev/null || true
+make -s 2>&1
+
+if ./t03_kern_seaton; then
+    echo "[PASS] T3: Kern-Seaton removal"
+    PASS=$((PASS + 1))
+else
+    echo "[FAIL] T3: Kern-Seaton removal"
     FAIL=$((FAIL + 1))
 fi
 

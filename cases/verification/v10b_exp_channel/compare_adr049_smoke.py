@@ -45,7 +45,7 @@ from m1_analyze import read_internal, latest_time  # noqa: E402
 ROOT    = Path("/home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix")
 SMOKE   = ROOT / "Re367_q52_T70_adr049_smoke"
 ARCHIVE = ROOT / "Re367_q52_T70_adr046_fine_full"
-OUT     = Path("/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/2026-04-17")
+OUT = Path(__file__).parent / "presentations" / "2026-04-17"
 
 # Geometry anchors (m)
 COUPON_X0 = 0.0762          # leading edge  (x1)

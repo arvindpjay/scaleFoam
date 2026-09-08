@@ -41,7 +41,6 @@ Usage
 Output
 ------
   s09_database_validation.pdf/png  — saved in this case directory
-  writing/figures/ copy            — also saved for dissertation
   Printed table: log K_sp at validation temperatures
 """
 
@@ -52,10 +51,10 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Paths — save locally (case dir) and to writing/figures/
+# Paths — save in this case directory only
 # ---------------------------------------------------------------------------
 CASE_DIR = Path(__file__).parent
-FIG_DIR  = Path.home() / 'Agents/Claude/PhdResearch/writing/figures'
+FIG_DIR  = Path(__file__).parent
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------

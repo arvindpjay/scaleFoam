@@ -1,0 +1,120 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# ea147_re6000
+#
+# THE Ea DISCRIMINATING TEST (ADR-067 consequences).
+#
+# Question: is Paakkonen's Re^-4.2 collapse an interface-temperature
+# Arrhenius effect, or does our transport limitation clamp it flat?
+#
+# Their Ea = 147.7 kJ/mol is APPARENT -- fitted jointly with k0' under
+# an assumption of infinite mass transfer, so it absorbs whatever
+# transport limitation is present. Our runs use 48 kJ/mol (intrinsic).
+#
+# From our own W-06 wall temperatures (82.6 C at Re=6000, 61.0 C at
+# Re=12000), a pure Arrhenius on that drop predicts:
+#     Ea =  48.0 kJ/mol -> 0.35x
+#     Ea = 147.7 kJ/mol -> 0.040x
+#     Paakkonen Fig. 5 measures 0.054x
+#     scaleFoam currently delivers 0.99x  (flat)
+#     pure transport control would RISE 1.74x
+#
+# If this pair reproduces ~0.04-0.05x, the missing physics was
+# temperature sensitivity and no new closure is needed. If transport
+# clamps it flat, the transport limitation is real, the steep data
+# comes from a mechanism we do not represent, and Contribution 3
+# needs rethinking.
+#
+# A_r is refit so the Re=6000 rate lands near the 13.55 um/day of
+# w03t_matched_window: A_r = 1.366 * exp((147700-48000)/(R*355.72)).
+# The RATIO is the result; A_r only has to be in the right regime,
+# because a transport-limited system's Re response depends on where
+# on the saturation curve it sits.
+#
+# Record: the research repository
+# ============================================================
+
+AR=5.9721e14      # refit for Ea = 147.7 kJ/mol at T_ref = 355.72 K
+EA=147700         # Paakkonen's APPARENT activation energy
+ENDTIME=1805      # rate is linear from t ~ 605 s (w03t_matched_window)
+WRITEINT=300
+
+echo "=== ea147_re6000: A_r = $AR, Ea = $EA, locked transport, ${ENDTIME}s ==="
+echo ""
+
+# --- Mesh setup ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../chemistry/phreeqc.dat constant/
+
+# --- Transport model: locked, WITH D(T) ---
+sed 's/^Sct.*/Sct                         0.7;/' speciesProperties.base > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+sed "s/-parms  .*/-parms  $AR  $EA  2  58548/" w03_fouling.pqi > constant/w03_fouling.pqi
+
+# --- Phase 1: flow development (0 to 5 s) ---
+echo ""
+echo "=== Phase 1: flow development (0 to 5 s) ==="
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed -- see log.scaleFoam.phase1"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+# --- Phase 2: production, 5 s to 18005 s (5 h) ---
+echo ""
+echo "=== Phase 2: 5 to ${ENDTIME} s, frozenFlow, dt=0.1, N=10, write every ${WRITEINT}s ==="
+foamDictionary system/controlDict -entry endTime -set $ENDTIME
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set $WRITEINT
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 10
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 2 failed -- see log.scaleFoam.phase2"
+    exit 1
+fi
+
+echo "Phase 2 complete. Wall clock: $((END - START)) s"
+echo ""
+echo "Snapshots written:"
+ls -d [0-9]* 2>/dev/null | sort -g | tr '\n' ' '
+echo ""
+echo ""
+echo "Next: python3 post_matched_window.py"

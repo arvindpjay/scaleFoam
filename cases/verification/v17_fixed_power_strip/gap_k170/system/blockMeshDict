@@ -1,0 +1,124 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// V-17 gap case: same mesh as the baseline, but the interface has a short
+// decoupled ("insulated patch") segment carved out after region splitting
+// (Test 3, redistribution-length scaling).
+//   Solid:  -0.002 < y < 0       (2 mm strip, kappa_s set in thermophysicalProperties)
+//   Fluid:   0     < y < 0.01    (10 mm channel, one wall heated, other adiabatic)
+//   Length:  0     < x < 0.55    (550 mm)
+
+scale   1;
+
+yBot    -0.002;
+yInt     0;
+yTop     0.01;
+
+xIn      0;
+xOut     0.55;
+
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    ($xIn  $yBot $zFront)   // 0
+    ($xOut $yBot $zFront)   // 1
+    ($xOut $yInt $zFront)   // 2
+    ($xIn  $yInt $zFront)   // 3
+    ($xOut $yTop $zFront)   // 4
+    ($xIn  $yTop $zFront)   // 5
+
+    ($xIn  $yBot $zBack)    // 6
+    ($xOut $yBot $zBack)    // 7
+    ($xOut $yInt $zBack)    // 8
+    ($xIn  $yInt $zBack)    // 9
+    ($xOut $yTop $zBack)    // 10
+    ($xIn  $yTop $zBack)    // 11
+);
+
+blocks
+(
+    // Solid: 550 x 8, uniform (1 mm axial cells, 0.25 mm through-thickness)
+    hex (0 1 2 3 6 7 8 9) (275 8 1) simpleGrading (1 1 1)
+
+    // Fluid: 550 x 60, uniform in x, graded toward the heated wall (y = 0) in y
+    hex (3 2 4 5 9 8 10 11) (275 30 1)
+    simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (3 9 11 5)
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (2 4 10 8)
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (5 11 10 4)
+        );
+    }
+    heatedWall
+    {
+        type wall;
+        faces
+        (
+            (0 1 7 6)
+        );
+    }
+    solidInlet
+    {
+        type wall;
+        faces
+        (
+            (0 6 9 3)
+        );
+    }
+    solidOutlet
+    {
+        type wall;
+        faces
+        (
+            (1 2 8 7)
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 2 1)
+            (3 5 4 2)
+            (6 7 8 9)
+            (9 8 10 11)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

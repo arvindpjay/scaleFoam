@@ -1,0 +1,43 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      thermophysicalProperties;
+}
+
+// Liquid water at Wang's bulk temperature of 47.5 C (their Sec 4).
+// rho 989.0 kg/m3, mu 5.71e-4 Pa s, cp 4180 J/kg K, k 0.6405 W/m K
+// -> Pr = mu cp / k = 3.726, nu = 5.774e-7 m2/s.
+thermoType
+{
+    type            heRhoThermo;
+    mixture         pureMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+mixture
+{
+    specie
+    {
+        molWeight   18.015;
+    }
+    thermodynamics
+    {
+        Cp          4180;
+        Hf          0;
+    }
+    transport
+    {
+        mu          5.71e-4;
+        Pr          3.726;
+    }
+    equationOfState
+    {
+        rho         989.0;
+    }
+}

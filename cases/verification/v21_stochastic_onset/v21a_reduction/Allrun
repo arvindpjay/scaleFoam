@@ -1,0 +1,109 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# =============================================================================
+# V-21a: the stochastic onset and coverage closure reduces to the gate it
+#        extends, bit for bit.
+#
+# The closure ships off, and its defaults are chosen so that switching it on
+# with a zero spread, a zero coverage time, a zero site-quality spread, no
+# neighbour seeding and no area polynomial leaves the solver doing exactly what
+# the deterministic induction gate did.  Anything less than bit for bit here
+# would mean the closure has changed a production case that never asked for it.
+#
+# The reference is V-15, the gate's own verification case, run three ways:
+#
+#   off    this branch's binary, stochasticOnset false
+#   lim    this branch's binary, stochasticOnset true at its deterministic
+#          limits  (onsetSpread 0, coverageTime 0, siteQualitySigma 0,
+#          neighbourSeeding 0, no areaPolynomial)
+#   ref    the binary built before the closure existed, if one is supplied
+#
+# Every field file V-15 writes, in every pass and at every written time, is
+# compared by checksum.  The closure adds three diagnostic fields of its own
+# (onsetThreshold, nucleationTime, coverage), which the reference cannot have
+# written; those three are reported separately and excluded from the identity.
+#
+# Supplying the pre-closure binary:
+#
+#   git -C <repo> worktree add /tmp/ref --detach <commit before this branch>
+#   ( cd /tmp/ref/src/scaleFoam && FOAM_USER_APPBIN=/tmp/refbin wmake )
+#   REF_BIN_DIR=/tmp/refbin ./Allrun
+#
+# Without REF_BIN_DIR the off-against-limits identity still runs, and that is
+# the comparison that stays meaningful after this branch is merged.
+#
+# Spec: the stochastic-onset specification section 6
+# =============================================================================
+
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+V15=../../v15_induction_front
+SOC_BIN_DIR=${SOC_BIN_DIR:-$FOAM_USER_APPBIN}
+CHEMDB=$(cd ../../../../chemistry && pwd)/phreeqc.dat
+
+if [ ! -d "$V15" ]; then
+    echo "V-15 case not found at $V15"; exit 1
+fi
+
+echo "=== V-21a: reduction of the closure to the deterministic gate ==="
+echo "    branch binary: $SOC_BIN_DIR/scaleFoam"
+if [ -n "$REF_BIN_DIR" ]; then
+    echo "    reference binary: $REF_BIN_DIR/scaleFoam"
+else
+    echo "    reference binary: not supplied (set REF_BIN_DIR to include it)"
+fi
+echo ""
+
+# --- the deterministic limits, appended to V-15's dictionary template --------
+# stochasticOnset carries the SAME placeholder as inductionGate, so the closure
+# is on exactly on the passes where the gate is on and off on V-15's seed and
+# probe passes, which run with the gate off and would otherwise be refused.
+soc_keys()
+{
+cat <<'EOF'
+
+// --- Stochastic onset and coverage closure at its deterministic limits ------
+// Spec: the stochastic-onset specification
+stochasticOnset     INDGATE_VALUE;
+onsetSpread         0;      // k -> infinity: every threshold is exactly one
+onsetSeed           1;
+siteQualitySigma    0;      // no site-to-site variation in activity
+coverageTime        0;      // the step from bare to fully active
+coverageExponent    2;
+neighbourSeeding    0;      // no pull from a covered neighbour
+                            // areaPolynomial absent: a(delta) = 1
+EOF
+}
+
+make_work()   # $1 = tag, $2 = binary dir, $3 = "soc" to append the keys
+{
+    rm -rf "work_$1"
+    cp -r "$V15" "work_$1"
+    ( cd "work_$1" && ./Allclean > /dev/null 2>&1 )
+    rm -rf "work_$1"/pass_* "work_$1"/*.png "work_$1"/*.pdf
+    # V-15 reaches the database by a relative path from its own depth in the
+    # tree; a copy two levels deeper needs the absolute one.
+    sed -i "s|\.\./\.\./\.\./chemistry/phreeqc.dat|$CHEMDB|" \
+        "work_$1/Allrun"
+    if [ "$3" = "soc" ]; then
+        soc_keys >> "work_$1/constant.orig/fluid/speciesProperties"
+    elif [ "$3" = "off" ]; then
+        printf '\nstochasticOnset     false;\n' \
+            >> "work_$1/constant.orig/fluid/speciesProperties"
+    fi
+    echo "--- running work_$1 ---"
+    ( cd "work_$1" && PATH="$2:$PATH" ./Allrun > allrun.out 2>&1 )
+    if [ $? -ne 0 ]; then
+        echo "work_$1 failed; see work_$1/allrun.out"; exit 1
+    fi
+}
+
+make_work off "$SOC_BIN_DIR" off
+make_work lim "$SOC_BIN_DIR" soc
+if [ -n "$REF_BIN_DIR" ]; then
+    make_work ref "$REF_BIN_DIR" none
+fi
+
+echo ""
+python3 compare.py | tee v21a_results.txt

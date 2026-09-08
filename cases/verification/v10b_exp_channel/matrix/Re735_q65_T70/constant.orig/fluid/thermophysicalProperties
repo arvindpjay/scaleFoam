@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      thermophysicalProperties;
+}
+
+// Water — constant properties at T_bulk = 70 C (matrix midline).
+// Property variation across 50–90 C is small (~10 % mu), within linear-regime
+// BC tolerance; kept constant per ADR-020 rationale (Stokes-Einstein only
+// enabled for D(T), not for mu(T) transport).
+thermoType
+{
+    type            heRhoThermo;
+    mixture         pureMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+mixture
+{
+    specie          { molWeight   18.015; }
+    thermodynamics  { Cp          4182;  Hf 0; }
+    transport       { mu          4.04e-4;  Pr 2.65; }   // water @ 70 C
+    equationOfState { rho         977.8; }
+}
+
+// ************************************************************************* //

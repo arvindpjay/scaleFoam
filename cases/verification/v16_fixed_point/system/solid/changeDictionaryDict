@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The METAL TEMPERATURE is held, not the flux.  This is the one change from
+// V-14 that creates the fixed point: with the flux held, the deposit raises
+// the metal temperature and leaves the water-side surface where it was; with
+// the temperature held, the deposit cools the water-side surface toward the
+// bulk and the driving force falls with it.
+
+T
+{
+    internalField   uniform 360;
+    boundaryField
+    {
+        heatedWall
+        {
+            type            fixedValue;
+            value           uniform 360;
+        }
+        solidInlet        { type zeroGradient; }
+        solidOutlet       { type zeroGradient; }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      0.02;
+            kappaMethod     solidThermo;
+            value           uniform 357;
+        }
+        frontAndBack      { type empty; }
+    }
+}
+
+// ************************************************************************* //

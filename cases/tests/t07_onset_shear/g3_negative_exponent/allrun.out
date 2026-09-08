@@ -1,0 +1,17 @@
+Running blockMesh on /home/andam/scaleFoam-wt/pm-onset/cases/tests/t07_onset_shear/g3_negative_exponent
+Running topoSet on /home/andam/scaleFoam-wt/pm-onset/cases/tests/t07_onset_shear/g3_negative_exponent
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/pm-onset/cases/tests/t07_onset_shear/g3_negative_exponent
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-onset/cases/tests/t07_onset_shear/g3_negative_exponent
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-onset/cases/tests/t07_onset_shear/g3_negative_exponent
+endTime         40;
+deltaT          0.005;
+writeInterval   40;
+startFrom       startTime;
+writeControl    runTime;
+endTime         140;
+deltaT          0.1;
+writeInterval   20;
+startFrom       latestTime;
+frozenFlow      true;
+done

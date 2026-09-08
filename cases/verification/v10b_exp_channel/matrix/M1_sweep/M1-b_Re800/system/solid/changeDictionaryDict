@@ -1,0 +1,48 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// Solid region (SS 316L coupon, 76.2 × 3.175 mm).
+//   couponBottom: fixedGradient with dT/dn = -q''/kappa_SS   (heat in => grad negative
+//                 along OUTWARD normal which points in -y).  q'' is per-case.
+//   solidLeft/solidRight: adiabatic (no lateral heat loss in Tier 1).
+//   solid_to_fluid: CHT coupling via scaleResistanceCoupledMixed.
+
+T
+{
+    boundaryField
+    {
+        couponBottom
+        {
+            type            fixedGradient;
+            // snGrad = grad(T) . n_outward = +q''/kappa_SS  (heat IN => +).
+            // On couponBottom, n_outward = -y; T increases upward (-y . grad) = +q''/k
+            // kappa_SS = 16 W/(m·K);  default q'' = 52 kW/m² => +3250 K/m
+            gradient        uniform 3250;
+        }
+        solidLeft  { type zeroGradient; }
+        solidRight { type zeroGradient; }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      2.19;
+            kappaMethod     solidThermo;
+            value           uniform 343;
+        }
+        frontAndBack { type empty; }
+    }
+}
+
+// ************************************************************************* //

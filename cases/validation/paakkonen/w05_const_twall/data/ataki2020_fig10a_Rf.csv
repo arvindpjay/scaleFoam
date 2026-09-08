@@ -1,0 +1,28 @@
+"# Ataki et al. (2020), Fig. 10 panel (a): fouling thermal resistance against time"
+"# stainless steel 1.4301, bulk 30 degC, controlled wall temperature, Ca 3.5 mmol/L,"
+"# pH about 7.8, rectangular channel Dh 39.1 mm. Digitised points; read uncertainty"
+# +/- 0.2 h in time and +/- 0.1e-4 m2K/W in resistance. Source: the literature screen corpus.
+curve,T_wall_C,t_s,t_h,Rf_m2KW
+fig10_ss60,60,1080,0.3000,3.000e-05
+fig10_ss60,60,2160,0.6000,1.600e-04
+fig10_ss60,60,3240,0.9000,2.000e-04
+fig10_ss60,60,4680,1.3000,2.150e-04
+fig10_ss60,60,7200,2.0000,2.200e-04
+fig10_ss60,60,10800,3.0000,2.250e-04
+fig10_ss60,60,16200,4.5000,2.300e-04
+fig10_ss60,60,21600,6.0000,2.330e-04
+fig10_ss60,60,28800,8.0000,2.370e-04
+fig10_ss60,60,36000,10.0000,2.400e-04
+fig10_ss60,60,41400,11.5000,2.420e-04
+fig10_ss80,80,1080,0.3000,5.000e-05
+fig10_ss80,80,2160,0.6000,2.200e-04
+fig10_ss80,80,3600,1.0000,2.600e-04
+fig10_ss80,80,5400,1.5000,2.750e-04
+fig10_ss80,80,9000,2.5000,2.850e-04
+fig10_ss80,80,14400,4.0000,2.950e-04
+fig10_ss80,80,21600,6.0000,3.050e-04
+fig10_ss80,80,28800,8.0000,3.100e-04
+fig10_ss80,80,39600,11.0000,3.150e-04
+fig10_ss80,80,50400,14.0000,3.200e-04
+fig10_ss80,80,61200,17.0000,3.250e-04
+fig10_ss80,80,72000,20.0000,3.280e-04

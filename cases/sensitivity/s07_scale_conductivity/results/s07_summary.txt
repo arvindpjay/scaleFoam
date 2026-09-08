@@ -1,0 +1,32 @@
+============================================================
+S-07: Scale Thermal Conductivity Sensitivity — Post-Processing
+============================================================
+  kappaScale=0.5: rate=0.2802 mol/m3/s (15.3 um/day), SI=1.308, scale=0.88 um, T_wall_max=92.3 C
+  kappaScale=1.0: rate=0.2802 mol/m3/s (15.3 um/day), SI=1.308, scale=0.88 um, T_wall_max=92.3 C
+  kappaScale=2.0: rate=0.2802 mol/m3/s (15.3 um/day), SI=1.308, scale=0.88 um, T_wall_max=92.3 C
+
+============================================================
+ACCEPTANCE CRITERIA
+============================================================
+
+1. All runs converge to steady-state: **PASS**
+
+2. Growth rate increases with decreasing kappaScale: **FAIL**
+   kappaScale=0.5: 0.2802 mol/m3/s (15.3 um/day)
+   kappaScale=1.0: 0.2802 mol/m3/s (15.3 um/day)
+   kappaScale=2.0: 0.2802 mol/m3/s (15.3 um/day)
+
+3. Sensitivity ratio (kappa=0.5 / kappa=2.0): 1.00x
+   Rate range: 15.3 - 15.3 um/day
+   Scale range: 0.88 - 0.88 um
+
+4. All runs physically reasonable: **PASS**
+
+**S-07: 2/3 CHECKS PASSED** (sensitivity ratio 1.00x)
+
+Reference growth rate 29.0 um/day (+/-47%) — provenance unresolved, orientation only, not an acceptance test
+   kappaScale=0.5: 15.3 um/day (-47%, OUTSIDE +/-47% band)
+   kappaScale=1.0: 15.3 um/day (-47%, OUTSIDE +/-47% band)
+   kappaScale=2.0: 15.3 um/day (-47%, OUTSIDE +/-47% band)
+
+Plot saved: /home/andam/scaleFoam-wt/b02-porosity-basis/cases/sensitivity/s07_scale_conductivity/s07_scale_conductivity.png and .pdf

@@ -1,0 +1,116 @@
+
+=== clean_graetz (verification), t = 1230 s ===
+  mesh: 184 axial x 32 radial, dy1 = 15.50 um
+  wedge mass flow      1.732863e-04 kg/s   (full annulus 0.012477 kg/s)
+  T_b inlet   18.345 C   outlet   70.695 C   rise 52.349 K
+  V1 energy balance: P_wedge 38.1944 W  against  mdot cp dT 37.9185 W   -> -0.722 %
+  V3 dTb/ds: mean 115.08 K/m against P/(mdot cp L) = 114.63 K/m
+  Re 210.6  Pr 4.01  x* = 0.1 at s = 331.8 mm
+  V2 Nu over the developed region (51 stations): mean 5.488  min 5.339  max 7.809   against Nu_fd = 5.385  -> +1.91 %
+  h over the developed region: mean 887.7 W/(m2 K);  superheat q''/h = 35.73 K
+  V4 Leveque entry law at s = 2.5, 10, 40 mm: 17.47, 10.36, 6.50  against computed 16.99, 10.30, 7.18
+  V5 species passivity (A_r = 0), the four ions: worst |dC|/C0 = 4.812e-06
+  transported excess (not passive by design, it tracks the temperature-dependent speciation): C_Hex 6.582e-02, C_Oex 1.057e-02
+
+=== steel: kappa_s = 16.3 W/(m K),  L_r = 8.46 mm (1.84 % of the heated length) ===
+  end time 21900 s = 6.08 h (6.00 h of fouling clock)
+  T_b 18.08 -> 76.90 C (rise 58.82 K)
+  wall-cell T 27.36 to 87.69 C
+  deposit: max 9.3822 um at s/L = 0.8940 (411.2 mm from the inlet)
+  blockage delta/D_h = 0.2388 %
+  mass flow: nominal rho0 u A = 1.735857e-04 kg/s; solver's own inlet flux sum(phi) = 1.512290e-04 kg/s (87.1 % of nominal)
+  A0/A2 energy balance on the solver's own flux: bulk rise 58.82 K against P/(mdot_phi cp) = 60.42 K -> -2.65 %; against P/(mdot_nom cp) = 52.64 K -> +11.74 %
+  faces open: 184/184; front at s/L = 0.0027
+  opened region against time (s/L from the inlet). The model's analogue of the recorded front is its leading edge, the downstream-most opened face:
+    t =   0.00 h  open   0/184  upstream edge nan  leading edge nan
+    t =   0.92 h  open   0/184  upstream edge nan  leading edge nan
+    t =   1.92 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+    t =   2.92 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+    t =   3.92 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+    t =   4.92 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+    t =   5.92 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+    t =   6.00 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+  onset: first face at 1.341 h, last at 1.817 h, spread 1714 s = 0.476 h
+  onset ORDER from the progress field at t = 3600 s: closest to opening at s/L 0.351 (Psi 0.5041), furthest at s/L 0.003 (Psi 0.2854)
+  A-15 recorded fronts (no times): 0.857, 0.617, 0.533; span 0.324 of the length
+  length-averaged h against time (q''/mean(Tw-Tb), normalised):
+    t =   0.00 h  mean(Tw-Tb)  12.188 K  h 2602.25 W/(m2 K)  h/h0 1.00000
+    t =   0.92 h  mean(Tw-Tb)  11.443 K  h 2771.61 W/(m2 K)  h/h0 1.06508
+    t =   1.92 h  mean(Tw-Tb)  11.498 K  h 2758.28 W/(m2 K)  h/h0 1.05996
+    t =   2.92 h  mean(Tw-Tb)  11.498 K  h 2758.29 W/(m2 K)  h/h0 1.05996
+    t =   3.92 h  mean(Tw-Tb)  11.498 K  h 2758.36 W/(m2 K)  h/h0 1.05999
+    t =   4.92 h  mean(Tw-Tb)  11.498 K  h 2758.36 W/(m2 K)  h/h0 1.05999
+    t =   5.92 h  mean(Tw-Tb)  11.498 K  h 2758.35 W/(m2 K)  h/h0 1.05998
+    t =   6.00 h  mean(Tw-Tb)  11.498 K  h 2758.25 W/(m2 K)  h/h0 1.05995
+
+=== al: kappa_s = 170.0 W/(m K),  L_r = 27.33 mm (5.94 % of the heated length) ===
+  end time 21900 s = 6.08 h (6.00 h of fouling clock)
+  T_b 18.31 -> 103.25 C (rise 84.94 K)
+  wall-cell T 35.38 to 117.17 C
+  deposit: max 12.3309 um at s/L = 0.8016 (368.8 mm from the inlet)
+  blockage delta/D_h = 0.3139 %
+  mass flow: nominal rho0 u A = 1.735857e-04 kg/s; solver's own inlet flux sum(phi) = 1.214166e-04 kg/s (69.9 % of nominal)
+  A0/A2 energy balance on the solver's own flux: bulk rise 84.94 K against P/(mdot_phi cp) = 75.26 K -> +12.87 %; against P/(mdot_nom cp) = 52.64 K -> +61.36 %
+  faces open: 184/184; front at s/L = 0.0027
+  opened region against time (s/L from the inlet). The model's analogue of the recorded front is its leading edge, the downstream-most opened face:
+    t =   0.00 h  open   0/184  upstream edge nan  leading edge nan
+    t =   0.92 h  open   0/184  upstream edge nan  leading edge nan
+    t =   1.92 h  open 154/184  upstream edge 0.0027  leading edge 0.8342
+    t =   2.92 h  open 160/184  upstream edge 0.0027  leading edge 0.8668
+    t =   3.92 h  open 167/184  upstream edge 0.0027  leading edge 0.9049
+    t =   4.92 h  open 174/184  upstream edge 0.0027  leading edge 0.9429
+    t =   5.92 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+    t =   6.00 h  open 184/184  upstream edge 0.0027  leading edge 0.9973
+  onset: first face at 1.111 h, last at 5.847 h, spread 17051 s = 4.736 h
+  onset ORDER from the progress field at t = 3600 s: closest to opening at s/L 0.193 (Psi 0.6840), furthest at s/L 0.954 (Psi 0.3276)
+  A-15 recorded fronts (no times): 0.857, 0.617, 0.533; span 0.324 of the length
+  length-averaged h against time (q''/mean(Tw-Tb), normalised):
+    t =   0.00 h  mean(Tw-Tb)  12.438 K  h 2549.87 W/(m2 K)  h/h0 1.00000
+    t =   0.92 h  mean(Tw-Tb)  10.736 K  h 2954.25 W/(m2 K)  h/h0 1.15859
+    t =   1.92 h  mean(Tw-Tb)  12.139 K  h 2612.63 W/(m2 K)  h/h0 1.02461
+    t =   2.92 h  mean(Tw-Tb)  12.139 K  h 2612.61 W/(m2 K)  h/h0 1.02461
+    t =   3.92 h  mean(Tw-Tb)  12.138 K  h 2612.95 W/(m2 K)  h/h0 1.02474
+    t =   4.92 h  mean(Tw-Tb)  12.138 K  h 2613.03 W/(m2 K)  h/h0 1.02477
+    t =   5.92 h  mean(Tw-Tb)  12.137 K  h 2613.12 W/(m2 K)  h/h0 1.02480
+    t =   6.00 h  mean(Tw-Tb)  12.137 K  h 2613.05 W/(m2 K)  h/h0 1.02478
+
+=== incoloy: kappa_s = 11.5 W/(m K),  L_r = 7.11 mm (1.55 % of the heated length) ===
+  end time 21900 s = 6.08 h (6.00 h of fouling clock)
+  T_b 18.04 -> 237.02 C (rise 218.98 K)
+  wall-cell T 26.01 to 379.53 C
+  deposit: max 19.3415 um at s/L = 0.9429 (433.8 mm from the inlet)
+  blockage delta/D_h = 0.4923 %
+  mass flow: nominal rho0 u A = 1.735857e-04 kg/s; solver's own inlet flux sum(phi) = 1.536471e-04 kg/s (88.5 % of nominal)
+  A0/A2 energy balance on the solver's own flux: bulk rise 218.98 K against P/(mdot_phi cp) = 59.47 K -> +268.22 %; against P/(mdot_nom cp) = 52.64 K -> +316.00 %
+  faces open: 174/184; front at s/L = 0.0027
+  opened region against time (s/L from the inlet). The model's analogue of the recorded front is its leading edge, the downstream-most opened face:
+    t =   0.00 h  open   0/184  upstream edge nan  leading edge nan
+    t =   0.92 h  open   0/184  upstream edge nan  leading edge nan
+    t =   1.92 h  open 173/184  upstream edge 0.0082  leading edge 0.9429
+    t =   2.92 h  open 174/184  upstream edge 0.0027  leading edge 0.9429
+    t =   3.92 h  open 174/184  upstream edge 0.0027  leading edge 0.9429
+    t =   4.92 h  open 174/184  upstream edge 0.0027  leading edge 0.9429
+    t =   5.92 h  open 174/184  upstream edge 0.0027  leading edge 0.9429
+    t =   6.00 h  open 174/184  upstream edge 0.0027  leading edge 0.9429
+  onset: first face at 1.308 h, last at n/a h
+  onset ORDER from the progress field at t = 3600 s: closest to opening at s/L 0.084 (Psi 0.5262), furthest at s/L 0.003 (Psi 0.2701)
+  A-15 recorded fronts (no times): 0.857, 0.617, 0.533; span 0.324 of the length
+  length-averaged h against time (q''/mean(Tw-Tb), normalised):
+    t =   0.00 h  mean(Tw-Tb)  11.163 K  h 2841.18 W/(m2 K)  h/h0 1.00000
+    t =   0.92 h  mean(Tw-Tb)   9.738 K  h 3256.77 W/(m2 K)  h/h0 1.14627
+    t =   1.92 h  mean(Tw-Tb)  16.004 K  h 1981.67 W/(m2 K)  h/h0 0.69748
+    t =   2.92 h  mean(Tw-Tb)  16.738 K  h 1894.88 W/(m2 K)  h/h0 0.66693
+    t =   3.92 h  mean(Tw-Tb)  17.003 K  h 1865.28 W/(m2 K)  h/h0 0.65652
+    t =   4.92 h  mean(Tw-Tb)  17.264 K  h 1837.09 W/(m2 K)  h/h0 0.64659
+    t =   5.92 h  mean(Tw-Tb)  17.436 K  h 1819.02 W/(m2 K)  h/h0 0.64023
+    t =   6.00 h  mean(Tw-Tb)  17.605 K  h 1801.54 W/(m2 K)  h/h0 0.63408
+
+=== material sensitivity ===
+  steel        kappa   16.3  L_r   8.46 mm  deposit peak at s/L 0.8940  (9.3822 um)
+  al           kappa  170.0  L_r  27.33 mm  deposit peak at s/L 0.8016  (12.3309 um)
+  incoloy      kappa   11.5  L_r   7.11 mm  deposit peak at s/L 0.9429  (19.3415 um)
+  peak spread 65.00 mm against the largest L_r 27.33 mm
+/home/andam/.local/lib/python3.10/site-packages/matplotlib/projections/__init__.py:63: UserWarning: Unable to import Axes3D. This may be due to multiple versions of Matplotlib being installed (e.g. as a system package and as a pip package). As a result, the 3D projection is not available.
+  warnings.warn("Unable to import Axes3D. This may be due to multiple versions of "
+
+wrote annular_run4.png and annular_run4.pdf

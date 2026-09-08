@@ -1,0 +1,110 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# =============================================================================
+# V-21d: the deposit ledger under a fractional rate factor, on an anchor case.
+#
+# THE QUESTION.  The closure hands the chemistry step a factor between zero and
+# one for as long as a face is covering, which on a ten-minute coverage time is
+# hundreds of consecutive chemistry steps.  The solver keeps only that fraction
+# of PhreeqcRM's reaction and remembers the rest, so that the reported calcite
+# inventory carries the extent that was allowed rather than PhreeqcRM's own
+# total.  If the remembering drifted, the deposit thickness and the reported
+# inventory would part company and every deposition rate the solver reports
+# would be wrong by an amount that grows with the run.
+#
+# THE CASE.  The Paakkonen laminar-channel anchor short run
+# (cases/validation/paakkonen/ks_regression), run to its normal end, three
+# ways:
+#
+#   ref   the binary built before the closure existed, unchanged case
+#   off   this branch's binary, unchanged case
+#   soc   this branch's binary, the closure on with onsetSpread 1 and
+#         coverageTime 600 s, and the induction law bypassed by a prescribed
+#         t_ind of 60 s so that the faces nucleate early and spend most of the
+#         run inside their coverage window, which is the state under test
+#
+# WHAT IS CHECKED.
+#   1. off against ref, byte for byte on every written field: a case that does
+#      not ask for the closure is untouched by it.
+#   2. The deposit ledger invariant scaleThickness = scaleDeposited -
+#      scaleRemoved on the closure run.
+#   3. The consistency of calciteMoles with precipitationRate: the deposit
+#      accumulates precipRate*chemDt every chemistry step, and calciteMoles
+#      accumulates the same allowed extent, so their ratio over the wall row
+#      is the geometric constant dy*V_m and must be the SAME number on every
+#      face and at every written time.  A drift in the discard bookkeeping
+#      shows here and nowhere else.
+#   4. The species inventory trace conservationCheck_fluid.dat is finite and
+#      settles, and its settled value is compared with the reference run's.
+#
+# Spec: the stochastic-onset specification section 6
+# =============================================================================
+
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+ANCHOR=../../../validation/paakkonen/ks_regression
+SOC_BIN_DIR=${SOC_BIN_DIR:-$FOAM_USER_APPBIN}
+CHEMDB=$(cd ../../../../chemistry && pwd)/phreeqc.dat
+
+TUNIF=60.0
+TAUC=600.0
+SEED=20260904
+
+if [ ! -d "$ANCHOR" ]; then echo "anchor case not found at $ANCHOR"; exit 1; fi
+
+echo "=== V-21d: deposit ledger under a fractional rate factor ==="
+echo "    branch binary: $SOC_BIN_DIR/scaleFoam"
+if [ -n "$REF_BIN_DIR" ]; then
+    echo "    reference binary: $REF_BIN_DIR/scaleFoam"
+else
+    echo "    reference binary: not supplied (set REF_BIN_DIR to include it)"
+fi
+
+make_work()   # $1 = tag, $2 = binary dir, $3 = "soc" to switch the closure on
+{
+    rm -rf "work_$1"
+    cp -r "$ANCHOR" "work_$1"
+    ( cd "work_$1" && ./Allclean > /dev/null 2>&1 )
+    rm -f "work_$1"/allrun.out "work_$1"/conservationCheck_fluid.dat
+    # The anchor reaches the database by a relative path from its own depth in
+    # the tree; a copy at a different depth needs the absolute one.
+    sed -i "s|\.\./\.\./\.\./\.\./chemistry/phreeqc.dat|$CHEMDB|" \
+        "work_$1/Allrun"
+
+    if [ "$3" = "soc" ]; then
+        cat >> "work_$1/speciesProperties.base" <<EOF
+
+// --- Induction gate and the stochastic onset and coverage closure -----------
+// The law is bypassed by a prescribed induction time so that every face
+// nucleates early and spends the rest of the run inside its coverage window,
+// which is the state this case exists to stress.
+// Spec: the stochastic-onset specification
+inductionGate           true;
+inductionTimeUniform    $TUNIF;
+stochasticOnset         true;
+onsetSpread             1;
+onsetSeed               $SEED;
+siteQualitySigma        0;
+coverageTime            $TAUC;
+coverageExponent        2;
+neighbourSeeding        0;
+EOF
+    fi
+
+    echo ""
+    echo "--- running work_$1 ---"
+    ( cd "work_$1" && PATH="$2:$PATH" ./Allrun > allrun.out 2>&1 )
+    if [ $? -ne 0 ]; then
+        echo "work_$1 failed; see work_$1/allrun.out"; exit 1
+    fi
+}
+
+make_work off "$SOC_BIN_DIR" none
+make_work soc "$SOC_BIN_DIR" soc
+if [ -n "$REF_BIN_DIR" ]; then
+    make_work ref "$REF_BIN_DIR" none
+fi
+
+echo ""
+python3 post.py "$TAUC" | tee v21d_results.txt

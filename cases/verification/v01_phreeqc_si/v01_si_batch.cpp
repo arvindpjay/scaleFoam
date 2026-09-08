@@ -15,9 +15,15 @@
 //   Na   = charge balance
 //   pH   = 8.0 at each temperature
 //
-// phreeqc.dat calcite Ksp analytical expression (line 970):
-//   log_K = 17.118 - 0.046528*T_K - 3496/T_K
-//   Source: Ellis (1959), Plummer & Busenberg (1982)
+// phreeqc.dat calcite Ksp analytical expression (line 970, adopted
+// 2026-09-02, programme row B-05):
+//   log_K = -171.9065 - 0.077993*T_K + 2839.319/T_K + 71.595*log10(T_K)
+//   Source: Plummer & Busenberg (1982), Table 15 regression (their eq. 57).
+//   Replaces the three-term Ellis (1959) fit previously carried at this
+//   line; see the research repository and
+//   cases/sensitivity/s09_database_validation/ (dissertation repository)
+//   for the residuals of both lines against Plummer and Busenberg's own
+//   primary data (their Table 14).
 //
 // Build: make (see Makefile)
 // ==========================================================================
@@ -31,11 +37,12 @@
 #include "PhreeqcRM.h"
 
 // Compute log_Ksp(calcite) from phreeqc.dat analytical expression
-// -analytic 17.118 -0.046528 -3496
+// -analytic -171.9065 -0.077993 2839.319 71.595
 double calcite_logKsp(double T_C)
 {
     double T_K = T_C + 273.15;
-    return 17.118 + (-0.046528) * T_K + (-3496.0) / T_K;
+    return -171.9065 + (-0.077993) * T_K + 2839.319 / T_K
+           + 71.595 * std::log10(T_K);
 }
 
 int main()
@@ -270,8 +277,8 @@ int main()
 
         // ---- Ksp comparison table ----
         std::cout << "--- Ksp Verification vs phreeqc.dat Analytical Expression ---" << std::endl;
-        std::cout << "    log_K = 17.118 - 0.046528*T_K - 3496/T_K" << std::endl;
-        std::cout << "    (Ellis 1959, Plummer & Busenberg 1982)" << std::endl;
+        std::cout << "    log_K = -171.9065 - 0.077993*T_K + 2839.319/T_K + 71.595*log10(T_K)" << std::endl;
+        std::cout << "    (Plummer and Busenberg, 1982, Table 15 regression)" << std::endl;
         std::cout << std::endl;
         std::cout << "  T(C)   log_Ksp(PHREEQC)  log_Ksp(analytic)  error" << std::endl;
         std::cout << "  ----   ----------------  -----------------  -----" << std::endl;

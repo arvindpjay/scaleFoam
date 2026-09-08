@@ -1,0 +1,148 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# w03t_reanchor
+#
+# Purpose: the re-anchoring run of ADR-073 Decision 4. Three corrections
+# to the calibration anchor land together in one run:
+#
+#   1. Ea 48000 -> 54000 J/mol, the effective Turner and Smith value
+#      (ADR-065 Decision 2).
+#   2. splittingMethod SNIA -> Strang, chemistryInterval 10 -> 1, in
+#      phase 2 only (ADR-072 Decision 2: production setting for the
+#      anchor family). dt stays 0.1 s.
+#   3. The database as loaded from chemistry/phreeqc.dat, which as of
+#      this branch's parent commit carries the four-term Plummer and
+#      Busenberg (1982) Calcite -analytic line (ADR-073 Decision 1/2).
+#      No PHASES override -- this is the production database, not a
+#      comparison variant.
+#
+# A_r stays at 1.366 mol/(m2 s) for this run (ADR-073 Decision 4: A_r is
+# restated afterward at the value that returns the anchor's present rate
+# at these settings, not fitted to the unreachable 43 um/day target --
+# ADR-067 Decision 6 stands).
+#
+# This is w03t_matched_window with exactly those three changes. Geometry,
+# mesh, boundary conditions, chemistryLayers, Sct, temperatureDependentD,
+# endTime and writeInterval are byte-identical.
+#
+# Configuration -- identical to w03t_matched_window except where noted:
+#   A_r = 1.366 mol/(m2 s)                  (unchanged)
+#   Ea  = 54000 J/mol                       <-- was 48000
+#   n = 2                                   (unchanged)
+#   Sct = 0.7, chemistryLayers 5, Ny = 80   (unchanged)
+#   temperatureDependentD true              (unchanged)
+#   dt = 0.1 s                              (unchanged)
+#   Phase 1 (flow development): chemistryInterval 1, SNIA (unchanged --
+#     the anchor's own phase 1 already calls chemistry every step)
+#   Phase 2: splittingMethod Strang, chemistryInterval 1   <-- was SNIA, 10
+#   endTime 18005 s = 5 h after flow development           (unchanged)
+#   writeInterval 300 s -> 60 snapshots                    (unchanged)
+#   Database: chemistry/phreeqc.dat as loaded, four-term Calcite line,
+#     no PHASES override                    (unchanged mechanism, but the
+#                                             database content itself moved
+#                                             under this branch's parent
+#                                             commit -- ADR-073)
+#
+# Matched windows available from one run (same as the anchor):
+#   1.39 h = 5004 s   Paakkonen Fig. 7, Re = 6000
+#   4.98 h = 17928 s  Paakkonen 2015 worked example
+#
+# Expected wall clock: chemistryInterval 1 in phase 2 means ~180,000
+# PhreeqcRM calls instead of ~18,000 -- several hours, not the anchor's
+# ~36-57 min. Run under nohup/nice and poll; do not block on it.
+#
+# Record: the research repository
+# Parent ADRs: ADR-065 (Ea), ADR-067 (no target refit), ADR-072
+# (splitting), ADR-073 (this run)
+# ============================================================
+
+AR=1.366
+EA=54000
+ENDTIME=18005
+WRITEINT=300
+
+echo "=== w03t_reanchor: A_r = $AR, Ea = $EA J/mol, Strang/interval-1, ${ENDTIME}s ==="
+echo ""
+
+# --- Mesh setup ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# Production database, as loaded, no PHASES override. As of this branch's
+# parent commit this carries the four-term Plummer and Busenberg (1982)
+# Calcite -analytic line (ADR-073).
+cp ../../../../chemistry/phreeqc.dat constant/
+
+# --- Transport model: locked, WITH D(T) (unchanged from the anchor) ---
+sed 's/^Sct.*/Sct                         0.7;/' speciesProperties.base > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+# Ea 48000 -> 54000 J/mol (ADR-065 Decision 2), A_r unchanged.
+sed "s/-parms  .*/-parms  $AR  $EA  2  58548/" w03_fouling.pqi > constant/w03_fouling.pqi
+
+# --- Phase 1: flow development (0 to 5 s), unchanged from the anchor ---
+echo ""
+echo "=== Phase 1: flow development (0 to 5 s) ==="
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed -- see log.scaleFoam.phase1"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+# --- Phase 2: production, 5 s to 18005 s (5 h) ---
+# ADR-072 Decision 2: Strang splitting, chemistry every flow step.
+echo ""
+echo "=== Phase 2: 5 to ${ENDTIME} s, frozenFlow, dt=0.1, Strang, chemistryInterval=1, write every ${WRITEINT}s ==="
+foamDictionary system/controlDict -entry endTime -set $ENDTIME
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set $WRITEINT
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set Strang
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 2 failed -- see log.scaleFoam.phase2"
+    exit 1
+fi
+
+echo "Phase 2 complete. Wall clock: $((END - START)) s"
+echo ""
+echo "Snapshots written:"
+ls -d [0-9]* 2>/dev/null | sort -g | tr '\n' ' '
+echo ""
+echo ""
+echo "Next: python3 post_reanchor.py"

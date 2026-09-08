@@ -1,0 +1,83 @@
+# F-18: Fahiminia's water and the gypsum surface rate law.
+#
+#   R_wall = A_r * exp(-Ea/(R*TK)) * (Omega - 1)^n   [mol/(m2 s)]
+#
+# PARM(1) = A_r [mol/(m2 s)]  PARM(2) = Ea [J/mol]
+# PARM(3) = n [-]             PARM(4) = a_v = 1/dy1 [1/m]
+#
+# Ea = 112500.0 J/mol: Najibi, Muller-Steinhagen and Jamialahmadi (1997),
+#   Chem. Eng. Sci. 52(8) 1265-1284, Table 3, fitted by nonlinear regression to
+#   calcium sulphate fouling in a vertical annulus, 0.6 to 1.8 m/s, bulk 80 to
+#   90 C, surface 105 to 123 C, 1.6 to 3.0 g/L.  Not fitted here.
+# n = 2: Konak (1974), Chem. Eng. Sci. 29(7) 1537, the number of ion types
+#   taking part in the reaction.  A stated assumption, not fitted.
+# A_r = 3368000000000.0 mol/(m2 s): the ONE calibration constant, set so that the deposit at
+#   the outlet station T10 crosses Fahiminia's own delay-time criterion at his
+#   own measured delay time there.  The nine other stations are predictions.
+#
+# Water, run 706: 3400 ppm CaSO4 = 24.9743 mmol/kgw, prepared from calcium
+# nitrate and sodium sulphate, leaving sodium nitrate as the background
+# electrolyte.  Neither database carries nitrate, so the background is modelled
+# as sodium chloride at the same molality (specification assumption A-4).
+# The loop was pressurised to 653 kPa to keep the wall out of boiling.
+
+RATES
+Gypsum
+    -start
+1  REM Gypsum surface rate for heated surfaces, the calcite law's form
+10 moles = 0
+20 IF SI("Gypsum") <= 0 THEN GOTO 200
+30 omega = SR("Gypsum")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+70 REM Convert surface rate [mol/(m2 s)] to moles per litre per TIME
+80 REM moles = -rate_wall [mol/(m2 s)] * a_v [1/m] / 1000 [m3/L] * TIME [s]
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+SOLUTION 0    Fahiminia run 706 inlet
+    temp      50.0
+    pressure  6.45
+    pH        7.0  charge
+    units     mmol/kgw
+    Ca        24.9743
+    S(6)      24.9743
+    Na        49.9486
+    Cl        49.9486
+END
+
+SOLUTION 1    Fahiminia run 706 domain initial condition
+    temp      50.0
+    pressure  6.45
+    pH        7.0  charge
+    units     mmol/kgw
+    Ca        24.9743
+    S(6)      24.9743
+    Na        49.9486
+    Cl        49.9486
+END
+
+KINETICS 1
+    Gypsum
+        -tol    1e-8
+        -m0     0.01
+        -m      0.01
+        -parms  3368000000000.0  112500.0  2  100914.6
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Gypsum
+    -totals             Ca  S(6)
+    -kinetic_reactants  Gypsum
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Gypsum
+    10  PUNCH 10^(SI("Gypsum"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Gypsum")
+END

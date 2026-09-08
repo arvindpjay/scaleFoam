@@ -1,0 +1,26 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// B-08 / FIXED-POWER-SOURCE-SPEC.md Sec 2.2: fixed total electrical power P,
+// applied as a uniform volumetric source over the whole solid region.
+// volumeMode absolute means the dictionary value below is P itself, in watts;
+// OpenFOAM divides by the selected cell set's volume internally.
+
+fixedPower
+{
+    type            scalarSemiImplicitSource;
+    active          true;
+
+    selectionMode   all;
+    volumeMode      absolute;
+
+    sources
+    {
+        h           ( 0.4 0 );
+    }
+}

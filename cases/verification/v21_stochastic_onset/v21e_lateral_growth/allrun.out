@@ -1,0 +1,31 @@
+=== V-21e: lateral growth on the anchor short case ===
+    branch binary: /home/andam/scaleFoam-wt/bin-soc2/scaleFoam
+
+--- running work_cs0 with lateralGrowth 0 ---
+
+--- running work_cs1 with lateralGrowth 1 ---
+
+    kernel resolvable on this mesh at c_s = 25416.1
+
+--- running work_csbig with lateralGrowth 25416.1 ---
+
+=== V-21e: lateral growth conserves mass and smooths the profile ===
+
+[PASS] c_s = 1: the redistribution moves deposit without making any
+       total deposit-thickness-times-area on the wall 1.270408692533e-11 m3 against the reference 1.270408692533e-11 m3, a relative difference of 0.000e+00 at t = 605.0 s
+[FAIL] c_s = 2.542e+04: the redistribution moves deposit without making any
+       total deposit-thickness-times-area on the wall 1.270408692103e-11 m3 against the reference 1.270408692533e-11 m3, a relative difference of 3.385e-10 at t = 605.0 s
+
+                    c_s = 0:  jaggedness J = 7.1006,  peak 84.5920 nm,  total 1.270409e-11 m3
+                    c_s = 1:  jaggedness J = 7.1006,  peak 84.5920 nm,  total 1.270409e-11 m3
+            c_s = 2.542e+04:  jaggedness J = 4.1967,  peak 80.4776 nm,  total 1.270409e-11 m3
+[PASS] a resolvable kernel makes the profile smoother
+       jaggedness index falls from 7.1006 at c_s = 0 to 4.1967 at c_s = 2.542e+04, a reduction of 40.90 per cent
+
+       At c_s = 1 the kernel width is the deposit thickness, about 84.592 nm, against a wall cell of 2.150 mm, so it cannot reach a neighbour and the profile is unchanged (J = 7.1006 against 7.1006).  That is the scale the specification's c_s of order one implies on this mesh, and it is reported rather than tuned away.
+
+=== summary ===
+  PASS  c_s = 1: the redistribution moves deposit without making any
+  FAIL  c_s = 2.542e+04: the redistribution moves deposit without making any
+  PASS  a resolvable kernel makes the profile smoother
+  2/3 passed

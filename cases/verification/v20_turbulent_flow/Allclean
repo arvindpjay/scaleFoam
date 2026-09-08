@@ -1,0 +1,6 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+( cd re6000 && ./Allclean )
+( cd re12000 && ./Allclean )
+rm -f v20_turbulent_flow.png v20_turbulent_flow.pdf results.txt
+rm -rf __pycache__

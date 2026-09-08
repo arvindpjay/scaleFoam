@@ -1,0 +1,37 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     scaleFoam;
+
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         ENDTIME;
+
+deltaT          0.1;
+
+writeControl    adjustableRunTime;
+writeInterval   WRITEINTERVAL;
+
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  12;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+
+runTimeModifiable false;
+adjustTimeStep  no;
+
+// Courant number 0.5 at U = 0.005 m/s and dx = 1 mm; the chemistry step is
+// 0.4 s, at which k dt = 0.02 on the manufactured rate law.
+chemistryInterval   4;
+splittingMethod     SNIA;
+
+// ************************************************************************* //

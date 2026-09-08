@@ -6,8 +6,17 @@ FoamFile
     object      changeDictionaryDict;
 }
 
+// The metal temperature is held on the OUTER face of the substrate and the
+// deposit sits inside the thermal network, in series between the metal and
+// the water.  The committed configuration held 323 K on the fluid face and on
+// both sides of the interface, so the substrate was isothermal, the deposit
+// was outside the network, and in the default chemistryTemperature mode it
+// could act on nothing: growth was linear and identical at every deposit
+// conductivity.  That is the defect this rebuild corrects.
+
 T
 {
+    internalField   uniform 323;
     boundaryField
     {
         heatedWall
@@ -25,8 +34,11 @@ T
         }
         "solid_to_fluid"
         {
-            type            fixedValue;
-            value           uniform 323;
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      KAPPASCALE;
+            kappaMethod     solidThermo;
+            value           uniform 321;
         }
         frontAndBack
         {

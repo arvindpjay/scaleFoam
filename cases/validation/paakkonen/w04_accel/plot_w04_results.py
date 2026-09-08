@@ -10,6 +10,8 @@ Reads OpenFOAM field files directly.
 """
 
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from pathlib import Path
 import re
@@ -22,8 +24,14 @@ import os
 CASE_DIR = Path(__file__).parent
 KAPPA_SCALE = 2.19      # W/(m·K)
 Q_FLUX = 49e3           # W/m²
-L_CHANNEL = 0.215       # m (215 mm total length: 15 mm unheated + 200 mm heated)
-L_UNHEATED = 0.015      # m (15 mm unheated inlet — trim from axial plots)
+L_CHANNEL = 0.215       # m (215 mm total length)
+# There is no unheated inlet in this case.  system/solid/changeDictionaryDict
+# puts externalWallHeatFluxTemperature on the whole heatedWall patch, so the
+# 49 kW/m2 is imposed over all 215 mm; the "15 mm unheated inlet" this script
+# used to trim was never in the mesh.  Trimming it hid a 77.7 % rise into the
+# deposit peak, which sits at about 35 mm.  The default is now no trim.  Set
+# W04_TRIM_MM to trim a leading length in millimetres if a plot needs it.
+L_UNHEATED = float(os.environ.get('W04_TRIM_MM', '0.0')) / 1000.0   # m
 NX = 100                # cells along channel
 NY = 80                 # cells across channel
 
@@ -104,7 +112,14 @@ def parse_log_data(logfile):
             T_maxs.append(fluid_Tmax)
             delta_maxs.append(delta)
 
-    return np.array(times), np.array(T_maxs), np.array(delta_maxs)
+    # Both sides of the interface print the scale-resistance line since the
+    # A-12 correction gave the solid side the deposit, so one time can carry two
+    # records.  Keep one per time.
+    times = np.array(times); T_maxs = np.array(T_maxs); delta_maxs = np.array(delta_maxs)
+    if times.size:
+        _, keep = np.unique(times, return_index=True)
+        times, T_maxs, delta_maxs = times[keep], T_maxs[keep], delta_maxs[keep]
+    return times, T_maxs, delta_maxs
 
 
 # =============================================================================
@@ -129,6 +144,8 @@ t_rate = 0.5 * (t_plot[:-1] + t_plot[1:])
 
 # Axial profiles at final time
 time_dirs = get_time_dirs(CASE_DIR)
+time_dirs = [(v, d) for v, d in time_dirs
+             if (CASE_DIR / d / 'fluid' / 'scaleThickness').is_file()]
 final_dir = time_dirs[-1][1]
 
 st_field = read_internal_field(CASE_DIR / final_dir / 'fluid' / 'scaleThickness')
@@ -140,10 +157,7 @@ wall_T_all = T_field[:NX] - 273.15        # C
 x_mm_all = np.linspace(0.5 * L_CHANNEL / NX * 1000,
                        (NX - 0.5) * L_CHANNEL / NX * 1000, NX)
 
-# Trim unheated inlet region (first 15 mm) from axial profiles.
-# SNIA operator splitting produces artificial scale accumulation in entry-region
-# cells due to one-way accumulation gate + steep transient gradients.  These cells
-# are in the unheated inlet and are not physically meaningful for validation.
+# Optional leading-length trim, off by default (see L_UNHEATED above).
 heated_mask = x_mm_all >= L_UNHEATED * 1000
 wall_delta = wall_delta_all[heated_mask]
 wall_T = wall_T_all[heated_mask]
@@ -152,7 +166,12 @@ x_mm = x_mm_all[heated_mask]
 # Also get T_wall from boundary field at each dump time
 T_boundary_data = []
 for t_val, t_dir in time_dirs:
-    T_bnd = read_boundary_field(CASE_DIR / t_dir / 'fluid' / 'T', 'fluid_to_solid')
+    # The macro-stepping algorithm writes a bare time directory at the end of
+    # each equilibration cycle, with uniform/ and no fields.  Skip those.
+    Tpath = CASE_DIR / t_dir / 'fluid' / 'T'
+    if not Tpath.is_file():
+        continue
+    T_bnd = read_boundary_field(Tpath, 'fluid_to_solid')
     if T_bnd is not None:
         T_boundary_data.append((t_val, np.max(T_bnd) - 273.15))
 
@@ -198,6 +217,7 @@ if np.sum(mask_6h) > 5 and np.sum(mask_24h) > 5:
 
 fig1.tight_layout()
 fig1.savefig(CASE_DIR / 'w04_time_evolution.png', dpi=150, bbox_inches='tight')
+fig1.savefig(CASE_DIR / 'w04_time_evolution.pdf', dpi=150, bbox_inches='tight')
 print(f'Saved: w04_time_evolution.png')
 
 # =============================================================================
@@ -237,6 +257,7 @@ ax5.legend(fontsize=9)
 
 fig2.tight_layout()
 fig2.savefig(CASE_DIR / 'w04_axial_profiles.png', dpi=150, bbox_inches='tight')
+fig2.savefig(CASE_DIR / 'w04_axial_profiles.pdf', dpi=150, bbox_inches='tight')
 print(f'Saved: w04_axial_profiles.png')
 
 # =============================================================================
@@ -274,6 +295,7 @@ ax6.annotate('No asymptote under\nconstant heat flux',
 
 fig3.tight_layout()
 fig3.savefig(CASE_DIR / 'w04_Rf_comparison.png', dpi=150, bbox_inches='tight')
+fig3.savefig(CASE_DIR / 'w04_Rf_comparison.pdf', dpi=150, bbox_inches='tight')
 print(f'Saved: w04_Rf_comparison.png')
 
 plt.close('all')

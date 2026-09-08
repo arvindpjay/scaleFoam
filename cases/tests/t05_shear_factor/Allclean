@@ -1,0 +1,11 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+for d in a0_off a1_m0 a2_matched \
+         b_v005_off b_v005_on b_v010_off b_v010_on b_v010_frozen \
+         c_supp c_extrap \
+         g1_thermal_refused g2_tauref_zero g3_wallonly g4_negative_exponent \
+         _baseline_off; do
+    rm -rf "$d"
+done
+rm -f run-all.log results.txt

@@ -11,6 +11,8 @@ Reads OpenFOAM field files directly from both cases.
 """
 
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from pathlib import Path
 import re
@@ -113,7 +115,14 @@ def parse_baseline_log(logfile):
                 T_maxs.append(fluid_Tmax)
                 delta_maxs.append(delta)
 
-    return np.array(times), np.array(delta_maxs), np.array(T_maxs)
+    # Both sides of the interface print the scale-resistance line since the
+    # A-12 correction gave the solid side the deposit, so one time can carry two
+    # records.  Keep one per time.
+    times = np.array(times); delta_maxs = np.array(delta_maxs); T_maxs = np.array(T_maxs)
+    if times.size:
+        _, keep = np.unique(times, return_index=True)
+        times, delta_maxs, T_maxs = times[keep], delta_maxs[keep], T_maxs[keep]
+    return times, delta_maxs, T_maxs
 
 
 # =============================================================================
@@ -226,6 +235,7 @@ for idx, (label, data) in enumerate(profiles.items()):
 
 fig1.tight_layout()
 fig1.savefig(ACCEL_DIR / 'w04_accel_axial_profiles.png', dpi=150, bbox_inches='tight')
+fig1.savefig(ACCEL_DIR / 'w04_accel_axial_profiles.pdf', dpi=150, bbox_inches='tight')
 print('Saved: w04_accel_axial_profiles.png')
 
 # =============================================================================
@@ -275,6 +285,7 @@ ax3.legend(fontsize=9)
 
 fig2.tight_layout()
 fig2.savefig(ACCEL_DIR / 'w04_accel_time_evolution.png', dpi=150, bbox_inches='tight')
+fig2.savefig(ACCEL_DIR / 'w04_accel_time_evolution.pdf', dpi=150, bbox_inches='tight')
 print('Saved: w04_accel_time_evolution.png')
 
 # =============================================================================
@@ -337,6 +348,7 @@ if final_data and final_data['base_delta'] is not None:
 
 fig3.tight_layout()
 fig3.savefig(ACCEL_DIR / 'w04_accel_error_summary.png', dpi=150, bbox_inches='tight')
+fig3.savefig(ACCEL_DIR / 'w04_accel_error_summary.pdf', dpi=150, bbox_inches='tight')
 print('Saved: w04_accel_error_summary.png')
 
 # =============================================================================

@@ -1,0 +1,71 @@
+# Toy verification of the area-to-volume ratio in the deposition rate law.
+#
+# Linearised on purpose so the answer is closed form:
+#   Ea = 0 and n = 1, so R = A_r (Omega - 1)  exactly.
+#   A large buffered carbonate pool at pH 10 makes Omega = C_Ca / c_eq to five
+#   decimals (checked against phreeqc.dat), so R = k_r (C_Ca - c_eq) with
+#   A_r = k_r * c_eq.
+#   k_r   = 4.0e-7 m/s
+#   c_eq  = 6.767467e-03 mol/m3   (Omega = 1 for this solution at 25 C)
+#   A_r   = 2.70699e-09 mol/(m2 s)
+#
+# PARM(4) is the SINGLE GLOBAL a_v under test.  13333.333 1/m is its
+# mass-conserving value for this mesh: total wall area over total wall-cell
+# volume, 1/(75 um).  Any other choice moves total mass as well as
+# distribution.
+
+RATES
+Calcite
+    -start
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+SOLUTION 0    Buffered calcium carbonate, pH 10
+    temp      25.0
+    pH        10.0
+    units     mol/kgw
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        0.1
+    Cl        0.05 charge
+END
+
+SOLUTION 1    Same, domain initial condition
+    temp      25.0
+    pH        10.0
+    units     mol/kgw
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        0.1
+    Cl        0.05 charge
+END
+
+KINETICS 1
+    Calcite
+        -tol    1e-12
+        -m0     0.01
+        -m      0.01
+        -parms  2.70699e-09  0  1  50000
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

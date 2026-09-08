@@ -1,18 +1,28 @@
-# V-01: PHREEQC Database Verification — Calcite SI vs Temperature
+# V-01: PHREEQC Database Verification, Calcite SI vs Temperature
 
 ## Purpose
 
-Verify that PhreeqcRM correctly evaluates the thermodynamic expression encoded
-in phreeqc.dat for calcite saturation as a function of temperature. This is the
-entry point of the verification ladder — it tests the library interface, not the
-CFD solver. It also contextualises the database accuracy relative to the
-experimental reference of Plummer & Busenberg (1982).
+Verify that PhreeqcRM correctly evaluates the thermodynamic expression
+encoded in `phreeqc.dat` for calcite saturation as a function of
+temperature. This is the entry point of the verification set: it tests the
+library interface, not the CFD solver. It also contextualises the database
+accuracy relative to Plummer and Busenberg's (1982) own primary
+experimental data.
 
-## Test Description
+**The database carries the four-term Plummer and Busenberg (1982)
+expression** (adopted 2026-09-02, programme row B-05, `chemistry/phreeqc.dat:970`),
+replacing the three-term Ellis (1959) fit it carried before that date. Any
+`s09_logKsp_*` figure made before 2026-09-02 shows the previous line under
+the label `phreeqc.dat` (see `cases/sensitivity/s09_database_validation/README.md`).
 
-Compute $SI_{calcite}$ for synthetic hard water at four temperatures: 25, 50,
-70, 90°C using PhreeqcRM with phreeqc.dat. The solution composition is held
-fixed (no precipitation allowed) to isolate the equilibrium thermodynamics.
+## Configuration
+
+### Test Description
+
+Compute $SI_{\mathrm{calcite}}$ for synthetic hard water at four
+temperatures: 25, 50, 70, 90 $^\circ$C using PhreeqcRM with `phreeqc.dat`.
+The solution composition is held fixed (no precipitation allowed) to
+isolate the equilibrium thermodynamics.
 
 ### Water Chemistry
 
@@ -21,121 +31,149 @@ fixed (no precipitation allowed) to isolate the equilibrium thermodynamics.
 | Ca | 3.5 | mmol/L |
 | C(4) | 5.88 | mmol/L (as $\mathrm{HCO_3^-}$) |
 | Cl | 7.0 | mmol/L |
-| Na | charge balance | — |
-| pH | 8.0 | — |
+| Na | charge balance | (n/a) |
+| pH | 8.0 | (n/a) |
+
+### Database expression under test
+
+`chemistry/phreeqc.dat:970`, Calcite phase, `-analytic` line:
+
+$$\log_{10}K_{sp} = -171.9065 - 0.077993\,T_K + \dfrac{2839.319}{T_K} + 71.595\log_{10}T_K$$
+
+Plummer and Busenberg (1982), Table 15 regression (their eq. 57); `log_k
+-8.48`, `-delta_h -2.297 kcal` and `-Vm 36.9 cm3/mol` unchanged from before
+the 2026-09-02 change. `v01_si_batch.cpp`'s `calcite_logKsp()` carries an
+independent, hand-transcribed copy of this same expression as the Tier-1
+reference (see Results).
+
+## How to run
+
+```bash
+make            # compile
+make run        # compile + run (writes v01_results.csv)
+python3 plot.py # regenerate figure from v01_results.csv and Table 14
+python3 post.py # RMS residual against Table 14, 50-90 C, to stdout and v01_pb82_residual.csv
+make clean      # remove binary and results
+```
 
 ## Results
 
-| $T$ (°C) | $SI_{calcite}$ | $\log K_{sp}$ | $\log \mathrm{IAP}$ | $\Omega$ |
+$SI_{\mathrm{calcite}}$, $\log K_{sp}$ and $\Omega$ from PhreeqcRM
+(`v01_results.csv`, this run):
+
+| $T$ ($^\circ$C) | $SI_{calcite}$ | $\log K_{sp}$ (PhreeqcRM) | $\log \mathrm{IAP}$ | $\Omega$ |
 |---|---|---|---|---|
-| 25 | 1.184 | −8.480 | −7.296 | 15.3 |
-| 50 | 1.544 | −8.736 | −7.192 | 35.0 |
-| 70 | 1.822 | −9.036 | −7.214 | 66.4 |
-| 90 | 2.092 | −9.406 | −7.314 | 123.5 |
+| 25 | 1.183 | $-8.4798$ | $-7.2964$ | 15.3 |
+| 50 | 1.471 | $-8.6628$ | $-7.1917$ | 29.6 |
+| 70 | 1.654 | $-8.8675$ | $-7.2140$ | 45.0 |
+| 90 | 1.808 | $-9.1217$ | $-7.3137$ | 64.3 |
 
-## Figure Description
+**Tier 1, implementation check** (`v01_results.csv`, `Ksp_error` column):
+PhreeqcRM's $\log K_{sp}$ agrees with the independently-coded four-term
+expression to machine precision at all four temperatures:
 
-### Left panel — $SI_{calcite}$ vs Temperature
+| $T$ ($^\circ$C) | $\lvert\log K_{sp}(\text{PhreeqcRM}) - \log K_{sp}(\text{analytic})\rvert$ |
+|---|---|
+| 25 | $1.73\times10^{-10}$ |
+| 50 | $3.55\times10^{-15}$ |
+| 70 | $3.22\times10^{-12}$ |
+| 90 | $2.54\times10^{-10}$ |
 
-$SI$ increases monotonically from 1.18 at 25°C to 2.09 at 90°C. This
-confirms retrograde solubility: as temperature rises, $K_{sp}$ decreases, so
-a fixed-composition solution becomes progressively more supersaturated with
-respect to calcite. The $\Omega$ annotations (15, 35, 66, 124) show the
-supersaturation ratio $\mathrm{IAP}/K_{sp}$, which grows approximately
-exponentially with temperature — a 65°C rise produces an 8-fold increase in
-precipitation driving force.
+This is the same order of agreement V-01 has always required; only the
+expression being checked changed (the database's own `-analytic` line, now
+the four-term Plummer and Busenberg 1982 fit rather than the three-term
+Ellis 1959 fit).
 
-This is the physical basis for scale formation on heated surfaces: the bulk
-water may be only mildly supersaturated, but the hot wall creates a local
-temperature elevation of 30–60°C that can raise $\Omega$ by an order of
-magnitude in the wall-adjacent layer. The effect is proportional to the
-wall heat flux and inversely proportional to the heat transfer coefficient.
+**Tier 2, database accuracy check** (`post.py` console output and
+`v01_pb82_residual.csv`, reading
+`cases/sensitivity/s09_database_validation/data/plummer_busenberg_1982_table14.csv`):
+residual of the database's four-term expression against Plummer and
+Busenberg's own Table 14 primary data, $n=20$ points, 51.1–89.7 $^\circ$C:
 
-### Right panel — $\log K_{sp}$ Verification
+| Quantity | Value |
+|---|---|
+| RMS residual | 0.0146 log units |
+| mean bias | $+0.0055$ log units |
+| max $\lvert$residual$\rvert$ | 0.0284 log units |
+| mean $\lvert$residual / std dev$\rvert$ | 0.72 |
 
-The right panel shows three curves and carries a two-tier interpretation:
+This reproduces the research repository's residual table
+for the four-term expression exactly (RMS 0.0146), computed independently
+here from the same vendored CSV.
 
-**Tier 1 — Implementation check (dots vs red dashed):**
-The PhreeqcRM output points (black circles) sit exactly on the Ellis (1959)
-analytical curve (red dashed), with agreement to machine precision
-($|\Delta \log K_{sp}| < 10^{-10}$). This confirms that PhreeqcRM reads
-phreeqc.dat and evaluates the stored analytical expression correctly — there
-are no transcription errors or numerical precision losses in the library
-interface. This is the primary pass criterion for V-01.
+### Figure
 
-**Tier 2 — Database accuracy check (red dashed vs black solid):**
-The P&B (1982) 4-coefficient reference curve (black solid) represents the
-experimental measurements of Plummer & Busenberg (1982), fitted to a
-polynomial with a stronger temperature dependence. The Ellis (1959)
-3-coefficient expression used in phreeqc.dat progressively underestimates
-$K_{sp}$ (i.e., it makes calcite appear *less* soluble) relative to the P&B
-reference. The divergence annotated by the double-headed arrow at 90°C is:
+`v01_si_verification.png/pdf`: left panel, $SI_{calcite}$ vs temperature
+(retrograde solubility, $\Omega$ annotated); right panel, $\log K_{sp}$ vs
+temperature showing the database's four-term curve (solid black), the
+PhreeqcRM output (open circles, sitting on the curve to machine precision),
+Plummer and Busenberg's (1982) Table 14 primary data (grey squares with
+their own std-dev error bars), and the superseded three-term Ellis (1959)
+line (dotted red, context only, not used in any acceptance criterion).
 
-$$\Delta \log K_{sp} = -0.21 \text{ at } 90°\mathrm{C}$$
+## Discussion
 
-This means Ellis predicts $K_{sp}$ is $10^{0.21} \approx 1.6\times$ lower
-than the P&B experimental value. Equivalently, for the same solution at 90°C,
-phreeqc.dat computes a supersaturation index 0.21 log units higher than the
-true experimental value. The divergence grows beyond 90°C (S-09 shows it
-reaches 0.71 log units at 155°C), which is the thermodynamic motivation for
-database switching at high temperatures (ADR-022, ADR-030).
+**What changed.** Before 2026-09-02, `phreeqc.dat`'s Calcite line was the
+three-term Ellis (1959) fit, and V-01's Tier-2 panel showed that line
+diverging from a separately-computed four-term reference curve by 0.21 log
+units at 90 $^\circ$C. Programme row B-05
+(the research repository) found that three-term line
+missed Plummer and Busenberg's own primary data by 0.18 log units RMS,
+one-sided, over 50-90 $^\circ$C, ten standard deviations on average, while
+the four-term expression, being the fit to that same data, missed it by
+only 0.015 log units RMS (0.72 standard deviations, exactly what is
+expected of a fit checked against its own data). The database now carries
+the four-term expression, so Tier 1 and Tier 2 have changed roles: Tier 1
+(implementation check) is now trivially satisfied by construction between
+the database line and the hand-coded reference; the substantive check is
+Tier 2, the residual against the primary data, which this case now reports
+directly instead of via a second closed-form curve.
 
-**Physical consequence for scaleFoam:**
-All production runs use phreeqc.dat. Because Ellis overestimates the retrograde
-effect relative to P&B, the simulations compute a slightly higher supersaturation
-at the wall than the P&B reference would give. The calibrated kinetic
-pre-factor $A_r = 1.366$ absorbs this offset — it was fitted against
-experimental deposition data using the same database, so it is internally
-consistent. Switching databases without recalibrating $A_r$ would underpredict
-deposition. S-09 quantifies this sensitivity by running the CFD with llnl.dat
-and stimela.dat at fixed $A_r$.
+**What this does and does not establish.** It establishes that PhreeqcRM
+loads and evaluates the new database line correctly, and that the line
+itself is the best fit available to the primary solubility data in this
+temperature range. It does not, by itself, correct the calibration: the
+kinetic pre-factor $A_r = 1.366$ mol/(m$^2$s) (ADR-065) was fitted with the
+three-term line loaded, and running the same $A_r$ under the four-term line
+changes the calibration anchor's driving force by a factor of 4.05 at its
+92 $^\circ$C wall (static) and its realised plate-averaged rate by a factor
+of 1.61 (transient, transport-damped); see
+`cases/validation/paakkonen/w03t_ksp_pb82/README.md` and the B-05 evidence
+note. Re-fitting $A_r$ under the new line is out of scope for this case.
 
-## Acceptance Criteria
+## Status
 
-- [x] PhreeqcRM loads phreeqc.dat without errors
-- [x] $SI_{calcite}$ increases monotonically with temperature (retrograde solubility)
-- [x] PhreeqcRM $\log K_{sp}$ matches phreeqc.dat Ellis (1959) expression to machine precision
-- [x] P&B (1982) reference curve added; Ellis divergence at 90°C = −0.21 log units (documented)
+| Criterion | Result | Status |
+|---|---|---|
+| PhreeqcRM loads `phreeqc.dat` without errors | no errors, `RunCells completed` | PASS |
+| $SI_{calcite}$ increases monotonically with temperature | 1.183 → 1.471 → 1.654 → 1.808 | PASS |
+| PhreeqcRM $\log K_{sp}$ matches the database's own four-term expression | max error $2.54\times10^{-10}$, machine precision | PASS |
+| RMS residual vs Plummer and Busenberg (1982) Table 14, 50-90 $^\circ$C, reported | 0.0146 log units (`post.py`) | PASS (reported, not a pass/fail threshold) |
 
-## Key Observations
+Date: 2026-09-02. Solver commit (database change only, no solver source
+touched; binary snapshotted from master, not rebuilt for this case):
+`eaa2f9e`. Branch: `b05-adopt-pb82`.
 
-1. **Retrograde solubility confirmed:** $SI$ increases 1.18 → 2.09 over 25–90°C.
-   The driving force for precipitation nearly doubles each 35°C increment.
-
-2. **PhreeqcRM implementation correct:** Library output agrees with the Ellis
-   expression in phreeqc.dat to machine precision at all four temperatures.
-
-3. **Ellis (1959) vs P&B (1982):** The database formula predicts stronger
-   retrograde behaviour than the experimental reference. At 90°C the gap is
-   0.21 log units; beyond 90°C it grows rapidly. This sets the upper validity
-   boundary for phreeqc.dat at approximately 90°C (ADR-022).
-
-4. **All conditions are supersaturated:** $\Omega > 1$ at all temperatures for
-   this water chemistry. A heated surface at 90°C wall temperature produces
-   $\Omega \approx 124$, approximately $8\times$ the room-temperature value.
-
-## Files
+## Provenance
 
 | File | Description |
 |---|---|
-| `v01_si_batch.cpp` | Test program (C++, links PhreeqcRM) |
+| `v01_si_batch.cpp` | Test program (C++, links PhreeqcRM); `calcite_logKsp()` carries the four-term expression as of this commit |
 | `Makefile` | Build instructions |
-| `v01_results.csv` | Machine-readable results |
-| `plot.py` | Generates figure: SI(T) left panel + $\log K_{sp}$ verification right panel |
+| `v01_results.csv` | Machine-readable results, this run |
+| `plot.py` | Generates `v01_si_verification.png/pdf`; reads `v01_results.csv` and the vendored Table 14 CSV directly |
+| `post.py` | Computes the RMS residual against Table 14, 50-90 $^\circ$C; writes `v01_pb82_residual.csv` |
+| `v01_pb82_residual.csv` | Per-point residual, this run |
 | `v01_si_verification.pdf/png` | Output figure |
+| `../../sensitivity/s09_database_validation/data/plummer_busenberg_1982_table14.csv` | Plummer and Busenberg (1982) Table 14 primary data (vendored in that case's `data/`, referenced here, not duplicated) |
 
-## Build and Run
+### Related
 
-```bash
-make        # compile
-make run    # compile + run
-make clean  # remove binary and results
-python3 plot.py  # regenerate figure from existing CSV
-```
-
-## Related
-
-- S-09: extends this comparison to all 5 databases over 5–200°C
-- ADR-022: temperature validity boundary; phreeqc.dat valid to ~90°C
-- ADR-029: S-09 CFD sensitivity (3-way database comparison at fixed $A_r$)
-- ADR-030: high-temperature database selection (diagenesis.dat for Stage 6)
+- `cases/sensitivity/s09_database_validation/`: extends the database
+  comparison to five databases and adds the anchor-water $\Omega_b$ and
+  driving-force analysis (programme row B-05).
+- `cases/validation/paakkonen/w03t_ksp_pb82/`: measures what the database
+  change does to the calibration anchor's plate-averaged deposition rate.
+- the research repository (dissertation repository):
+  full residual analysis and the recommendation this case's database
+  change implements.

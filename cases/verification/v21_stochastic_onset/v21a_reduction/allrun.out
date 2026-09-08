@@ -1,0 +1,24 @@
+=== V-21a: reduction of the closure to the deterministic gate ===
+    branch binary: /home/andam/scaleFoam-wt/bin-soc3/scaleFoam
+    reference binary: /home/andam/scaleFoam-wt/bin-master/scaleFoam
+
+--- running work_off ---
+--- running work_lim ---
+--- running work_ref ---
+
+=== V-21a: the closure at its deterministic limits ===
+
+[PASS] closure at its limits against closure off
+       1886 field files compared by SHA-256, 0 differ
+       414 new diagnostic files the closure writes (CaCO3susp, attachmentEfficiency, coverage, nucleationTime, onsetThreshold, suspendedSource), excluded from the identity
+[PASS] closure off against pre-closure binary
+       1886 field files compared by SHA-256, 0 differ
+[PASS] closure at its limits against pre-closure binary
+       1886 field files compared by SHA-256, 0 differ
+       414 new diagnostic files the closure writes (CaCO3susp, attachmentEfficiency, coverage, nucleationTime, onsetThreshold, suspendedSource), excluded from the identity
+
+=== summary ===
+  PASS  limits vs off
+  PASS  off vs pre-closure
+  PASS  limits vs pre-closure
+  3/3 passed

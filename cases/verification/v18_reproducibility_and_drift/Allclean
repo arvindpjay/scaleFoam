@@ -1,0 +1,6 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+for d in q1_threading q2_drift q3_anchor; do
+    [ -x $d/Allclean ] && ( cd $d && ./Allclean )
+done
+rm -rf */__pycache__ */allrun.out

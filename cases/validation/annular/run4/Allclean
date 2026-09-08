@@ -1,0 +1,14 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+for d in clean_graetz al steel incoloy steel_nogate \
+         clean_graetz_ffp al_freeflow al_porous steel_porous; do
+    [ -d "$d" ] || continue
+    ( cd "$d" && cleanCase >/dev/null 2>&1
+      rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion \
+             constant/phreeqc.dat constant/annular_run4.pqi 0 log.* \
+             foulingAcceleration.dat conservationCheck_fluid.dat )
+done
+rm -f results.txt results_frontC.txt
+echo "cleaned (sub-case directories kept; ./Allrun regenerates them)"

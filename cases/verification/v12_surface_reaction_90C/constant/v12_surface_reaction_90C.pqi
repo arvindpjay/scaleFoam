@@ -1,0 +1,96 @@
+# V-12 at 90 degC (programme row B-06, conditional on A-14): the same
+# first-order surface reaction into a semi-infinite stagnant layer, run at
+# the anchor's own wall temperature instead of V-12's 25 degC, to measure
+# the ADR-018 reset's cost against the reset's hard-coded 303.15 K reference
+# where the mismatch is 60 K rather than 5 K.
+#
+# The production RATES block reduces to a genuinely first-order surface
+# reaction when n = 1 and the carbonate system is buffered, because then
+#     Omega - 1 = (c_Ca - c_eq)/c_eq
+# so  R = k_eff*(Omega - 1) = (k_eff/c_eq)*(c_Ca - c_eq) = k_r * excess,
+# which is the surface condition the Danckwerts closed form assumes.
+#
+# The buffering is the point of the pH.  At pH 8 with C(4) = 0.05 the water
+# is bicarbonate dominated, and precipitating CaCO3 removes two equivalents
+# of alkalinity per mole, so the pH falls as the wall depletes and Omega
+# stops being linear in calcium.  Measured against PHREEQC on the actual
+# depletion path, that departure reaches 6.3 %, three times the acceptance
+# tolerance.  At pH 10 the carbonate pool is 1600 times the calcium removed
+# and the pH moves by less than 1e-4, leaving Omega linear in calcium to
+# 0.0023 %.  The reference is then exact for the purpose.
+#
+# Constants, computed against this worktree's own chemistry/phreeqc.dat
+# (the four-term Plummer and Busenberg calcite line, ADR-073) by a whole-
+# domain EQUILIBRIUM_PHASES seed pass through this case's own scaleFoam
+# binary, recorded in the research repository:
+#   c_eq(90 degC) = 6.258845012e-03 mol/m3   (c_eq(25 degC) = 6.616619239e-03,
+#                                              same method, sanity check)
+#   D(90 degC)    = 2.7113108046457227e-09 m2/s (Stokes-Einstein, ADR-020,
+#                    temperatureDependentD true, matching the anchor)
+#   A_r           = 1.3304796135939201e-08 mol/m2/s, recalibrated so that
+#                    a = k_r sqrt(t/D) = 1.0 at t = 600 s, same convention
+#                    V-12's own 25 degC case uses
+#   k_r           = A_r / c_eq = 2.1257590035270236e-06 m/s
+
+SOLUTION 0    Boundary condition, unused: there is no flow
+    units     mol/kgw
+    temp      90.0
+    pH        10.0
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+SOLUTION 1    Initial domain, uniform and supersaturated (Omega measured by Allrun's seed pass)
+    units     mol/kgw
+    temp      90.0
+    pH        10.0
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        1.756693350e-1     # charge balancing cation at pH 10
+    Cl        1.0e-1
+END
+
+RATES
+Calcite
+    -start
+1  REM V-12: n = 1 gives a first-order surface reaction in the excess.
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+# PARM(1) = A_r  [mol/m2/s]   PARM(2) = E_a [J/mol], zero so k_r is uniform
+# PARM(3) = n = 1             PARM(4) = a_v [1/m], set to 1/dy1 by Allrun.
+#
+# a_v = 1/dy1 is what makes a volumetric sink in the first cell row equivalent
+# to a surface flux: the sink integrated over the row is rate*a_v*dy1 = rate.
+# The production cases follow the same convention.
+KINETICS 1
+    Calcite
+        -tol    1e-12
+        -m0     0.01
+        -m      0.01
+        -parms  1.3304796135939201e-08  0.0  1  86366.212787
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

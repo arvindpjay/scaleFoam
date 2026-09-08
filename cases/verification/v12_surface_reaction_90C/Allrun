@@ -1,0 +1,181 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-12 at 90 degC (B-06, conditional on A-14): first-order surface reaction
+# into a stagnant layer, at the anchor's own wall temperature.
+#
+#   ./Allrun          runs configuration a  (kineticsWallOnly false, primary)
+#   ./Allrun b        runs configuration b  (kineticsWallOnly true, diagnostic)
+#   ./Allrun c        runs configuration c  (B-06 build: transported excess
+#                     H and O in place of the ADR-018 reset)
+#
+# Same design as V-12's own 25 degC case (configuration a is the verification
+# case against the Danckwerts closed form; configuration b switches on the
+# ADR-018 drift reset to price it), run instead at SOLUTION temp 90, so the
+# reset's hard-coded 303.15 K reference (createPhreeqcRM.H:719) is 60 K away
+# from the case's own initial temperature instead of 5 K. Configuration c
+# replaces the reset with two transported species (spec: the research repository
+# TRANSPORTED-EXCESS-H-O-SPEC.md), triggered by V-18's independent finding
+# that the reset's water-inventory mechanism costs far more than 2% at the
+# anchor's own (non-isothermal) conditions, which this isothermal case cannot
+# see directly (the research repository).
+# =============================================================================
+
+CONFIG=${1:-a}
+SPECIESTEMPLATE=constant.orig/fluid/speciesProperties
+case "$CONFIG" in
+    a) KINWALL=false ;;
+    b) KINWALL=true  ;;
+    c) KINWALL=true; SPECIESTEMPLATE=constant.orig/fluid/speciesProperties.c ;;
+    *) echo "usage: ./Allrun [a|b|c]"; exit 1 ;;
+esac
+
+# LY scaled from V-12's own 0.005 m by sqrt(D(90C)/D(25C)) so the far-field
+# similarity variable matches V-12's own case; see system/blockMeshDict.
+LY=0.009262881561941773
+LEVELS="200 400 800"
+AR=1.3304796135939201e-08  # mol/m2/s, gives k_r sqrt(t/D) = 1.0 at t = 600 s
+                            # with D = D(90C) = 2.7113108046457227e-09 m2/s
+                            # and c_eq(90C) = 6.258845012e-03 mol/m3 (see README)
+
+echo "=== V-12: surface reaction into a stagnant layer, configuration $CONFIG ==="
+echo "    kineticsWallOnly = $KINWALL"
+echo ""
+
+prepare_mesh()
+{
+    NY=$1
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid/polyMesh constant/solid/polyMesh
+    rm -rf constant/polyMesh constant/cellToRegion 0
+
+    sed "s/(4 NY 1)/(4 $NY 1)/" system/blockMeshDict > system/blockMeshDict.tmp
+    mv system/blockMeshDict.tmp system/blockMeshDict.active
+    cp system/blockMeshDict system/blockMeshDict.template
+    cp system/blockMeshDict.active system/blockMeshDict
+    blockMesh    > log.blockMesh.$NY    2>&1 || { echo "blockMesh failed"; exit 1; }
+    cp system/blockMeshDict.template system/blockMeshDict
+    rm -f system/blockMeshDict.active system/blockMeshDict.template
+
+    topoSet      > log.topoSet.$NY      2>&1 || { echo "topoSet failed"; exit 1; }
+    restore0Dir  >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions.$NY 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,cellToRegion}
+    rm -f 0/fluid/cellToRegion
+
+    changeDictionary -region fluid > log.changeDictionary.fluid.$NY 2>&1
+    changeDictionary -region solid > log.changeDictionary.solid.$NY 2>&1
+
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+}
+
+# -----------------------------------------------------------------------------
+# Pass 0: seed the uniform initial field from PhreeqcRM's own equilibration.
+#
+# Only cells inside the chemistry zone are populated from PhreeqcRM; the rest
+# keep whatever 0.orig holds.  PhreeqcRM reports mol/L and the solver scales by
+# 1000, so a hand-written mol/kgw value would leave a step at the edge of the
+# zone worth the water-mass-per-litre factor, about 0.7 % here.  Running once
+# with chemistry over the whole domain and a zero rate coefficient removes the
+# ambiguity: the seed is whatever the library itself produces.
+# -----------------------------------------------------------------------------
+echo "--- Pass 0: seeding the initial field from PhreeqcRM ---"
+prepare_mesh 200
+
+sed -e "s/AR_VALUE/0.0/" -e "s/AV_VALUE/21591.553197/" \
+    v12_surface_reaction_90C.pqi > constant/v12_surface_reaction_90C.pqi
+sed -e "s/CDEPTH_VALUE/1.0/" -e "s/KINWALL_VALUE/false/" \
+    "$SPECIESTEMPLATE" > constant/fluid/speciesProperties
+
+sed -e "s/^endTime .*/endTime         1e-06;/" \
+    -e "s/^deltaT .*/deltaT          1e-06;/" \
+    -e "s/^writeInterval .*/writeInterval   1e-06;/" \
+    system/controlDict > system/controlDict.seed
+cp system/controlDict system/controlDict.keep
+cp system/controlDict.seed system/controlDict
+
+scaleFoam > log.scaleFoam.seed 2>&1
+cp system/controlDict.keep system/controlDict
+rm -f system/controlDict.seed system/controlDict.keep
+
+SEEDDIR=$(ls -d 1e-06 2>/dev/null || true)
+if [ -z "$SEEDDIR" ]; then
+    echo "  seed pass produced no output; see log.scaleFoam.seed"; exit 1
+fi
+SEEDFIELDS="C_Ca C_C4 C_Na C_Cl"
+if [ "$CONFIG" = "c" ]; then SEEDFIELDS="$SEEDFIELDS C_Hex C_Oex"; fi
+python3 - "$SEEDDIR" $SEEDFIELDS <<'PYEOF'
+import re, sys, os
+d = sys.argv[1]
+fields = sys.argv[2:]
+vals = {}
+for f in fields:
+    t = open(os.path.join(d,'fluid',f)).read()
+    m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(\s*([-\d.eE+]+)', t)
+    if not m:
+        m = re.search(r'internalField\s+uniform\s+([-\d.eE+]+)\s*;', t)
+    vals[f] = float(m.group(1))
+for f, v in vals.items():
+    p = f'0.orig/{f}'
+    s = open(p).read()
+    s = re.sub(r'internalField\s+uniform\s+\S+;', f'internalField   uniform {v:.12e};', s)
+    open(p,'w').write(s)
+    print(f"  seed {f} = {v:.12e} mol/m3")
+PYEOF
+rm -rf "$SEEDDIR"
+
+# -----------------------------------------------------------------------------
+# Passes 1 to 3: the mesh family
+# -----------------------------------------------------------------------------
+mkdir -p results/$CONFIG
+for NY in $LEVELS; do
+    DY=$(python3 -c "print(f'{$LY/$NY:.12e}')")
+    AV=$(python3 -c "print(f'{$NY/$LY:.6f}')")
+    CD=$(python3 -c "print(f'{0.9*$LY/$NY:.12e}')")
+
+    echo ""
+    echo "--- Ny = $NY   dy = $DY m   a_v = $AV 1/m   chemistryDepth = $CD m ---"
+    prepare_mesh $NY
+
+    sed -e "s/AR_VALUE/$AR/" -e "s/AV_VALUE/$AV/" \
+        v12_surface_reaction_90C.pqi > constant/v12_surface_reaction_90C.pqi
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/KINWALL_VALUE/$KINWALL/" \
+        "$SPECIESTEMPLATE" > constant/fluid/speciesProperties
+
+    scaleFoam > log.scaleFoam.$CONFIG.$NY 2>&1 || {
+        echo "  scaleFoam failed, see log.scaleFoam.$CONFIG.$NY"; exit 1; }
+
+    postProcess -func writeCellCentres -region fluid -time 0 \
+        > log.writeCellCentres.$NY 2>&1
+
+    grep -h "Chemistry zone\|Kinetics assigned\|initial range" log.scaleFoam.$CONFIG.$NY | sed 's/^/    /'
+
+    rm -rf results/$CONFIG/ny$NY
+    mkdir -p results/$CONFIG/ny$NY
+    for T in $(foamListTimes); do
+        mkdir -p results/$CONFIG/ny$NY/$T
+        cp $T/fluid/C_Ca results/$CONFIG/ny$NY/$T/ 2>/dev/null || true
+        cp $T/fluid/Omega results/$CONFIG/ny$NY/$T/ 2>/dev/null || true
+    done
+    mkdir -p results/$CONFIG/ny$NY/0
+    cp 0/fluid/Cy results/$CONFIG/ny$NY/0/ 2>/dev/null || true
+    cp log.scaleFoam.$CONFIG.$NY results/$CONFIG/ny$NY/
+done
+
+echo ""
+python3 post.py results/$CONFIG
+
+# Figure needs both configurations; run once both exist.
+if [ -d results/a ] && [ -d results/b ]; then
+    python3 plot.py
+else
+    echo "  (figure needs both configurations; run ./Allrun a then ./Allrun b)"
+fi

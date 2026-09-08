@@ -1,0 +1,41 @@
+# F-18: Fahiminia's water with no KINETICS block.
+#
+# depositionModel thermal computes the deposition rate itself and never steps
+# PhreeqcRM, and the start-up guards refuse a KINETICS block in that case
+# because it would declare a rate the engine is never asked for.  The solutions
+# and the selected output are kept so that the speciation the case starts from,
+# and the saturation the run reports, are the same ones the gypsum path uses.
+
+SOLUTION 0    Fahiminia run 706 inlet
+    temp      50.0
+    pressure  6.45
+    pH        7.0  charge
+    units     mmol/kgw
+    Ca        24.9743
+    S(6)      24.9743
+    Na        49.9486
+    Cl        49.9486
+END
+
+SOLUTION 1    Fahiminia run 706 domain initial condition
+    temp      50.0
+    pressure  6.45
+    pH        7.0  charge
+    units     mmol/kgw
+    Ca        24.9743
+    S(6)      24.9743
+    Na        49.9486
+    Cl        49.9486
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Gypsum
+    -totals             Ca  S(6)
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out
+    10  PUNCH 10^(SI("Gypsum"))
+    20  PUNCH -LA("H+")
+END

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Accelerated leg "rf54_v020_q592" of the Wang-panel family.  Build it first with
+#   python3 ../../make_accel.py --restart rf54_v020_q592
+# $1 is the binary; the default is this branch's own.
+cd "${0%/*}" || exit 1
+BIN=${1:-$HOME/scaleFoam-wt/bin-pm-rfwang/scaleFoam}
+START=$(date +%s)
+stdbuf -oL -eL "$BIN" > log.scaleFoam 2>&1
+RC=$?
+echo "EXIT_RC=$RC wallClock=$(( $(date +%s) - START )) s" | tee -a wallclock.txt

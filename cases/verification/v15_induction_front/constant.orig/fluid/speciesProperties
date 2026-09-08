@@ -1,0 +1,61 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+species             (C_Ca C_C4 C_Na C_Cl);
+
+phreeqcDatabase     "phreeqc.dat";
+phreeqcInputFile    "v15_induction_front.pqi";
+phreeqcThreads      4;
+phreeqcInitialSolution  1;
+phreeqcInitialKinetics  1;
+
+// One cell row.  chemistryDepth is 0.9*dy, which sits between the first cell
+// centre at 0.5*dy and the second at 1.5*dy, so the reactive zone is exactly
+// the row the surface flux is meant to represent and a_v = 1/dy makes the
+// volumetric sink equal that flux.
+chemistryDepth      CDEPTH_VALUE;
+
+// True, and required: the induction gate suppresses the reaction on a bare
+// face by restoring the packed totals, which leaves no residue only while the
+// drift reset rebuilds the non-transported components from those totals each
+// step.  The solver refuses to run the gate without it.  The cost, an imposed
+// pH from an ideal-solution model evaluated at a hard-coded 303.15 K, is a
+// fixed systematic offset in Omega; it does not affect this verification,
+// because the closed form is evaluated from the Omega the run reports.
+kineticsWallOnly    true;
+
+// --- Induction gate (B-03).  Spec: the induction-gate specification
+inductionGate           INDGATE_VALUE;
+inductionA              INDA_VALUE;
+inductionB              INDB_VALUE;
+inductionTimeUniform    INDUNIF_VALUE;
+inductionOmegaMin       1.0;
+
+// Off, so the calcium supply is a known constant while the wall temperature
+// varies along the plate.
+temperatureDependentD   false;
+
+// The deposit's conductivity is inert here: the wall temperature is Dirichlet
+// on the fluid side, so no thickness can change it.  The default is carried
+// only so the dictionary is complete.
+kappaScale              2.19;
+
+// wall: chemistry is handed the near-wall cell temperature with no correction.
+// This is the default and what every production case uses.
+chemistryTemperature    wall;
+
+Sct                 0.7;    // laminar: nut = 0, so this never acts
+
+C_Ca { D D [0 2 -1 0 0 0 0] 7.9e-10;  phreeqcName Ca; }
+C_C4 { D D [0 2 -1 0 0 0 0] 1.19e-9;  phreeqcName C;  }
+C_Na { D D [0 2 -1 0 0 0 0] 1.33e-9;  phreeqcName Na; }
+C_Cl { D D [0 2 -1 0 0 0 0] 2.03e-9;  phreeqcName Cl; }
+
+// ************************************************************************* //

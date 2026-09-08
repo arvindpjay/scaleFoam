@@ -1,0 +1,15 @@
+# Each run here is a restart built by make_restart.sh from a finished
+# unaccelerated run.  Its constant/ and its snapshot are copies of that run's
+# output and are rebuilt rather than tracked; its system/ is the case
+# definition and is tracked.
+*/constant/
+*/profile_*.csv
+*/w03_fouling.pqi
+*/speciesProperties.base
+*/log.*
+*/wallclock.txt
+*/allrun.out
+*/launch.log
+*/foulingAcceleration.dat
+*/foulingLedger.dat
+*/conservationCheck_*.dat

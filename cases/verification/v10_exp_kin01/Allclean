@@ -1,0 +1,10 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf constant/fluid/polyMesh constant/solid/polyMesh
+rm -rf constant/polyMesh constant/cellToRegion 0
+rm -f constant/phreeqc.dat constant/v10_fouling.pqi
+rm -f conservationCheck_fluid.dat foulingAcceleration.dat
+rm -rf matrix/Re*_T*

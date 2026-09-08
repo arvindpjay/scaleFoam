@@ -1,0 +1,309 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// Fluid region BCs for V-10.
+// entryWall / exitWall: adiabatic, no-slip, no kinetics (no solid behind them)
+// fluid_to_solid: coupled CHT (only coupon section, 80 mm)
+
+U
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform (0.04 0 0);
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            noSlip;
+        }
+        entryWall
+        {
+            type            noSlip;
+        }
+        exitWall
+        {
+            type            noSlip;
+        }
+        "fluid_to_solid"
+        {
+            type            noSlip;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+T
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 298;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        entryWall
+        {
+            type            zeroGradient;
+        }
+        exitWall
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            fixedValue;
+            value           uniform 363;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p_rgh
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            zeroGradient;
+        }
+        outlet
+        {
+            type            fixedValue;
+            value           uniform 1e5;
+        }
+        top
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        entryWall
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        exitWall
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            fixedFluxPressure;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+p
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        outlet
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        top
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        entryWall
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        exitWall
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        "fluid_to_solid"
+        {
+            type            calculated;
+            value           uniform 1e5;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 3.5;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        entryWall
+        {
+            type            zeroGradient;
+        }
+        exitWall
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_C4
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 7.0;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        entryWall
+        {
+            type            zeroGradient;
+        }
+        exitWall
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 7.0;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        entryWall
+        {
+            type            zeroGradient;
+        }
+        exitWall
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 7.0;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        entryWall
+        {
+            type            zeroGradient;
+        }
+        exitWall
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

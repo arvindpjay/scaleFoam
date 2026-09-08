@@ -1,0 +1,27 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# ============================================================
+# V-20: turbulent flow and heat transfer on the anchor mesh
+#
+# Runs both sub-cases (Re 6000, the anchor's own condition, and Re 12000)
+# and then the post-processing that checks the results against the
+# declared bands in README.md. See that README for what each check is,
+# why it matters, and what "pass" means.
+# ============================================================
+
+echo "=== V-20 sub-case 1/2: Re 6000 ==="
+( cd re6000 && ./Allrun )
+RC1=$?
+
+echo "=== V-20 sub-case 2/2: Re 12000 ==="
+( cd re12000 && ./Allrun )
+RC2=$?
+
+if [ $RC1 -ne 0 ] || [ $RC2 -ne 0 ]; then
+    echo "ERROR: one or both sub-cases failed -- see re*/log.scaleFoam"
+    exit 1
+fi
+
+echo "=== Post-processing ==="
+python3 plot.py

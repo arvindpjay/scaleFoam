@@ -1,0 +1,196 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-15: the per-face induction gate, and the onset front it produces.
+#
+# A stagnant water layer over a 40 mm heater strip.  The wall temperature is
+# imposed exactly by an expression boundary condition on the fluid side of the
+# interface, so no axial conduction and no deposit can move it, and the calcium
+# budget is decoupled from the deposit, so Omega at a bare face is steady.
+# Each face therefore opens at exactly its own t_ind and the front position is
+# the level set t_ind(x) = t -- a closed form, evaluated from the run's own
+# wall-cell temperature and Omega, which are the gate's inputs.
+#
+# Four passes on one mesh:
+#   A  prescribed uniform t_ind      every face must open at that time
+#   B  the fitted law                front position against the closed form
+#   C  prescribed t_ind, REAL formula   the suppressed reaction must leave no
+#   D  reference for C: gate off, A_r = 0   residue in the transported species
+#
+# Spec: the induction-gate specification
+# =============================================================================
+
+NY=20                    # fluid cells across the 1 mm layer
+HF=0.001
+NX=40
+LX=0.04
+
+TW0=363.15               # wall temperature at x = 0   [K]  (90 degC, hottest)
+TWG=-750.0               # axial gradient              [K/m] -> 60 degC at 40 mm
+TTOP=320.0               # fixed sink at the top of the layer [K]
+
+INDA=1.053188            # fitted induction law, see tind_fit.py
+INDB=5.729808e8
+TUNIF=600.0              # prescribed t_ind for passes A and C [s]
+
+AR_B=1.366               # production A_r for the front pass
+AR_C=1.0e-3              # small enough that pass C's real reaction is slow
+
+END_A=800                # s, past the 600 s gate so the opening is captured
+END_B=BFILL              # set after the law is evaluated on the run's own field
+END_C=500                # s, entirely INSIDE the gate: pass C never opens, so
+WRITE_C=100              # the whole run is a test of the suppression
+
+DY=$(python3 -c "print(f'{$HF/$NY:.12e}')")
+AV=$(python3 -c "print(f'{$NY/$HF:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$HF/$NY:.12e}')")
+DX=$(python3 -c "print(f'{$LX/$NX:.12e}')")
+
+echo "=== V-15: induction front ==="
+echo "    Nx = $NX  dx = $DX m      Ny = $NY  dy = $DY m"
+echo "    a_v = $AV 1/m   chemistryDepth = $CD m"
+echo "    T_w(x) = $TW0 + ($TWG) x  K   ->  $(python3 -c "print(f'{$TW0-273.15:.2f}')") degC at x=0,"\
+     "$(python3 -c "print(f'{$TW0+$TWG*$LX-273.15:.2f}')") degC at x=$LX m"
+echo "    t_ind law: log10(t/s) = $INDA + $INDB / (T^3 (ln Omega)^2)"
+
+build_mesh()
+{
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+    blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+    topoSet > log.topoSet 2>&1
+    restore0Dir >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+    CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+    C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+    NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+    CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+    sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+        -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" -e "s/TTOP/$TTOP/" \
+        system/fluid/changeDictionaryDict.master \
+        > system/fluid/changeDictionaryDict
+    changeDictionary -region fluid > log.cd.fluid 2>&1
+    sed -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" \
+        system/solid/changeDictionaryDict.master \
+        > system/solid/changeDictionaryDict
+    changeDictionary -region solid > log.cd.solid 2>&1
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+    postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+}
+
+set_case()   # $1 = A_r, $2 = formula coefficient, $3 = inductionGate,
+             # $4 = inductionTimeUniform
+{
+    sed -e "s/AR_VALUE/$1/" -e "s/AV_VALUE/$AV/" -e "s/FORMULA_VALUE/$2/" \
+        v15_induction_front.pqi > constant/v15_induction_front.pqi
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/INDGATE_VALUE/$3/" \
+        -e "s/INDA_VALUE/$INDA/" -e "s/INDB_VALUE/$INDB/" \
+        -e "s/INDUNIF_VALUE/$4/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+}
+
+ctrl()   # $1 startFrom, $2 endTime, $3 writeInterval
+{
+    sed -e "s/^startFrom .*/startFrom       $1;/" \
+        -e "s/^endTime .*/endTime         $2;/" \
+        -e "s/^writeInterval .*/writeInterval   $3;/" \
+        system/controlDict.master > system/controlDict
+}
+
+timedirs()   # every directory whose name is a number -- NOT 0.orig
+{
+    find . -maxdepth 1 -type d -regextype posix-extended \
+        -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n' | sort -g
+}
+
+save_pass()   # $1 = pass name
+{
+    rm -rf pass_$1
+    mkdir -p pass_$1
+    for d in $(timedirs); do cp -r "$d" pass_$1/; done
+    cp log.scaleFoam.$1 pass_$1/ 2>/dev/null
+    for d in $(timedirs); do [ "$d" = "0" ] || rm -rf "$d"; done
+}
+
+# --- Seed: make the initial field PhreeqcRM's own equilibrated composition ---
+# Without this the chemistry zone equilibrates to a composition the rest of the
+# domain does not hold, and the mismatch diffuses for the length of the run:
+# Omega at a bare face then drifts by tens of percent and t_ind(x) stops being
+# constant in time, so the front stops being a level set.  Review D1.5 records
+# the same requirement; V-12 and V-14 both needed it.
+echo ""
+echo "--- Seed: equilibrate the whole domain, write the result into 0.orig ---"
+ctrl startTime 4 4
+build_mesh
+sed -e "s/CDEPTH_VALUE/1.0/" -e "s/INDGATE_VALUE/false/" -e "s/INDA_VALUE/$INDA/" \
+    -e "s/INDB_VALUE/$INDB/" -e "s/INDUNIF_VALUE/-1/" \
+    constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+sed -e "s/AR_VALUE/0.0/" -e "s/AV_VALUE/$AV/" -e "s/FORMULA_VALUE/1.0e-8/" \
+    v15_induction_front.pqi > constant/v15_induction_front.pqi
+scaleFoam > log.scaleFoam.seed 2>&1
+[ -d 4 ] || { echo "seed pass produced no output; see log.scaleFoam.seed"; exit 1; }
+python3 seed.py || exit 1
+for d in $(timedirs); do [ "$d" = "0" ] || rm -rf "$d"; done
+
+# --- Pass 0: probe the temperature and Omega fields the case actually makes --
+echo ""
+echo "--- Pass 0: probe.  Gate off, A_r = 0, 300 s ---"
+ctrl startTime 300 300
+build_mesh
+set_case 0.0 1.0e-8 false -1
+scaleFoam > log.scaleFoam.probe 2>&1 || { echo "probe failed"; exit 1; }
+python3 probe.py 300 "$INDA" "$INDB" || exit 1
+END_B=$(cat .endTimeB)
+WRITE_B=$(python3 -c "print(int(round($END_B/55/10)*10))")
+echo "    endTime for pass B set to $END_B s, writeInterval $WRITE_B s"
+for d in $(timedirs); do [ "$d" = "0" ] || rm -rf "$d"; done
+
+# --- Pass A: prescribed uniform t_ind ---------------------------------------
+echo ""
+echo "--- Pass A: prescribed t_ind = $TUNIF s on every face ---"
+set_case $AR_B 1.0e-8 true $TUNIF
+ctrl startTime $END_A 200
+scaleFoam > log.scaleFoam.A 2>&1 || { echo "pass A failed"; exit 1; }
+save_pass A
+
+# --- Pass B: the fitted law, the front --------------------------------------
+echo ""
+echo "--- Pass B: fitted law, endTime $END_B s ---"
+set_case $AR_B 1.0e-8 true -1
+ctrl startTime $END_B $WRITE_B
+scaleFoam > log.scaleFoam.B 2>&1 || { echo "pass B failed"; exit 1; }
+save_pass B
+
+# --- Pass C: real formula, gate on ------------------------------------------
+echo ""
+echo "--- Pass C: real CaCO3 formula, gate on, t_ind = $TUNIF s ---"
+set_case $AR_C 1.0 true $TUNIF
+ctrl startTime $END_C $WRITE_C
+scaleFoam > log.scaleFoam.C 2>&1 || { echo "pass C failed"; exit 1; }
+save_pass C
+
+# --- Pass D: reference for C.  Gate ON, zero rate ----------------------------
+# The gate must be ON here too.  With the gate off the solver writes the
+# round-tripped concentration back into every zone cell at every chemistry
+# step, and that round trip through PhreeqcRM is not exact, so a gate-off
+# reference drifts against a gated one for a reason that has nothing to do with
+# the suppression.  With the gate on and A_r = 0, C and D take the identical
+# code path and differ ONLY in whether PhreeqcRM had a reaction to suppress.
+echo ""
+echo "--- Pass D: reference, gate ON, A_r = 0 ---"
+set_case 0.0 1.0 true $TUNIF
+ctrl startTime $END_C $WRITE_C
+scaleFoam > log.scaleFoam.D 2>&1 || { echo "pass D failed"; exit 1; }
+save_pass D
+
+echo ""
+python3 post.py "$INDA" "$INDB" "$TUNIF" | tee v15_results.txt
+python3 plot.py "$INDA" "$INDB"

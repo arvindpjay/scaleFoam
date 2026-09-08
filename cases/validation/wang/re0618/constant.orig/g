@@ -1,0 +1,13 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       uniformDimensionedVectorField;
+    object      g;
+}
+
+// Zero.  The wedge reduction cannot carry a body force normal to its own
+// plane, and the tube is horizontal.  Gr/Re^2 <= 0.018 over the family, so
+// buoyancy is negligible in the momentum balance; see README Sec 5.
+dimensions      [0 1 -2 0 0 0 0];
+value           (0 0 0);

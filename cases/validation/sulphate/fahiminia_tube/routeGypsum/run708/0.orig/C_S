@@ -1,0 +1,19 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      C_S;
+}
+
+
+dimensions      [0 -3 0 0 1 0 0];
+internalField   uniform 24.658456;
+boundaryField
+{
+    inlet       { type fixedValue; value uniform 24.658456; }
+    outlet      { type zeroGradient; }
+    "(outerTube|solidInlet|solidOutlet)" { type zeroGradient; }
+    "(fluid_to_solid|solid_to_fluid)" { type zeroGradient; }
+    "(front|back)" { type wedge; }
+}

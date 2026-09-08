@@ -1,0 +1,15 @@
+# The repository's own .gitignore already covers time directories, logs,
+# postProcessing/ and the mesh.  These are this directory's extras: the
+# run scratch and the seed pass's working copy.
+allrun.out
+*_run.log
+.run.pid
+_seed/
+0/
+constant/
+conservationCheck_*.dat
+
+# The phase-1 and phase-2 solver logs are tens of megabytes; they stay on disk
+# beside the runs but out of the history.  The function-object output under
+# postProcessing/ is the evidence and is committed with -f, as is each attempt's
+# allrun.out.

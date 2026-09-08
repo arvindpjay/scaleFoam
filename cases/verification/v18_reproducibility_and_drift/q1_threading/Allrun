@@ -1,0 +1,84 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# =============================================================================
+# V-18 Q1: run-to-run reproducibility of V-08 at one and at four PhreeqcRM
+# threads, before and after the thread partition is frozen.
+#
+# Six runs of cases/verification/v08_kinetic_precipitation, unmodified except
+# for phreeqcThreads, from one prepared mesh:
+#
+#   t1_a t1_b t1_c   1 thread,  binary with PhreeqcRM's default rebalancing
+#   t4_a t4_b t4_c   4 threads, same binary
+#   r4_a r4_b r4_c   4 threads, binary with phreeqcRebalanceFraction 0
+#   r1_a             1 thread,  same binary, against t1_a
+#
+# Set SOLVER_PRE to a binary built before the rebalance change and SOLVER_POST
+# to one built after.  With only SOLVER set, every run uses that binary and the
+# comparison is of thread counts alone.
+#
+# compare.py compares every written field of every written time directory of
+# every pair of runs, byte for byte and by the largest difference normalised on
+# the field's own range.
+# =============================================================================
+
+SOLVER=${SOLVER:-$(which scaleFoam)}
+SOLVER_PRE=${SOLVER_PRE:-$SOLVER}
+SOLVER_POST=${SOLVER_POST:-$SOLVER}
+
+V08=../v08_kinetic_precipitation
+WORK=runs
+PREP=$WORK/prepared
+
+prepare()
+{
+    rm -rf $WORK; mkdir -p $WORK
+    cp -r $V08 $PREP
+    ( cd $PREP && rm -rf log.* *.png postProcessing 0 [1-9]* )
+    (
+        cd $PREP || exit 1
+        blockMesh > log.blockMesh 2>&1
+        topoSet > log.topoSet 2>&1
+        restore0Dir > /dev/null 2>&1
+        splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1
+        rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+        changeDictionary -region fluid > log.cd.fluid 2>&1
+        changeDictionary -region solid > log.cd.solid 2>&1
+        cp ../../../../../chemistry/phreeqc.dat constant/
+        cp ../../../../../chemistry/v08_kinetics.pqi constant/
+    )
+}
+
+run()   # $1 = run name, $2 = threads, $3 = binary
+{
+    rm -rf $WORK/$1; mkdir -p $WORK/$1
+    cp -r $PREP/0 $PREP/constant $PREP/system $WORK/$1/
+    sed -i "s/phreeqcThreads *[0-9]*;/phreeqcThreads      $2;/" \
+        $WORK/$1/constant/fluid/speciesProperties
+    echo "--- $1: $2 threads, $(basename $3)"
+    ( cd $WORK/$1 && nice -n 10 $3 > log.scaleFoam 2>&1 ) \
+        || { echo "run $1 failed"; exit 1; }
+}
+
+prepare
+for r in t1_a t1_b t1_c; do run $r 1 "$SOLVER_PRE"; done
+for r in t4_a t4_b t4_c; do run $r 4 "$SOLVER_PRE"; done
+for r in r4_a r4_b r4_c; do run $r 4 "$SOLVER_POST"; done
+run r1_a 1 "$SOLVER_POST"
+
+{
+    echo "### one thread, binary with PhreeqcRM's default rebalancing"
+    python3 compare.py $WORK/t1_a $WORK/t1_b $WORK/t1_c
+    echo ""
+    echo "### four threads, same binary"
+    python3 compare.py $WORK/t4_a $WORK/t4_b $WORK/t4_c
+    echo ""
+    echo "### four threads, phreeqcRebalanceFraction 0"
+    python3 compare.py $WORK/r4_a $WORK/r4_b $WORK/r4_c
+    echo ""
+    echo "### one thread, the two binaries against each other"
+    python3 compare.py $WORK/t1_a $WORK/r1_a
+} | tee q1_results.txt
+
+python3 plot.py

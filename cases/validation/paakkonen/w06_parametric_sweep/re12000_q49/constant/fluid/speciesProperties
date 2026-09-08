@@ -6,7 +6,7 @@ FoamFile
     object      speciesProperties;
 }
 
-species (C_Ca C_C4 C_Na C_Cl);
+species             (C_Ca C_C4 C_Na C_Cl C_Hex C_Oex);
 
 phreeqcDatabase     "phreeqc.dat";
 phreeqcInputFile    "w03_fouling.pqi";
@@ -41,3 +41,12 @@ C_Cl
     D       D [0 2 -1 0 0 0 0] 2.03e-9;
     phreeqcName     Cl;
 }
+
+temperatureDependentD       true;
+phreeqcRebalanceFraction    0;
+
+// Excess H and O (B-06): no measured diffusivity for this bookkeeping
+// quantity (spec A1); water's own self-diffusion coefficient used,
+// provisionally, scaled by the same DratioT as every other species.
+C_Hex { D D [0 2 -1 0 0 0 0] 2.3e-9;   phreeqcName H;  }
+C_Oex { D D [0 2 -1 0 0 0 0] 2.3e-9;   phreeqcName O;  }

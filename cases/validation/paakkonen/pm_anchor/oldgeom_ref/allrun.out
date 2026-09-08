@@ -1,0 +1,29 @@
+=== oldgeom_ref (mesh study level 2, unmodified): Ny = 80, dy1 = 17.0824 um, a_v = 58539.8 ===
+Running blockMesh on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/oldgeom_ref
+Running topoSet on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/oldgeom_ref
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/oldgeom_ref
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/oldgeom_ref
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/oldgeom_ref
+=== Phase 1: flow development (0 to 5 s) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+splittingMethod SNIA;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+=== Phase 2: 5 to 1205.0 s, Strang, chemistryInterval 1, dt=0.1 ===
+endTime         1205;
+deltaT          0.1;
+writeInterval   300;
+startFrom       latestTime;
+chemistryInterval 1;
+splittingMethod Strang;
+purgeWrite      0;
+frozenFlow      true;
+Phase 2 complete. Wall clock: 3577 s
+Snapshots:
+0 0.orig 5 305 605 905 1205 

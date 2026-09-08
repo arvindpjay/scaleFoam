@@ -1,0 +1,6 @@
+key,description,pH,total_C4_mmol_kgw,SI_calcite,Omega,soln_vol_L_per_kgw,charge_err_pct,C_Ca_mol_m3,C_C4_mol_m3,C_Na_mol_m3,C_Cl_mol_m3
+closed,"a: recipe closed to air, pH by charge balance (level 2's water)",7.9401,5.95000,1.1613,14.4968,1.004579,6.9249e-14,3.384501,5.922878,5.922878,6.769003
+alk_form,"b, before: recipe in alkalinity form, no gas equilibration",8.0000,5.91686,1.2173,16.4941,1.004578,-1.3769e-14,3.384506,5.889901,5.922886,6.769012
+openair,"b: alkalinity held, equilibrated with CO2(g) at 10^-3.5 atm",8.9307,5.13351,1.9750,94.3972,1.004553,-8.1379e-14,3.384548,5.110240,5.922959,6.769097
+ph816,"c: pH held at the 2015 calculated 8.16, carbonate by charge balance",8.1600,5.82662,1.3644,23.1426,1.004574,-4.2997e-11,3.384519,5.800092,5.922909,6.769039
+base,"base: measured pH 8.10 held, carbonate by charge balance",8.1000,5.86112,1.3098,20.4062,1.004575,-4.0964e-12,3.384514,5.834428,5.922900,6.769028

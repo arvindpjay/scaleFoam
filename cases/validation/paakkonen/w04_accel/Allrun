@@ -5,19 +5,68 @@ cd "${0%/*}" || exit 1
 # ============================================================
 # W-04: Paakkonen 2D channel with CHT (thermal feedback)
 #
-# Same as w03t_recalibrated but with:
-#   - scaleResistanceCoupledMixed BC (thermal feedback active)
-#   - kappaScale = 2.19 W/(m K) for CaCO3
+# The anchor's channel with the deposit in the thermal network:
+#   - scaleResistanceCoupledMixed at both sides of the interface,
+#     the conserving form of ADR-071 (programme row A-12)
+#   - kappaScale = 2.19 W/(m K), the dense-basis default (B-02)
 #
-# As scale grows, R_scale = delta/kappa increases T_wall,
-# which raises Omega and accelerates fouling (positive feedback
-# under constant q'').
+# Full 24 h run, macro-stepped (ADR-033).
 #
-# Full 24h run. Expected: self-accelerating growth rate.
+# Calibration basis, 2026-09-03 (programme row A-12 re-run).  Brought onto
+# the basis of the re-anchoring run w03t_reanchor_c (ADR-086), which is the
+# anchor family's current basis:
+#   - transported excess H and O (C_Hex/C_Oex) in place of the ADR-018
+#     water-inventory reset                          (ADR-079, row B-06)
+#   - four-term Plummer and Busenberg (1982) calcite line, taken from
+#     chemistry/phreeqc.dat as loaded, no PHASES override      (ADR-073)
+#   - temperatureDependentD true                    (the anchor's locked
+#     transport model, w03t_matched_window)
+#   - Ea = 54000 J/mol, effective Turner and Smith (1998)   (ADR-065 D2)
+#   - A_r = 1.366 mol/(m2 s), held                          (ADR-086 D4)
+#   - n = 2                                                 (ADR-064)
+#   - Strang splitting with chemistry every flow step in phase 2 (ADR-072
+#     D2), the production setting the anchor family runs on
+#
+# What it is expected to show, from V-14 and the A-12 re-run: under a fixed
+# heat flux with frozen hydrodynamics the deposit does not change the
+# water-side surface temperature, so the reacting cell sees no rise and the
+# growth is linear.  The deposit's resistance raises the METAL temperature
+# by q''*delta/kappa_eff, bounded by 0.23 K at the 10.24 um the pre-A-12 run
+# reported and about 0.21 K at 9.3 um.  Rate change between 6 and 24 h is
+# expected at the 0.1 % level or below, not the +14.4 % this case reported
+# before the interface was corrected.
 # ============================================================
 
+# --- The deposit basis (B-02) ------------------------------------------------
+# EPS  deposit porosity;  KS  solid-phase conductivity;  KW  pore-fluid
+# conductivity.  The layer the solver stores is V_m/(1-EPS) per mole of calcite
+# and conducts at EPS*KW + (1-EPS)*KS.  The committed default is the dense
+# basis, EPS = 0 and KS = 2.19, which is what every earlier W-04 number is on.
+#
+# The calibration anchor's own deposit was measured porous.  To re-report this
+# case on that basis, run
+#
+#     EPS=0.93 KS=5.09 KW=0.66 TAG=_porous ./Allrun
+#
+# which reproduces Paakkonen 2015's kappa_f = 0.97 W/(m K) from its own Table 1
+# endpoints through the parallel law.
+EPS=${EPS:-0.0}
+KS=${KS:-2.19}
+KW=${KW:-0.66}
+TAG=${TAG:-_reanchored}
+
+# --- The rate law (ADR-064, ADR-065, ADR-086) --------------------------------
+AR=1.366
+EA=54000
+
+KEFF=$(python3 -c "print(f'{$EPS*$KW + (1-$EPS)*$KS:.12g}')")
+
 echo "=== W-04: Paakkonen CHT with thermal feedback ==="
-echo "scaleResistanceCoupledMixed BC, kappaScale=2.19, A_r=1.366"
+echo "scaleResistanceCoupledMixed BC (conserving form, ADR-071)"
+echo "A_r = $AR mol/(m2 s), Ea = $EA J/mol, n = 2"
+echo "transported excess H/O, four-term calcite line, D(T), Strang/interval 1"
+echo "deposit basis: eps = $EPS, kappa_s = $KS, kappa_w = $KW"
+echo "               kappa_eff = $KEFF W/(m K), thickness basis V_m/(1-eps)"
 echo ""
 
 # --- Mesh setup ---
@@ -27,16 +76,37 @@ restore0Dir
 runApplication splitMeshRegions -cellZones -overwrite
 
 # Remove fluid-only fields from solid region
-rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,k,omega,nut,cellToRegion}
 rm -f 0/fluid/cellToRegion
 
 # Set boundary conditions
 runApplication -s fluid changeDictionary -region fluid
 runApplication -s solid changeDictionary -region solid
 
-# Copy PHREEQC files to constant/
+# --- Write the deposit basis into the one source of truth -------------------
+# constant/fluid/speciesProperties is where the solver reads the basis.  The
+# boundary-condition patch entries and the controlDict copy are checked against
+# it and warned about if they disagree, so all three are put in step here.
+sed -i '/^\/\/ --- deposit basis/,$d' constant/fluid/speciesProperties
+{
+    echo "// --- deposit basis (written by Allrun, B-02) ---"
+    echo "depositPorosity             $EPS;"
+    echo "kappaScale                  $KS;"
+    echo "kappaWater                  $KW;"
+} >> constant/fluid/speciesProperties
+sed -i "s/kappaScale      [0-9.eE+-]*;/kappaScale      $KS;/" 0/fluid/T 0/solid/T
+foamDictionary system/controlDict -entry foulingAcceleration/kappaScale -set $KS
+
+# Copy PHREEQC files to constant/.  The database is taken as loaded, with no
+# PHASES override, so the Calcite phase carries the four-term Plummer and
+# Busenberg (1982) -analytic line (ADR-073).
 cp ../../../../chemistry/phreeqc.dat constant/
-cp w03_fouling.pqi constant/
+
+# The rate law is written from AR and EA above, so the run's parameters are in
+# one place and the .pqi in this directory is not the thing that has to be kept
+# in step by hand.
+sed "s/-parms  .*/-parms  $AR  $EA  2  58548/" w03_fouling.pqi > constant/w03_fouling.pqi
+grep -- "-parms" constant/w03_fouling.pqi
 
 # --- Phase 1: Flow + turbulence development (t=0 to 5s) ---
 echo ""
@@ -46,6 +116,7 @@ foamDictionary system/controlDict -entry deltaT -set 0.005
 foamDictionary system/controlDict -entry writeInterval -set 5
 foamDictionary system/controlDict -entry startFrom -set startTime
 foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set SNIA
 foamDictionary system/controlDict -entry purgeWrite -set 0
 
 # Ensure frozenFlow is OFF for Phase 1
@@ -60,19 +131,24 @@ echo "Phase 1 complete."
 
 # --- Phase 2: Frozen flow production (t=5s to 86405s = 24h) ---
 echo ""
-echo "=== Phase 2: Frozen flow + chemistryLayers 5 (5 to 86405 s, dt=0.1, N=10) ==="
+echo "=== Phase 2: Frozen flow + chemistryLayers 5 (5 to 86405 s, dt=0.1, Strang, N=1) ==="
 foamDictionary system/controlDict -entry endTime -set 86405
 foamDictionary system/controlDict -entry deltaT -set 0.1
 foamDictionary system/controlDict -entry writeInterval -set 21600
 foamDictionary system/controlDict -entry startFrom -set latestTime
-foamDictionary system/controlDict -entry chemistryInterval -set 10
+# ADR-072 Decision 2: Strang splitting with chemistry every flow step is the
+# production setting.  The macro-step's equilibration cycles force SNIA
+# internally (ADR-033), so this governs the NORMAL and MACRO_READY steps, the
+# ones whose rate the macro-step reads.
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set Strang
 foamDictionary system/controlDict -entry purgeWrite -set 0
 
 # Enable frozen flow
 foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
 
 echo "chemistryLayers = 5 (set in speciesProperties)"
-echo "A_r = 1.366 (recalibrated)"
+echo "A_r = $AR, Ea = $EA J/mol (ADR-086 basis)"
 echo ""
 
 START=$(date +%s)
@@ -87,6 +163,12 @@ fi
 
 echo "Phase 2 complete."
 echo "Wall-clock time: ${ELAPSED} seconds"
+
+# --- Archive this run's logs under its basis ---
+mkdir -p results${TAG}
+cp log.scaleFoam.phase1 log.scaleFoam.phase2 results${TAG}/ 2>/dev/null
+cp constant/fluid/speciesProperties results${TAG}/
+[ -f foulingAcceleration.dat ] && cp foulingAcceleration.dat results${TAG}/
 
 # --- Summary ---
 echo ""

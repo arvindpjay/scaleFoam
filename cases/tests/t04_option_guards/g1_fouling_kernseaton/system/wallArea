@@ -1,0 +1,13 @@
+wallArea
+{
+    type            surfaceFieldValue;
+    libs            (fieldFunctionObjects);
+    regionType      patch;
+    name            fluid_to_solid;
+    operation       areaAverage;
+    writeArea       true;
+    fields          (T);
+    writeFields     false;
+    writeToFile     true;
+    log             true;
+}

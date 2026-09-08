@@ -1,0 +1,29 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// The 1 mm 316L tube wall.  Its interface face carries the same imposed ramp
+// as the fluid side, so this region is thermally inert: it exists because the
+// reacting patch must be a mapped wall for the chemistry zone to find it.
+T
+{
+    internalField   uniform 318.15;
+    boundaryField
+    {
+        outerWall         { type zeroGradient; }
+        solidInlet        { type zeroGradient; }
+        solidOutlet       { type zeroGradient; }
+        "solid_to_fluid"
+        {
+            type            exprFixedValue;
+            valueExpr       "318.15 + 10.0*pos().x()";
+            value           uniform 318.15;
+        }
+        front             { type wedge; }
+        back              { type wedge; }
+    }
+}

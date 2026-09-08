@@ -1,0 +1,43 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// B-08 / FIXED-POWER-SOURCE-SPEC.md: the outer-face flux is replaced by a
+// volumetric fvOptions source of the same total power (constant/solid/
+// fvOptions). Everything else, including the corrected interface below, is
+// unchanged from w04_accel.
+
+T
+{
+    boundaryField
+    {
+        heatedWall
+        {
+            type            zeroGradient;
+        }
+        solidInlet
+        {
+            type            zeroGradient;
+        }
+        solidOutlet
+        {
+            type            zeroGradient;
+        }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      2.19;
+            kappaMethod     solidThermo;
+            value           uniform 303;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

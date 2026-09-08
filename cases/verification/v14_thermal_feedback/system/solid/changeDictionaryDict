@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Constant heat flux on the outer face of the heater.  Every temperature in
+// the problem is then fixed by the flux and the resistances in series, which
+// is what makes the feedback law exactly predictable.
+
+T
+{
+    internalField   uniform 360;
+    boundaryField
+    {
+        heatedWall
+        {
+            type            externalWallHeatFluxTemperature;
+            mode            flux;
+            q               uniform 20000;
+            kappaMethod     solidThermo;
+            value           uniform 360;
+        }
+        solidInlet        { type zeroGradient; }
+        solidOutlet       { type zeroGradient; }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      0.02;
+            kappaMethod     solidThermo;
+            value           uniform 360;
+        }
+        frontAndBack      { type empty; }
+    }
+}
+
+// ************************************************************************* //

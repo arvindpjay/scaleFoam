@@ -1,0 +1,91 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| V-12 at 90 degC (B-06): first-order surface reaction into a stagnant layer   |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+scale   1;
+
+// NY is substituted by Allrun: 200 / 400 / 800, uniform, same N_y family
+// A-14 used at 25 degC.  A uniform mesh is deliberate: the wall-normal
+// structure sits at the diffusion scale sqrt(D t), so no boundary-layer
+// grading is needed and the refinement ratio is exactly 2 at every level.
+//
+// yTop is scaled from V-12's own 5 mm by sqrt(D(90C)/D(25C)) =
+// sqrt(3.432038993222434) = 1.8525763123883545, so the far-field similarity
+// variable eta_far = yTop/(2 sqrt(D t)) matches V-12's own 3.63 at t = 600 s
+// (3.6312 here) instead of falling to 1.96 (erfc(1.96) = 0.6 %, inside the
+// case's own 0.5 % far-field tolerance) if yTop were left at 5 mm while D
+// rose 3.43x.  N_y is unchanged, so dy is larger in metres than V-12's own
+// family at the same N_y but sits at the same point in diffusion-similarity
+// space (eta), which is what a uniform, self-similar diffusion mesh needs
+// to hold fixed for the two temperatures to be compared on the same footing.
+
+yBot    -0.001;      // 1 mm of solid, isothermal, present only because the
+yInt     0;          //   solver is multi-region; unscaled (no chemistry here)
+yTop     0.009262881561941773;  // eta_far = 3.6312 at t = 600 s, D = D(90C)
+
+xIn      0;
+xOut     0.004;     // x is inert; U = 0 everywhere
+
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    ($xIn  $yBot $zFront)   // 0
+    ($xOut $yBot $zFront)   // 1
+    ($xOut $yInt $zFront)   // 2
+    ($xIn  $yInt $zFront)   // 3
+    ($xOut $yTop $zFront)   // 4
+    ($xIn  $yTop $zFront)   // 5
+    ($xIn  $yBot $zBack)    // 6
+    ($xOut $yBot $zBack)    // 7
+    ($xOut $yInt $zBack)    // 8
+    ($xIn  $yInt $zBack)    // 9
+    ($xOut $yTop $zBack)    // 10
+    ($xIn  $yTop $zBack)    // 11
+);
+
+blocks
+(
+    hex (0 1 2 3 6 7 8 9)    (4 4 1)   simpleGrading (1 1 1)
+    hex (3 2 4 5 9 8 10 11)  (4 NY 1)  simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet       { type patch; faces ( (3 9 11 5)  ); }
+    outlet      { type patch; faces ( (2 4 10 8)  ); }
+    top         { type wall;  faces ( (5 11 10 4) ); }
+    heatedWall  { type wall;  faces ( (0 1 7 6)   ); }
+    solidInlet  { type wall;  faces ( (0 6 9 3)   ); }
+    solidOutlet { type wall;  faces ( (1 2 8 7)   ); }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 2 1)
+            (3 5 4 2)
+            (6 7 8 9)
+            (9 8 10 11)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// ************************************************************************* //

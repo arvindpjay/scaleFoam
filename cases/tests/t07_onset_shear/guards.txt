@@ -1,0 +1,3 @@
+g1_tauref_missing	1	inductionShearTauRef must be > 0 Pa
+g2_gate_off	1	while inductionGate is false
+g3_negative_exponent	0	is negative, so the induction time SHORTENS

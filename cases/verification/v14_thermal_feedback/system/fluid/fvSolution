@@ -1,0 +1,61 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solvers
+{
+    rho             { solver PCG; preconditioner DIC; tolerance 1e-9; relTol 0; }
+    rhoFinal        { $rho; }
+
+    p_rgh
+    {
+        solver          GAMG;
+        tolerance       1e-9;
+        relTol          0;
+        smoother        GaussSeidel;
+        maxIter         200;
+    }
+    p_rghFinal      { $p_rgh; }
+
+    "(h|U|C_Ca|C_C4|C_Na|C_Cl)"
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        // Tight: iterative error must sit far below the 0.45 % discretisation
+        // error the finest mesh is meant to resolve.
+        tolerance       1e-14;
+        relTol          0;
+    }
+    "(h|U|C_Ca|C_C4|C_Na|C_Cl)Final" { $U; }
+}
+
+PIMPLE
+{
+    nCorrectors              2;
+    nNonOrthogonalCorrectors 0;
+    momentumPredictor        no;
+
+    // U = 0 by construction.  Freezing the flow removes the momentum and
+    // pressure solves entirely, so no round-off velocity can advect species.
+    frozenFlow               true;
+
+    pRefCell                 0;
+    pRefValue                1e5;
+}
+
+relaxationFactors
+{
+    equations
+    {
+        "h.*"   1;
+        "U.*"   1;
+    }
+}
+
+// ************************************************************************* //

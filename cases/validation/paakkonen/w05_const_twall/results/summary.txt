@@ -1,0 +1,70 @@
+  Omega at the bulk temperature   30 degC : 14.4968
+  Omega at the metal temperature  50 degC : 17.0217
+  no T* between 0.5 and 90 degC: Omega is 11.4598 at 0.5 degC
+  and 26.2318 at 90 degC, supersaturated across the whole range
+  existence condition T_b < T* < T_metal : FAILS -> no plateau exists at any thickness
+/home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall/post.py:151: RuntimeWarning: invalid value encountered in scalar divide
+  f"  measured ratio {r[-1]/r[0]:.5f}")
+/home/andam/scaleFoam-wt/b04-v16-w05/cases/validation/paakkonen/w05_const_twall/post.py:155: RuntimeWarning: invalid value encountered in scalar divide
+  f"{r[-1]/r[0]/pred[-1]:.5f}")
+W-05: the metal temperature held, the deposit inside the thermal network
+
+  the existence condition, evaluated before the run
+
+  leg reg   kappaScale = 0.5 W/(m K)   to t = 65 s = 0.02 h = 0.00 d
+    plate-mean x_f     0.0000 ->    0.0000 um    max 0.0005 um
+    R_f = x_f/kappaScale at the end : 5.9360e-11 m2 K/W
+    metal face T 320.9750 -> 320.9763 K,  water face T 320.9750 -> 320.9763 K
+    deposit drop T_metalFace - T_waterFace : 0.00001 -> 0.00000 K
+    reacting cell T 320.7464 -> 320.7477 K (+0.0013 K)
+    plate-mean growth rate 0.00000 -> 0.00000 um/h,  measured ratio nan
+    ratio predicted from the surface temperature alone 1.00009
+    residual, which is what the composition contributes: nan
+    still growing at the end time: NO, it has flattened
+
+  leg k2.19   kappaScale = 2.19 W/(m K)   to t = 86405 s = 24.00 h = 1.00 d
+    plate-mean x_f     0.0000 ->    2.4317 um    max 7.0603 um
+    R_f = x_f/kappaScale at the end : 1.1104e-06 m2 K/W
+    metal face T 320.9750 -> 320.9787 K,  water face T 320.9750 -> 320.9568 K
+    deposit drop T_metalFace - T_waterFace : 0.00001 -> 0.02191 K
+    reacting cell T 320.7464 -> 320.7284 K (-0.0179 K)
+    plate-mean growth rate 0.10158 -> 0.10127 um/h,  measured ratio 0.99696
+    ratio predicted from the surface temperature alone 0.99869
+    residual, which is what the composition contributes: 0.99827
+    still growing at the end time: yes, no plateau
+
+  leg k0.5   kappaScale = 0.5 W/(m K)   to t = 86405 s = 24.00 h = 1.00 d
+    plate-mean x_f     0.0000 ->    2.4296 um    max 7.0040 um
+    R_f = x_f/kappaScale at the end : 4.8592e-06 m2 K/W
+    metal face T 320.9750 -> 320.9866 K,  water face T 320.9750 -> 320.8915 K
+    deposit drop T_metalFace - T_waterFace : 0.00001 -> 0.09507 K
+    reacting cell T 320.7464 -> 320.6641 K (-0.0823 K)
+    plate-mean growth rate 0.10158 -> 0.10109 um/h,  measured ratio 0.99520
+    ratio predicted from the surface temperature alone 0.99399
+    residual, which is what the composition contributes: 1.00121
+    still growing at the end time: yes, no plateau
+
+  leg long   kappaScale = 0.5 W/(m K)   to t = 1987200 s = 552.00 h = 23.00 d
+    plate-mean x_f     0.0000 ->   54.7037 um    max 138.0761 um
+    R_f = x_f/kappaScale at the end : 1.0941e-04 m2 K/W
+    metal face T 320.9750 -> 321.1598 K,  water face T 320.9750 -> 319.3512 K
+    deposit drop T_metalFace - T_waterFace : 0.00001 -> 1.80858 K
+    reacting cell T 320.7464 -> 319.1433 K (-1.6030 K)
+    plate-mean growth rate 0.10123 -> 0.09730 um/h,  measured ratio 0.96112
+    ratio predicted from the surface temperature alone 0.88874
+    residual, which is what the composition contributes: 1.08144
+    still growing at the end time: yes, no plateau
+
+  against the committed configuration
+    committed run, deposit outside the network, 24 h : 11.30 um at every kappaScale
+    rebuilt k2.19  24 h : 2.4317 um plate mean, 7.0603 um maximum
+    rebuilt k0.5   24 h : 2.4296 um plate mean, 7.0040 um maximum
+
+  the deposit conductivity now changes the answer, which it could not before
+    kappaScale 2.19 : 2.4317 um
+    kappaScale 0.5  : 2.4296 um  (-0.087 %)
+
+  against the measured constant wall temperature series
+    stainless steel, wall 60 degC: R_f reaches 2.420e-04 m2 K/W and is flat after 2.0 h
+    stainless steel, wall 80 degC: R_f reaches 3.280e-04 m2 K/W and is flat after 6.0 h
+    this model, kappaScale 0.5: R_f = 1.094e-04 m2 K/W at 552 h and still rising

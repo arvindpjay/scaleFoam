@@ -1,0 +1,12 @@
+# Written by Allrun from the .master templates and constant.orig, and removed
+# by Allclean.  The tracked sources are system/controlDict.master,
+# constant.orig/ and v19_reservoir_depletion.pqi.
+/system/controlDict
+/constant/fluid/speciesProperties
+/constant/fluid/thermophysicalProperties
+/constant/fluid/turbulenceProperties
+/constant/solid/thermophysicalProperties
+/constant/phreeqc.dat
+/constant/v19_reservoir_depletion.pqi
+/conservationCheck_fluid.dat
+/seed/

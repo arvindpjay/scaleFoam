@@ -1,0 +1,39 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// Solid region: coupon only (80 mm x 1 mm SS316L)
+// couponBottom: PID-controlled heater surface (fixedValue T)
+
+T
+{
+    boundaryField
+    {
+        couponBottom
+        {
+            type            fixedValue;
+            value           uniform 363;
+        }
+        solidLeft
+        {
+            type            zeroGradient;
+        }
+        solidRight
+        {
+            type            zeroGradient;
+        }
+        "solid_to_fluid"
+        {
+            type            fixedValue;
+            value           uniform 363;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

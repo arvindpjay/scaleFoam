@@ -1,0 +1,30 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setFieldsDict;
+}
+
+// One half of the heated plate is given an earlier onset by seeding its
+// nucleation clock close to its threshold.  Everything else about the two
+// halves is identical, so any difference that develops between them is the
+// model's own feedback and nothing else.  Spec:
+// the research repository
+
+defaultFieldValues
+(
+    volScalarFieldValue inductionProgress 0
+);
+
+regions
+(
+    boxToCell
+    {
+        box (-0.001 -0.001 -0.001) (0.1 0.001 0.002);
+        fieldValues
+        (
+            volScalarFieldValue inductionProgress 0.999
+        );
+    }
+);

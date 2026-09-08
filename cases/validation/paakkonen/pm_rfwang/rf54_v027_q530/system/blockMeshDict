@@ -1,0 +1,137 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Rebuilt Paakkonen anchor (ADR-094, track M0)
+//   Fluid:   0 < y < 0.019 m   (19.0 mm channel, top boundary wall)
+//   Solid:  -0.002 < y < 0 m   (2 mm AISI 316L)
+//   Plate:   0 < x < 0.2 m   heated over its whole outer face at 53.0 kW/m2, adiabatic elsewhere
+//   Inlet:   fully developed profile from pm_anchor/precursor, T = 303 K
+//   Label:   U = 0.27 m/s; the test section's Reynolds label 8000 on D_h = 30 mm
+//   Water:   base, pH 8.1000, total C(4) 5.8611 mmol/kgw, Omega 20.406
+//   Wall-normal: Ny = 80, first cell dy1 = 17.0824 um,
+//   segment ratio r = 1.144419, a_v = 1/dy1 = 58539.8 1/m
+//   Axial: 100 uniform cells of 2.00 mm
+
+scale   1;
+
+yBot    -0.002;
+yInt     0;
+yTop     0.019;
+
+xIn      0;
+xOut     0.2;
+
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    ($xIn  $yBot $zFront)   // 0
+    ($xOut $yBot $zFront)   // 1
+    ($xOut $yInt $zFront)   // 2
+    ($xIn  $yInt $zFront)   // 3
+    ($xOut $yTop $zFront)   // 4
+    ($xIn  $yTop $zFront)   // 5
+
+    ($xIn  $yBot $zBack)    // 6
+    ($xOut $yBot $zBack)    // 7
+    ($xOut $yInt $zBack)    // 8
+    ($xIn  $yInt $zBack)    // 9
+    ($xOut $yTop $zBack)    // 10
+    ($xIn  $yTop $zBack)    // 11
+);
+
+blocks
+(
+    // Solid: 100 x 5
+    hex (0 1 2 3 6 7 8 9) (100 5 1) simpleGrading (1 1 1)
+
+    // Fluid: 100 x 80, wall-normal distribution held from level 2
+    hex (3 2 4 5 9 8 10 11) (100 80 1)
+    simpleGrading
+    (
+        1
+        (
+            (0.35 30 50.0)
+            (0.3 20 1.0)
+            (0.35 30 0.02)
+        )
+        1
+    )
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (3 9 11 5)
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (2 4 10 8)
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (5 11 10 4)
+        );
+    }
+    heatedWall
+    {
+        type wall;
+        faces
+        (
+            (0 1 7 6)
+        );
+    }
+    solidInlet
+    {
+        type wall;
+        faces
+        (
+            (0 6 9 3)
+        );
+    }
+    solidOutlet
+    {
+        type wall;
+        faces
+        (
+            (1 2 8 7)
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 2 1)
+            (3 5 4 2)
+            (6 7 8 9)
+            (9 8 10 11)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

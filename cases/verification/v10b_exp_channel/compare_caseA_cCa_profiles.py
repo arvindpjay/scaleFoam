@@ -17,7 +17,7 @@ from plot_runtime_profiles import (  # noqa: E402
     read_scalar, slice_at_x, COUPON_X0, H_CHANNEL,
 )
 
-OUT = Path("/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/2026-04-18")
+OUT = Path(__file__).parent / "presentations" / "2026-04-18"
 OUT.mkdir(parents=True, exist_ok=True)
 
 CASES = [

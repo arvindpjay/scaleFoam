@@ -1,0 +1,3 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+rm -rf leg_on leg_off q3_results.txt v18_q3_anchor.png v18_q3_anchor.pdf

@@ -5,5 +5,8 @@ cd "${0%/*}" || exit 1
 cleanCase
 rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion
 rm -rf constant/phreeqc.dat constant/w03_fouling.pqi constant/regionProperties constant/g
-rm -rf results phase1_save
+find results -mindepth 1 -maxdepth 1 ! -name mesh -exec rm -rf {} + 2>/dev/null
+rm -rf phase1_save
 rm -f log.* foulingAcceleration.dat conservationCheck_fluid.dat error.inp
+rm -f w05_const_twall.png w05_const_twall.pdf
+rm -f data/_phreeqc_stripped.dat

@@ -361,3 +361,65 @@ C_Cl
         }
     }
 }
+
+// C_Hex/C_Oex (configuration c, B-06): inlet value 5.6838981/17.649143
+// mol/m3, PhreeqcRM's own initial equilibration of SOLUTION 0 (identical
+// composition to SOLUTION 1 in this case), read from the "C_Hex: initial
+// range"/"C_Oex: initial range" upper bound printed by createPhreeqcRM.H
+// at solver start (a short diagnostic run of this case's own mesh and
+// chemistry, not carried from another case).
+C_Hex
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 5.6838981;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Oex
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 17.649143;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

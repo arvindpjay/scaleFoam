@@ -1,0 +1,49 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+
+solvers
+{
+    rho             { solver PCG; preconditioner DIC; tolerance 1e-9; relTol 0; }
+    rhoFinal        { $rho; }
+
+    // The mesh is strongly anisotropic (2 mm axial against a 4 um first radial
+    // cell).  GAMG stalls on it; DIC-PCG converges.
+    p_rgh
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-8;
+        relTol          0.01;
+    }
+    p_rghFinal      { $p_rgh; relTol 0; tolerance 1e-9; }
+
+    "(h|U|k|omega|C_Ca|C_S|C_Na|C_Cl|C_Hex|C_Oex)"
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-10;
+        relTol          0;
+    }
+    "(h|U|k|omega|C_Ca|C_S|C_Na|C_Cl|C_Hex|C_Oex)Final" { $U; }
+}
+
+PIMPLE
+{
+    nCorrectors              2;
+    nNonOrthogonalCorrectors 0;
+    momentumPredictor        yes;
+    frozenFlow               false;
+    pRefCell                 0;
+    pRefValue                653000.0;
+}
+
+relaxationFactors
+{
+    equations { "h.*" 1; "U.*" 1; "k.*" 1; "omega.*" 1; }
+}

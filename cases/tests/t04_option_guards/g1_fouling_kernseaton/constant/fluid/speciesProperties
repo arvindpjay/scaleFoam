@@ -1,0 +1,45 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+species (C_Ca C_C4 C_Na C_Cl);
+
+phreeqcDatabase     "phreeqc.dat";
+phreeqcInputFile    "w03_fouling.pqi";
+phreeqcThreads      4;
+
+phreeqcInitialSolution      1;
+phreeqcInitialKinetics      1;
+kineticsWallOnly            true;
+chemistryLayers             5;
+Sct                         0.7;
+
+C_Ca
+{
+    D       D [0 2 -1 0 0 0 0] 7.9e-10;
+    phreeqcName     Ca;
+}
+
+C_C4
+{
+    D       D [0 2 -1 0 0 0 0] 1.19e-9;
+    phreeqcName     C;
+}
+
+C_Na
+{
+    D       D [0 2 -1 0 0 0 0] 1.33e-9;
+    phreeqcName     Na;
+}
+
+C_Cl
+{
+    D       D [0 2 -1 0 0 0 0] 2.03e-9;
+    phreeqcName     Cl;
+}
+
+kernSeatonKr        1e-4;   // triggers guard 1 with foulingAcceleration below

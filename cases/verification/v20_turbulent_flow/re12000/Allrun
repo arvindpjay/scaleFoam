@@ -1,0 +1,56 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# V-20 sub-case: turbulent flow and heat transfer on the anchor mesh
+#
+# Same blockMeshDict, region split, kOmegaSST turbulence closure, wall
+# functions, fluid/solid properties and heated-wall flux as the
+# calibration anchor (cases/validation/paakkonen/w03t_reanchor_c),
+# with chemistry switched off: a single passive tracer species (C_Ca),
+# an inert PHREEQC file (speciation only, no KINETICS block), and
+# chemistryInterval set to 1000000 so PhreeqcRM is consulted only at
+# start-up, the same pattern already used in
+# cases/verification/v09_dissolving_wall. Flow and energy run
+# transient (frozenFlow false) to a statistically steady state; see
+# the case README for the declared acceptance bands and results.
+# ============================================================
+
+# --- Mesh setup ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/fluid/speciesProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../chemistry/phreeqc.dat constant/
+cp v20_inert.pqi constant/
+
+echo "=== V-20 sub-case: running to steady state ==="
+scaleFoam > log.scaleFoam 2>&1
+RC=$?
+if [ $RC -ne 0 ]; then
+    echo "ERROR: scaleFoam failed -- see log.scaleFoam"
+    exit 1
+fi
+echo "Run complete."
+
+runApplication -s writeCellCentres postProcess -func writeCellCentres -region fluid
+runApplication -s writeCellVolumes postProcess -func writeCellVolumes -region fluid
+
+echo "Snapshots written:"
+ls -d [0-9]* 2>/dev/null | sort -g | tr '\n' ' '
+echo ""

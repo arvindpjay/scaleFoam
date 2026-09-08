@@ -1,0 +1,19 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+actions
+(
+    { name solid; type cellSet;     action new; source boxToCell;    box (-1 -1 -1) (1 0 1); }
+    { name solid; type cellZoneSet; action new; source setToCellZone; set solid; }
+    { name fluid; type cellSet;     action new; source boxToCell;    box (-1 0 -1) (1 1 1); }
+    { name fluid; type cellZoneSet; action new; source setToCellZone; set fluid; }
+);
+
+// ************************************************************************* //

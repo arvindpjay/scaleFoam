@@ -12,17 +12,31 @@
 # PARM(3) = n     : reaction order wrt (Omega - 1) [-]
 # PARM(4) = a_v   : wall face area / cell volume ratio [1/m] = 1/dy1
 #
-# Recalibrated from simulation steady-state (5.0 um/day at A_r=0.2355,
-# target 29 um/day from Paakkonen Re=6000, q''=49 kW/m2):
-#   A_r  = 1.366 mol/(m2 s)  [= 0.2355 * 5.8]
-#   Ea   = 48000 J/mol (Inskeep & Bloom 1985)
-#   n    = 2 (Nancollas & Reddy 1971)
+# Current parameter set (2026-09-03, programme row A-12 re-run).  The -parms
+# line below is overwritten by Allrun's sed step at run time from AR and EA at
+# the top of that script; the values here are those settings.
+#   A_r  = 1.366 mol/(m2 s), held (ADR-086 Decision 4: the S-05 elasticity was
+#          measured on the reset basis and is re-measured on the transported-
+#          excess basis before any new value is adopted; ADR-067 Decision 6
+#          forbids fitting A_r to the corrected 43 um/day target)
+#   Ea   = 54000 J/mol, the effective Turner and Smith (1998) value
+#          (ADR-065 Decision 2), replacing the Inskeep and Bloom (1985) 48000
+#   n    = 2, fixed on regime grounds (ADR-064)
 #   a_v  = 58548 1/m (W-03t mesh, dy1 = 17.08 um)
 #
+# Superseded, kept for history: A_r = 1.366 was fitted as 0.2355 * 5.8 from a
+# simulation steady state against a then-current target; the values this file
+# executes are stated above and the current target below.
+# ADR-067 corrected that anchor three ways and the target is now 43 um/day.
+#
 # References:
-#   Inskeep & Bloom (1985), Geochim. Cosmochim. Acta 49(10), 2165-2180
+#   Turner & Smith (1998), Can. J. Chem. Eng. 76(3), 401-409
 #   Nancollas & Reddy (1971), J. Colloid Interface Sci. 37(4), 824-830
 #   Paakkonen et al. (2016), Int. J. Heat Mass Transfer 97, 618-630
+
+# TARGET (ADR-067 Decision 1, unrounded): 1.3468e-06 kg/(m2 s) on the
+# CaCO3 basis, which is 42.9 um/day of dense calcite at 2710 kg/m3 and
+# 7.38e-06 kg/(m2 s) on the wet-layer basis of Paakkonen 2016 Fig. 5.
 
 RATES
 Calcite
@@ -73,7 +87,7 @@ KINETICS 1
         -tol    1e-8
         -m0     0.01
         -m      0.01
-        -parms  1.366  48000  2  58548
+        -parms  1.366  54000  2  58548
 END
 
 # SELECTED_OUTPUT 1: Diagnostic fields

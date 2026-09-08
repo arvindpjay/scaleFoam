@@ -1,22 +1,26 @@
 # V-07: Non-Isothermal Equilibrium Verification
 
+
 ## Purpose
+
 
 Verify that scaleFoam's thermal coupling (T -> PhreeqcRM) produces correct
 temperature-dependent equilibrium with calcite. This is the core verification
 for Stage 3: temperature passed from CHT to PhreeqcRM via SetTemperature().
 
-## What It Tests
+### What It Tests
+
 
 - T(K) -> T(degC) conversion and SetTemperature() API call
 - p(Pa) -> p(atm) conversion and SetPressure() API call
 - Temperature-dependent Ksp(T) affects equilibrium chemistry
 - Retrograde solubility: higher T -> lower Ksp -> more precipitation -> lower Ca
 
-## Case Setup
+## Configuration
+
 
 **Geometry:** 2D channel with solid substrate (adapted from V-05)
-- Fluid: 200 mm x 15 mm, 50 x 20 cells (graded toward wall)
+- Fluid: 200 mm x 15 mm, 50 x 20 cells (two-segment grading, corrected 2026-09-02, A-28: `system/blockMeshDict:55` gives a wall-adjacent cell of 1.017 mm, the coarsest cell in its segment, not a fine near-wall cell; same grading law as V-05, see its README Notes for the derivation)
 - Solid: 200 mm x 2 mm, 50 x 5 cells (SS 316L)
 
 **Thermal:**
@@ -36,7 +40,16 @@ for Stage 3: temperature passed from CHT to PhreeqcRM via SetTemperature().
 - dt = 0.02 s, endTime = 15 s
 - 4 PhreeqcRM threads
 
-## Acceptance Criteria
+## How to run
+
+
+    cd ~/scaleFoam/cases/v07_nonisothermal_equilibrium
+    ./Allclean && ./Allrun
+
+## Results
+
+### Acceptance Criteria
+
 
 | # | Criterion | Pass Condition | Result |
 |---|-----------|---------------|--------|
@@ -45,7 +58,8 @@ for Stage 3: temperature passed from CHT to PhreeqcRM via SetTemperature().
 | 3 | pH varies | range > 0.01 | 2.870 — PASS |
 | 4 | Retrograde Ca pattern | Ca_wall < Ca_bulk | 0.90 < 2.37 — PASS |
 
-## Discussion of Results
+## Discussion
+
 
 ### What the plots show
 
@@ -192,12 +206,16 @@ responds to local temperature. The quantitative accuracy of the coupled
 equilibrium will improve in later stages when the H transport and kinetic
 formulations are addressed.
 
-## How to Run
+## Status
 
-    cd ~/scaleFoam/cases/v07_nonisothermal_equilibrium
-    ./Allclean && ./Allrun
+V-07 in project/VALIDATION.md. **PASS**, 4/4 acceptance criteria (Results
+table above: Ca variation, SI = 0, pH variation, retrograde Ca pattern).
+`0.orig/` is committed, so `./Allrun` is reproducible; not re-run this pass
+(existing data and plots reviewed, not regenerated). Solver commit not
+recorded at run time; branch `case-hygiene`, reviewed 2026-09-02.
 
-## Files
+## Provenance
+
 
 - `Allrun` / `Allclean` — run/clean scripts
 - `constant/v07_chemistry.pqi` — PHREEQC input (solution + calcite equilibrium)
@@ -206,7 +224,3 @@ formulations are addressed.
 - `plot.py` — Ca vs T scatter plot + axial profiles (T, Ca, pH)
 - `v07_ca_vs_temperature.png` — key verification plot
 - `v07_axial_profiles.png` — centerline and near-wall profiles
-
-## Validation ID
-
-V-07 in project/VALIDATION.md

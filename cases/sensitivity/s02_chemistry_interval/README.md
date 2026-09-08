@@ -1,12 +1,17 @@
 # S-02: Chemistry Interval Sensitivity ($N_{couple}$)
 
+
 ## Purpose
+
 
 Quantify the effect of chemistry interval ($N_{couple}$) on accuracy and
 performance. Sweeps $N_{couple} = 1, 5, 10, 25, 50$ on the V-08 kinetic
 precipitation geometry, saving each result for comparative analysis.
 
-## Non-Dimensional Analysis
+## Configuration
+
+### Non-Dimensional Analysis
+
 
 The coupling Damkohler number governs accuracy:
 
@@ -17,7 +22,6 @@ kinetics ($\tau_{rxn} \sim 0.3$ s), even $N = 5$ gives $Da_c \approx 0.33$.
 For physical kinetics ($\tau_{rxn} \sim 300$ s), $N = 50$ gives
 $Da_c \approx 0.003$ — negligible error expected.
 
-## Configurations
 
 | Run ID | $N_{couple}$ | $Da_c$ (boosted) | Subdirectory |
 |--------|-------------|-------------------|--------------|
@@ -27,20 +31,24 @@ $Da_c \approx 0.003$ — negligible error expected.
 | 4 | 25 | 1.67 | `results_n25/` |
 | 5 | 50 | 3.33 | `results_n50/` |
 
-## Metrics
+### Metrics
+
 
 - Peak scale thickness (nm) and error vs $N = 1$ baseline
 - Mean Ca removal (%)
 - Wall clock time (s) and speedup factor
 - Error vs $Da_c$ (for establishing a general accuracy criterion)
 
-## Case Setup
 
-Identical to V-08: 2D channel with solid substrate, 50x20 fluid mesh,
+Identical to V-08: 2D channel with solid substrate, 50x20 fluid mesh
+(same two-segment grading as V-07/V-08, wall-adjacent cell 1.017 mm,
+the coarsest cell in its segment, not fine at the wall; see V-05's
+README Notes for the derivation),
 boosted kinetics (PARM(1) = 1e7, m0 = 1.0), SNIA splitting,
 dt = 0.02 s, endTime = 15 s.
 
-## How to Run
+## How to run
+
 
 ```
 cd ~/scaleFoam/cases/s02_chemistry_interval
@@ -49,6 +57,7 @@ python3 plot.py
 ```
 
 ## Results
+
 
 | $N_{couple}$ | $Da_c$ | Scale (nm) | Error (%) | Clock (s) | Speedup |
 |---|---|---|---|---|---|
@@ -59,6 +68,7 @@ python3 plot.py
 | 50 | 3.33 | 343.0 | 10.70 | 34 | 6.8x |
 
 ## Discussion
+
 
 ### Accuracy vs $N_{couple}$
 
@@ -112,12 +122,17 @@ product of the chemistry source term magnitude and the coupling interval.
 At small $Da_c$, the source term is nearly linear over $\Delta t_{chem}$
 and the SNIA approximation is accurate.
 
-## Output Files
+## Status
+
+
+S-02 in project/VALIDATION.md. Same transferability caveat as S-01 (laminar,
+1.017 mm first cell, bulk kinetics; see its Status). Not re-run this pass;
+existing `results_n*` data reviewed, not regenerated. Solver commit not
+recorded; branch `case-hygiene`, reviewed 2026-09-02.
+
+## Provenance
+
 
 - `s02_sensitivity.png` — 4-panel plot (scale, error, clock time, speedup vs $N$)
 - `s02_summary.csv` — tabulated results for all configurations
 - `results_*/log.scaleFoam_*` — full solver logs for each configuration
-
-## Validation ID
-
-S-02 in project/VALIDATION.md

@@ -1,0 +1,26 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      C_Hex;
+}
+
+// Excess hydrogen (ADR-079, programme row B-06).  5.6838981 mol/m3 is
+// PhreeqcRM's own initial equilibration of this case's SOLUTION 1, which has
+// the same composition (pH 8.0, Ca 3.40, C(4) 5.95, Na 5.95, Cl 6.80
+// mmol/kgw at 30 C) as w03t_reanchor_c's, from which the value is taken.
+// The solver prints "C_Hex: initial range [...]" at start; the upper bound of
+// that line is the check.
+
+dimensions      [0 -3 0 0 1 0 0];
+
+internalField   uniform 5.6838981;
+
+boundaryField
+{
+    ".*"
+    {
+        type            zeroGradient;
+    }
+}

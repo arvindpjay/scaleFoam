@@ -1,0 +1,159 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# w03t_reanchor_c
+#
+# Purpose: w03t_reanchor with exactly one further change -- the ADR-018
+# water-inventory reset replaced by two transported species, C_Hex and
+# C_Oex, mapped to PhreeqcRM's own H and O components (B-06,
+# the research repository sections 3-4;
+# cases/verification/v12_surface_reaction_90C configuration c is the
+# working pattern this follows). Everything else is identical to
+# w03t_reanchor: four-term database, Strang splitting, chemistryInterval
+# 1, deltaT 0.1, Ea 54000 J/mol, A_r 1.366, frozen flow, endTime 18005,
+# phreeqcRebalanceFraction 0.
+#
+# When C_Hex/C_Oex are declared, createPhreeqcRM.H derives
+# transportedExcessHO from the species list and the reset is not
+# consulted regardless of waterInventoryReset's value; kineticsWallOnly
+# reverts to only selecting the KINETICS zone (architecture review F-11).
+# C_Hex/C_Oex diffusivity: 2.3e-9 m2/s (water self-diffusion at 298.15 K,
+# an assumption, spec A1). Initial condition: PhreeqcRM's own initial
+# equilibration of this case's SOLUTION 1, read off exactly as
+# Ca/C(4)/Na/Cl's initial fields already are (0.orig/C_Hex, 0.orig/C_Oex;
+# see README Configuration for the values and how they were obtained).
+#
+# Configuration -- identical to w03t_reanchor except where noted:
+#   A_r = 1.366 mol/(m2 s), Ea = 54000 J/mol, n = 2   (unchanged)
+#   Sct = 0.7, chemistryLayers 5, Ny = 80             (unchanged)
+#   temperatureDependentD true                        (unchanged)
+#   dt = 0.1 s, Strang, chemistryInterval 1           (unchanged)
+#   endTime 18005 s, writeInterval 300 s              (unchanged)
+#   Database: chemistry/phreeqc.dat as loaded, four-term Calcite line
+#                                                      (unchanged)
+#   species (C_Ca C_C4 C_Na C_Cl C_Hex C_Oex)         <-- the one addition
+#   phreeqcRebalanceFraction 0                        <-- stated explicitly
+#
+# Matched windows available from one run (same as the anchor):
+#   1.39 h = 5004 s   Paakkonen Fig. 7, Re = 6000
+#   4.98 h = 17928 s  Paakkonen 2015 worked example
+#
+# Expected wall clock: same order as w03t_reanchor (chemistryInterval 1,
+# several hours). Run under nohup/nice and poll; do not block on it.
+#
+# Record: the research repository
+# Parent ADRs: ADR-065 (Ea), ADR-067 (no target refit), ADR-072
+# (splitting), ADR-073 (reanchor), programme row B-06 (this case)
+# ============================================================
+
+AR=1.366
+EA=54000
+ENDTIME=18005
+WRITEINT=300
+
+echo "=== w03s stochastic seed 1: A_r = $AR, Ea = $EA J/mol, Strang/interval-1, transported H/O, ${ENDTIME}s ==="
+echo ""
+
+# --- Mesh setup ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# Production database, as loaded, no PHASES override. As of this branch's
+# parent commit this carries the four-term Plummer and Busenberg (1982)
+# Calcite -analytic line (ADR-073).
+cp ../../../../../chemistry/phreeqc.dat constant/
+
+# --- Transport model: locked, WITH D(T) (unchanged from the anchor) ---
+# Configuration c (B-06): two extra species, C_Hex and C_Oex, mapped to
+# PhreeqcRM's own H and O components. Declaring them makes createPhreeqcRM.H
+# derive transportedExcessHO=true and skip the ADR-018 reset for this
+# region entirely; phreeqcRebalanceFraction 0 keeps the run reproducible.
+sed 's/^Sct.*/Sct                         0.7;/; s/^species.*/species             (C_Ca C_C4 C_Na C_Cl C_Hex C_Oex);/' speciesProperties.base > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+echo "phreeqcRebalanceFraction    0;" >> constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "// Excess H and O (B-06): no measured diffusivity for this bookkeeping" >> constant/fluid/speciesProperties
+echo "// quantity (spec A1); water's own self-diffusion coefficient used," >> constant/fluid/speciesProperties
+echo "// provisionally, scaled by the same DratioT as every other species." >> constant/fluid/speciesProperties
+echo "C_Hex { D D [0 2 -1 0 0 0 0] 2.3e-9;   phreeqcName H;  }" >> constant/fluid/speciesProperties
+echo "C_Oex { D D [0 2 -1 0 0 0 0] 2.3e-9;   phreeqcName O;  }" >> constant/fluid/speciesProperties
+
+# --- W-03s: the stochastic onset and coverage closure on the anchor ---
+# The closure needs the induction gate, because the random threshold acts on
+# the gate's nucleation clock.  Every other key of the anchor is untouched.
+echo "" >> constant/fluid/speciesProperties
+echo "inductionGate               true;" >> constant/fluid/speciesProperties
+echo "stochasticOnset             true;" >> constant/fluid/speciesProperties
+echo "onsetSpread                 1;" >> constant/fluid/speciesProperties
+echo "onsetSeed                   1;" >> constant/fluid/speciesProperties
+echo "coverageTime                600;" >> constant/fluid/speciesProperties
+echo "coverageExponent            2;" >> constant/fluid/speciesProperties
+
+# Ea 48000 -> 54000 J/mol (ADR-065 Decision 2), A_r unchanged.
+sed "s/-parms  .*/-parms  $AR  $EA  2  58548/" w03_fouling.pqi > constant/w03_fouling.pqi
+
+# --- Phase 1: flow development (0 to 5 s), unchanged from the anchor ---
+echo ""
+echo "=== Phase 1: flow development (0 to 5 s) ==="
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed -- see log.scaleFoam.phase1"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+# --- Phase 2: production, 5 s to 18005 s (5 h) ---
+# ADR-072 Decision 2: Strang splitting, chemistry every flow step.
+echo ""
+echo "=== Phase 2: 5 to ${ENDTIME} s, frozenFlow, dt=0.1, Strang, chemistryInterval=1, write every ${WRITEINT}s ==="
+foamDictionary system/controlDict -entry endTime -set $ENDTIME
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set $WRITEINT
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set Strang
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 2 failed -- see log.scaleFoam.phase2"
+    exit 1
+fi
+
+echo "Phase 2 complete. Wall clock: $((END - START)) s"
+echo ""
+echo "Snapshots written:"
+ls -d [0-9]* 2>/dev/null | sort -g | tr '\n' ' '
+echo ""
+echo ""
+echo "Next: python3 post_matched_window.py"

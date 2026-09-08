@@ -1,0 +1,13 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+for d in routeGypsum/clean routeGypsum/base routeThermal/base routeThermal/onset78 seed; do
+    [ -d "$d" ] || continue
+    ( cd "$d" && cleanCase
+      rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion
+      rm -rf postProcessing log.* *.pqi constant/*.dat 0 )
+done
+rm -rf seed seed.json results.txt results
+( cd verification/si_gypsum && make -s clean >/dev/null 2>&1; rm -f si_gypsum_residuals.csv si_gypsum_results.txt )
+( cd verification/kinetics_and_mass && [ -x ./Allclean ] && ./Allclean )

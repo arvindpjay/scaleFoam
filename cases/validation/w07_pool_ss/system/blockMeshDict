@@ -1,0 +1,135 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// W-07-SS: Steady-state pool — fluid only (no solid region)
+// 4" OD H.W. glass tube (ID=88.8mm), 200mm water column
+// Coupon face at y=0 as fixedValue T wall (no CHT needed)
+//
+// 2D axisymmetric wedge (half-angle 2.5 deg)
+//   Fluid: r = 0..44.4 mm, y = 0..200 mm
+//   Coupon face: y = 0, r = 0..15 mm (heated wall, fixedValue T=335K)
+//   PTFE: y = 0, r = 15..44.4 mm (adiabatic)
+//   Tube wall: r = 44.4 mm (fixedValue T=298K, water bath)
+//   Top: y = 200 mm (fixedValue T=298K, water bath lid)
+
+scale   1;
+
+// cos(2.5) = 0.9990482, sin(2.5) = 0.0436194
+// r3 = 0.003 m:   x = 0.002997, z = 0.000131
+// r1 = 0.015 m:   x = 0.014986, z = 0.000654
+// r2 = 0.0444 m:  x = 0.044358, z = 0.001937
+
+vertices
+(
+    // Front (z > 0)
+    (0           0       0)           // 0: axis, bottom
+    (0.002997    0       0.000131)    // 1: r3, bottom
+    (0.014986    0       0.000654)    // 2: r1, bottom (coupon edge)
+    (0.044358    0       0.001937)    // 3: r2, bottom (PTFE)
+    (0           0.200   0)           // 4: axis, top
+    (0.002997    0.200   0.000131)    // 5: r3, top
+    (0.014986    0.200   0.000654)    // 6: r1, top
+    (0.044358    0.200   0.001937)    // 7: r2, top
+
+    // Back (z < 0)
+    (0           0       0)           // 8:  axis, bottom
+    (0.002997    0      -0.000131)    // 9:  r3, bottom
+    (0.014986    0      -0.000654)    // 10: r1, bottom
+    (0.044358    0      -0.001937)    // 11: r2, bottom
+    (0           0.200   0)           // 12: axis, top
+    (0.002997    0.200  -0.000131)    // 13: r3, top
+    (0.014986    0.200  -0.000654)    // 14: r1, top
+    (0.044358    0.200  -0.001937)    // 15: r2, top
+);
+
+blocks
+(
+    // Block 0: Inner (r=0..3mm) — stagnation zone
+    //   40 radial x 120 vertical (graded near wall)
+    hex (8 9 13 12 0 1 5 4) (40 120 1)
+    simpleGrading (1 ((0.03 0.5 100)(0.97 0.5 5)) 1)
+
+    // Block 1: Mid (r=3..15mm) — over coupon
+    hex (9 10 14 13 1 2 6 5) (30 120 1)
+    simpleGrading (1 ((0.03 0.5 100)(0.97 0.5 5)) 1)
+
+    // Block 2: Annulus (r=15..44.4mm)
+    hex (10 11 15 14 2 3 7 6) (20 120 1)
+    simpleGrading (1 ((0.03 0.5 100)(0.97 0.5 5)) 1)
+);
+
+edges ();
+
+boundary
+(
+    axis
+    {
+        type empty;
+        faces
+        (
+            (8 0 4 12)
+        );
+    }
+    couponFace
+    {
+        type wall;
+        faces
+        (
+            (8 9 1 0)     // heated coupon inner
+            (9 10 2 1)    // heated coupon outer
+        );
+    }
+    ptfeWall
+    {
+        type wall;
+        faces
+        (
+            (10 11 3 2)   // PTFE annulus bottom
+        );
+    }
+    tubeWall
+    {
+        type wall;
+        faces
+        (
+            (11 15 7 3)   // outer tube wall
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (12 13 5 4)
+            (13 14 6 5)
+            (14 15 7 6)
+        );
+    }
+    front
+    {
+        type wedge;
+        faces
+        (
+            (0 1 5 4)
+            (1 2 6 5)
+            (2 3 7 6)
+        );
+    }
+    back
+    {
+        type wedge;
+        faces
+        (
+            (8 12 13 9)
+            (9 13 14 10)
+            (10 14 15 11)
+        );
+    }
+);
+
+mergePatchPairs ();

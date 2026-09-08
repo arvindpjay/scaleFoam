@@ -1,0 +1,80 @@
+# W-06 (Wang et al. 2016) fouling chemistry.
+#
+# Rate law (ADR-016), identical in form and parameters to the calibration
+# anchor cases/validation/paakkonen/w03t_reanchor_c:
+#   R_wall = A_r * exp(-Ea/(R*T)) * (Omega - 1)^n   [mol/(m2 s)]
+#   PARM(1) = A_r = 1.366 mol/(m2 s)   held, not refitted (ADR-086 Decision 1)
+#   PARM(2) = Ea  = 54000 J/mol       effective Turner and Smith (ADR-065 D2)
+#   PARM(3) = n   = 2               assumed on regime grounds (ADR-064)
+#   PARM(4) = a_v = 58548 1/m        = 1/dy1, dy1 = 17.08 um (this mesh)
+#
+# Water (Wang et al. 2016 Sec 2.2 and Sec 4): Ca(NO3)2 + NaHCO3 at a molar
+# ratio of 1 in deionised water, 375 +/- 38 mg/L as CaCO3 (Ca2+ = 3.75e-3
+# mol/L), pH = 7.55 +/- 0.005, T = 47.5 C, no magnesium.
+#   3.75 mmol/L / 0.989 kg water per L = 3.792 mmol/kgw for Ca, C(4) and Na.
+#   NITRATE IS REPRESENTED BY CHLORIDE (see README, assumption A3): a
+#   monovalent, non-complexing, redox-inert spectator anion at the same
+#   normality.  It carries the charge balance, so its stated 7.584 mmol/kgw
+#   (= 2 x Ca, the Ca(NO3)2 stoichiometry) is adjusted by PHREEQC to close
+#   electroneutrality at the measured pH.
+
+RATES
+Calcite
+    -start
+1  REM Custom CaCO3 fouling rate for heated surfaces (ADR-016)
+2  REM R_wall = A_r * exp(-Ea/(R*TK)) * (Omega-1)^n  [mol/(m2 s)]
+3  REM PARM(1) = A_r [mol/(m2 s)], PARM(2) = Ea [J/mol]
+4  REM PARM(3) = n [-], PARM(4) = a_v = A_face/V_cell [1/m]
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+70 REM Convert surface rate [mol/(m2 s)] to moles per liter per TIME
+80 REM moles = -rate_wall [mol/(m2 s)] * a_v [1/m] / 1000 [m3/L] * TIME [s]
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+SOLUTION 0    Wang 2016 test solution -- inlet / boundary condition
+    temp      47.5
+    pH        7.55
+    units     mmol/kgw
+    Ca        3.792
+    C(4)      3.792 as HCO3
+    Na        3.792
+    Cl        7.584 charge
+END
+
+SOLUTION 1    Wang 2016 test solution -- domain initial condition
+    temp      47.5
+    pH        7.55
+    units     mmol/kgw
+    Ca        3.792
+    C(4)      3.792 as HCO3
+    Na        3.792
+    Cl        7.584 charge
+END
+
+KINETICS 1
+    Calcite
+        -tol    1e-8
+        -m0     0.01
+        -m      0.01
+        -parms  1.366  54000  2  58548
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")

@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+species             (C_Ca C_C4 C_Na C_Cl);
+phreeqcDatabase     "phreeqc.dat";
+phreeqcInputFile    "v18_drift.pqi";
+phreeqcThreads      NTHREAD_VALUE;
+phreeqcInitialSolution  1;
+phreeqcInitialKinetics  1;
+
+chemistryDepth      CDEPTH_VALUE;
+kineticsWallOnly    WALLONLY_VALUE;
+
+temperatureDependentD   false;
+kappaScale              2.19;
+chemistryTemperature    wall;
+Sct                 0.7;    // laminar: nut = 0, so this never acts
+
+// Species diffusivity is set to a negligible value in every leg of this case:
+// the wall cell is then a closed batch reactor and any change in its totals is
+// the chemistry round trip alone, with no transport to confound it.
+C_Ca { D D [0 2 -1 0 0 0 0] DIFF_VALUE;  phreeqcName Ca; }
+C_C4 { D D [0 2 -1 0 0 0 0] DIFF_VALUE;  phreeqcName C;  }
+C_Na { D D [0 2 -1 0 0 0 0] DIFF_VALUE;  phreeqcName Na; }
+C_Cl { D D [0 2 -1 0 0 0 0] DIFF_VALUE;  phreeqcName Cl; }
+
+// V-18: re-pin the H2O component to its initial-equilibration value at every
+// chemistry call.  True is the behaviour of every case before V-18.
+waterInventoryReset   H2ORESET_VALUE;

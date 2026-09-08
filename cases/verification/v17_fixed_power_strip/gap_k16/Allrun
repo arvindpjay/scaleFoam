@@ -1,0 +1,23 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+runApplication blockMesh
+runApplication topoSet
+cp -r 0.orig 0
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Carve the short insulated patch (x in [0.198, 0.202]) out of the
+# auto-generated interface patches, before changeDictionary runs.
+runApplication -s solidGap topoSet -region solid -dict system/topoSetGapDict
+runApplication -s solidGapPatch createPatch -region solid -dict system/createPatchGapDict -overwrite
+runApplication -s fluidGap topoSet -region fluid -dict system/topoSetGapDict
+runApplication -s fluidGapPatch createPatch -region fluid -dict system/createPatchGapDict -overwrite
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+runApplication scaleFoam

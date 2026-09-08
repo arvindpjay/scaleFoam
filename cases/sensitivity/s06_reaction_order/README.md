@@ -1,13 +1,16 @@
 # S-06: Reaction Order Sensitivity
 
+
 ## Purpose
+
 
 Quantify the sensitivity of CaCO₃ deposition rate to the reaction order
 n in R = A_r exp(-Ea/RT) (Ω-1)^n. Tests n = 1.3, 2.0, 2.9 spanning the
 Zuddas & Mucci (1998) range (5–70°C). Closes ADR-006 caveat (fixed n
 approximation).
 
-## What It Tests
+### What It Tests
+
 
 - Effect of reaction order on deposition rate, scale thickness, and SI at wall
 - Whether the constant-n=2 assumption is valid across the operating temperature
@@ -15,7 +18,8 @@ approximation).
 - Whether transport limitation dampens the kinetic sensitivity
 - All three n values within Pääkkönen ±47% uncertainty band
 
-## Case Setup
+## Configuration
+
 
 **Base case:** w03t_recalibrated (Re=6000, q''=49 kW/m², A_r=1.366)
 
@@ -35,7 +39,17 @@ approximation).
 | n_2.0 | 2.0 | Nancollas & Reddy (1971) | 25°C (baseline) |
 | n_2.9 | 2.9 | Zuddas & Mucci (1998) | 70°C |
 
+## How to run
+
+
+```
+cd ~/scaleFoam/cases/s06_reaction_order
+./Allclean && ./Allrun
+python3 post.py
+```
+
 ## Results
+
 
 | n | Rate [mol/m³/s] | Growth [μm/day] | SI_wall | Scale at 5000 s [μm] | Δ from n=2 |
 |---|-----------------|------------------|---------|----------------------|------------|
@@ -47,7 +61,8 @@ approximation).
 
 Wall-clock time: ~15 min per n value, ~50 min total (sequential, 5,000 s production).
 
-## Acceptance Criteria
+### Acceptance Criteria
+
 
 | # | Criterion | Result |
 |---|-----------|--------|
@@ -57,11 +72,14 @@ Wall-clock time: ~15 min per n value, ~50 min total (sequential, 5,000 s product
 
 **S-06: 3/3 CHECKS PASSED** (sensitivity ratio 2.16×)
 
-## Key Finding: Moderate Sensitivity, Dampened by Transport
+## Discussion
+
+### Key Finding: Moderate Sensitivity, Dampened by Transport
+
 
 The 2.16× sensitivity ratio across the full Zuddas-Mucci range (n = 1.3–2.9)
 represents a moderate effect. Higher n amplifies the kinetic driving force
-(Ω-1)^n, but transport limitation (Da_mt = 5.8) prevents proportional rate
+(Ω-1)^n, but transport limitation (Da_mt = 6 to 21 (lower bound)) prevents proportional rate
 increase — faster kinetics deplete Ca²⁺ at the wall, reducing the effective
 supersaturation.
 
@@ -92,7 +110,8 @@ data *rejects*, not the closest match. The prohibited basis made every n
 look like an underprediction, so larger always looked better. The 2.16×
 sensitivity ratio is unaffected — it is simulation-to-simulation.
 
-## ADR-006 Context
+### ADR-006 Context
+
 
 Zuddas & Mucci (1998) showed n varies from 1.3 (5°C) to 2.9 (70°C).
 For a heated wall with spatial temperature variation (30–92°C in W-03t),
@@ -125,15 +144,17 @@ stated assumption carrying the 2.16× band from this study, not a
 calibrated parameter. Temperature-dependent n remains implementable as a
 PHREEQC BASIC interpolation and remains out of scope.
 
-## How to Run
+## Status
 
-```
-cd ~/scaleFoam/cases/s06_reaction_order
-./Allclean && ./Allrun
-python3 post.py
-```
 
-## Files
+S-06 in project/VALIDATION.md. Finding: 2.16x sensitivity ratio across
+$n$ = 1.3-2.9 (Zuddas-Mucci range); on-disk configuration runs $n$ = 2.9
+(architecture review D1.12a). $n$ is fixed at 2 by ADR-064 for the
+production model; this case is a sensitivity study, not a calibration.
+Not re-run this pass; existing data reviewed, not regenerated.
+
+## Provenance
+
 
 - `Allrun` / `Allclean` — run/clean scripts
 - `w03_fouling.pqi` — base .pqi template (PARM(3) replaced by Allrun)
@@ -141,7 +162,3 @@ python3 post.py
 - `post.py` — comparison script, generates 4-panel plot
 - `s06_reaction_order.png` — comparison figure
 - `results/n_*/` — logs and final time directories per n value
-
-## Sensitivity ID
-
-S-06 in project/VALIDATION.md

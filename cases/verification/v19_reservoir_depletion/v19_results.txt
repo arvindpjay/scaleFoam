@@ -1,0 +1,54 @@
+V-19: reservoir depletion balance
+========================================================================
+
+Constants measured in pass P (probe, reservoir effectively infinite)
+  K      deposition per unit concentration   1.917787e-11 m3/s
+  V_eff  domain effective holdup, Ca         3.954487e-09 m3
+         domain effective holdup, C(4)       3.972907e-09 m3
+  V_res  reservoir volume (dictionary)       4.000000e-09 m3
+  tau = (V_res + V_eff)/K                    4.147743e+02 s
+
+AC1  pass D, reservoir calcium against c0 exp(-t/tau)
+  c_res(0)                                   3.477749626 mol/m3
+  c_res(2 tau) measured                      0.467520371 mol/m3
+  c_res(2 tau) closed form                   0.470603862 mol/m3
+  maximum |measured - closed form| / c0      0.2799 %
+  criterion                                  < 1 %
+
+AC1b calcite draws calcium and carbon one for one
+  N_deposit Ca at 2 tau                      2.411134418e-08 mol
+  N_deposit C(4) at 2 tau                    2.411338679e-08 mol
+  ratio C(4)/Ca, deviation from unity        8.472e-05
+  |N_dep C(4) - N_dep Ca|                    2.042605e-12 mol
+  floor: the same sink reported for the species nothing consumes
+  |N_deposit Na|                             5.031501e-12 mol  (2.140e-04 of inventory)
+  |N_deposit Cl|                             5.990198e-12 mol  (2.140e-04 of inventory)
+  criterion: the mismatch is at or below that floor
+
+     reservoir carbon, c_C4(t) = c_C4(0) - f (c_Ca(0) - c_Ca(t))
+     with f = (V_res+V_eff,Ca)/(V_res+V_eff,C4)  0.997689657
+     maximum |measured - closed form| / c0    0.3622 %
+     the same comparison with f = 1           0.2017 %
+
+AC2  circuit ledger, worst relative residual over all species
+  pass P   1.863e-15   (worst at C_Ca, t = 94 s)
+  pass D   1.418e-15   (worst at C_Cl, t = 704.8 s)
+  pass M   2.959e-14   (worst at C_Ca, t = 414.8 s)
+  criterion                                  < 1e-10
+
+AC3  pass M, make-up at Q = K, composition c0
+  c_inf = Q c_mk/(K+Q)                       1.750000000 mol/m3
+  tau'  = (V_res+V_eff)/(K+Q)                2.073871e+02 s
+  c_res(2 tau') measured                     1.984016296 mol/m3
+  c_res(2 tau') closed form                  1.984250751 mol/m3
+  maximum |measured - closed form| / c0      0.2815 %
+  criterion                                  < 1 %
+
+     C_Na reservoir drift over pass M        3.344e-04 (relative)
+     C_Cl reservoir drift over pass M        3.345e-04 (relative)
+
+Verdict
+  PASS  AC1 closed form, no make-up
+  PASS  AC1b calcium and carbon drawn one for one
+  PASS  AC2 circuit balance closes
+  PASS  AC3 closed form with make-up

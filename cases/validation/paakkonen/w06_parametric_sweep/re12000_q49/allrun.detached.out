@@ -1,0 +1,35 @@
+=== W-06a: Re = 12000 (U = 0.2530 m/s), q'' = 49 kW/m2, A_r = 1.366, Ea = 54000 J/mol, Strang/interval-1, transported H/O, 18005s ===
+
+Running blockMesh on /home/andam/scaleFoam-wt/fluxsweep/cases/validation/paakkonen/w06_parametric_sweep/re12000_q49
+Running topoSet on /home/andam/scaleFoam-wt/fluxsweep/cases/validation/paakkonen/w06_parametric_sweep/re12000_q49
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/fluxsweep/cases/validation/paakkonen/w06_parametric_sweep/re12000_q49
+Running changeDictionary on /home/andam/scaleFoam-wt/fluxsweep/cases/validation/paakkonen/w06_parametric_sweep/re12000_q49
+Running changeDictionary on /home/andam/scaleFoam-wt/fluxsweep/cases/validation/paakkonen/w06_parametric_sweep/re12000_q49
+
+=== Phase 1: flow development (0 to 5 s), dt = 0.0025 ===
+endTime         5;
+deltaT          0.0025;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+splittingMethod SNIA;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+
+=== Phase 2: 5 to 18005 s, frozenFlow, dt=0.1, Strang, chemistryInterval=1, write every 300s ===
+endTime         18005;
+deltaT          0.1;
+writeInterval   300;
+startFrom       latestTime;
+chemistryInterval 1;
+splittingMethod Strang;
+purgeWrite      0;
+frozenFlow      true;
+Phase 2 complete. Wall clock: 14837 s
+
+Snapshots written:
+0 0.orig 5 305 605 905 1205 1505 1805 2105 2405 2705 3005 3305 3605 3905 4205 4505 4805 5105 
+
+Next: python3 post_matched_window.py

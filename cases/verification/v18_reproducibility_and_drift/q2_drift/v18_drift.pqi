@@ -1,0 +1,59 @@
+# V-18 Q2: the bare-face drift.
+#
+# The rate law is the production form, unchanged, but A_r is set to zero by the
+# Allrun for every leg of this case.  Nothing precipitates and nothing
+# dissolves; every change in the transported totals is therefore the pack /
+# react / unpack round trip and the ADR-018 reset, not chemistry.
+#
+# The SOLUTION temperature is 30 degC, which is the temperature the activity
+# correction factor h_corr is evaluated at inside the solver.  The wall
+# temperature is set per leg, so the leg at 30 degC has no temperature mismatch
+# and the leg at 60 degC has a 30 K mismatch.
+
+SOLUTION 1    Initial domain, uniform
+    units     mol/kgw
+    temp      TSOL_VALUE
+    pH        10.0
+    Ca        1.1e-04
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+RATES
+Calcite
+    -start
+1  REM Production fouling rate law, unchanged (ADR-016)
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+KINETICS 1
+    Calcite
+        -tol     1e-12
+        -m0      0.01
+        -m       0.01
+        -formula CaCO3  1.0
+        -parms   AR_VALUE  48000  2  AV_VALUE
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

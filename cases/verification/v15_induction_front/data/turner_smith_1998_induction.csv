@@ -1,0 +1,46 @@
+# Turner and Smith (1998), Ind. Eng. Chem. Res. 37(2), 439-448.
+# "Calcium Carbonate Scaling Kinetics Determined from Radiotracer Experiments
+#  with Calcium-47".  Zotero key FXSLTYU2.
+#
+# Transcribed from the paper's Tables 1, 2 and 3.  The paper publishes NO
+# induction-time table; these are the columns from which induction times are
+# recoverable, plus the two induction statements the text makes in words.
+#
+#   Ts_C      Table 1, surface temperature at the MIDPOINT of the heated test
+#             section, degC
+#   Omega_Ts  Table 2, supersaturation ratio S at Ts, midpoint.  Their eq 5
+#             defines S = [Ca][CO3] fD^2 / Ks, which is IAP/Ksp = the solver's
+#             Omega.  No conversion needed
+#   W_ind     Table 3, precipitation rate in the INDUCTION stage, mol/(m2 s);
+#             blank where the paper reports none
+#   W_post    Table 3, precipitation rate in the POST-INDUCTION stage,
+#             mol/(m2 s); blank where the paper reports none
+#   status    fitted   both rates reported, so induction began and ended inside
+#                      the run and t_ind = M_c / (M_CaCO3 W_ind) is recoverable
+#             censored only an induction rate, Omega < 7: "remained in this
+#                      preliminary, or induction, stage for the duration of the
+#                      test (i.e., generally <40 h)" (p. 442) -> t_ind > 40 h
+#             short    only a post-induction rate: induction ended before the
+#                      first reported point and is not quantified
+#
+# Two induction times are stated in words and are not in any table:
+#   exp 11: "The induction phase lasted about 5 h in this experiment" (p. 442),
+#           at Omega = 8.1, Ts = 60 degC.
+#   all:    "The deposit mass that marks the end of the induction period is
+#           approximately 0.5 g/m2" (p. 444).
+#
+exp,Ts_C,Omega_Ts,W_ind,W_post,status
+1,41.0,2.4,9.0e-9,,censored
+2,41.0,3.1,1.0e-9,,censored
+3,80.0,9.6,,1.76e-6,short
+4,80.0,11.0,,1.99e-6,short
+5,63.0,6.8,3.3e-8,,censored
+6,61.0,10.9,,1.00e-5,short
+8,61.0,6.7,5.4e-10,,censored
+9,91.0,14.9,,1.89e-5,short
+10,76.0,9.3,4.0e-7,4.08e-6,fitted
+11,60.0,8.1,1.2e-7,5.1e-7,fitted
+12,60.0,6.6,3.4e-8,,censored
+13,60.0,12.8,5.8e-7,5.64e-6,fitted
+14,61.0,11.6,,4.75e-6,short
+15,82.0,17.0,,2.68e-5,short

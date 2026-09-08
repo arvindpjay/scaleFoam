@@ -1,0 +1,7 @@
+machine   johwsl (work machine WSL over Tailscale, 12 cores)
+tmux      wang_rf54_v027_q592
+log       johwsl:~/runs/wang_rf54_v027_q592.log
+rundir    johwsl:~/scaleFoam/cases/validation/paakkonen/pm_rfwang/rf54_v027_q592
+binary    johwsl master FOAM_USER_APPBIN, shipped solver at 7f805d3
+pid       15915 (phase 2; phase 1 ran as 15589)
+launched  2026-09-05 16:29 local

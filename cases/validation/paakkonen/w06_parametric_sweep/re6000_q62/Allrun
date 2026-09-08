@@ -3,70 +3,119 @@ cd "${0%/*}" || exit 1
 . ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
 
 # ============================================================
-# W-06b: Paakkonen q''=62 kW/m2 parametric run
+# W-06b: Paakkonen parametric run, Re = 6000, q'' = 62 kW/m2
 #
-# Cross-validation: same A_r=1.366 and Re=6000 as W-03t, q'' raised.
-# Tests thermal sensitivity: higher q'' -> higher T_wall -> higher Omega.
-#   - A_r = 1.366 (unchanged)
-#   - Re = 6000, U_in = 0.127 m/s (same as calibration)
-#   - q'' = 62 kW/m2 (up from 49 kW/m2)
-#   - chemistryLayers 5, phreeqcThreads 4
+# Re-run 2026-09-03 on the CURRENT calibration basis. This case is
+# w03t_reanchor_c (the ADR-086 re-anchoring run, 9.18 um/day, 0.213 of
+# the corrected target) with Re and q'' changed and NOTHING else:
+#
+#   database    chemistry/phreeqc.dat as loaded -- four-term Plummer and
+#               Busenberg (1982) Calcite -analytic line (ADR-073)
+#   rate law    -parms 1.366 54000 2 58548
+#               A_r = 1.366 mol/(m2 s) held (ADR-086 Decision 4),
+#               Ea  = 54000 J/mol effective Turner and Smith (ADR-065),
+#               n   = 2 (ADR-064), a_v = 58548 1/m (dy1 = 17.08 um)
+#   species     (C_Ca C_C4 C_Na C_Cl C_Hex C_Oex) -- transported excess
+#               H and O in place of the ADR-018 water-inventory reset
+#               (ADR-079, ADR-083)
+#   transport   temperatureDependentD true, Sct 0.7, chemistryLayers 5
+#   splitting   Strang, chemistryInterval 1, dt = 0.1 s (ADR-072/083)
+#   windows     endTime 18005 s, writeInterval 300 s -- both Paakkonen
+#               windows (1.39 h = 5004 s; 4.98 h = 17928 s) from one run
+#
+# This case differs from the anchor ONLY in:
+#   Re      = 6000      (U_in = 0.127 m/s; inlet k = 6.0e-5, omega = 5.33)
+#   q''     = 62000 W/m2 (system/solid/changeDictionaryDict)
+#   phase-1 dt = 0.005 s (CFL of the flow-development phase at this Re)
+#
+# Post-processing: python3 post_matched_window.py
 # ============================================================
 
-echo "=== W-06b: Paakkonen q''=62 kW/m2 parametric run ==="
-echo "A_r=1.366 (unchanged), Re=6000 (U=0.127 m/s), q''=62 kW/m2, chemistryLayers 5"
+AR=1.366
+EA=54000
+ENDTIME=18005
+WRITEINT=300
+
+echo "=== W-06b: Re = 6000 (U = 0.127 m/s), q'' = 62 kW/m2, A_r = $AR, Ea = $EA J/mol, Strang/interval-1, transported H/O, ${ENDTIME}s ==="
 echo ""
 
+# --- Mesh setup ---
 runApplication blockMesh
 runApplication topoSet
 restore0Dir
 runApplication splitMeshRegions -cellZones -overwrite
 
-rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,k,omega,nut,cellToRegion}
 rm -f 0/fluid/cellToRegion
 
 runApplication -s fluid changeDictionary -region fluid
 runApplication -s solid changeDictionary -region solid
 
+# Production database, as loaded, no PHASES override: the four-term
+# Plummer and Busenberg (1982) Calcite -analytic line (ADR-073).
 cp ../../../../../chemistry/phreeqc.dat constant/
-cp w03_fouling.pqi constant/
 
+# --- Transport model: locked, WITH D(T); transported excess H and O ---
+sed 's/^Sct.*/Sct                         0.7;/; s/^species.*/species             (C_Ca C_C4 C_Na C_Cl C_Hex C_Oex);/' speciesProperties.base > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+echo "phreeqcRebalanceFraction    0;" >> constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "// Excess H and O (B-06): no measured diffusivity for this bookkeeping" >> constant/fluid/speciesProperties
+echo "// quantity (spec A1); water's own self-diffusion coefficient used," >> constant/fluid/speciesProperties
+echo "// provisionally, scaled by the same DratioT as every other species." >> constant/fluid/speciesProperties
+echo "C_Hex { D D [0 2 -1 0 0 0 0] 2.3e-9;   phreeqcName H;  }" >> constant/fluid/speciesProperties
+echo "C_Oex { D D [0 2 -1 0 0 0 0] 2.3e-9;   phreeqcName O;  }" >> constant/fluid/speciesProperties
+
+# Ea 48000 -> 54000 J/mol (ADR-065 Decision 2), A_r unchanged.
+sed "s/-parms  .*/-parms  $AR  $EA  2  58548/" w03_fouling.pqi > constant/w03_fouling.pqi
+
+# --- Phase 1: flow development (0 to 5 s) ---
 echo ""
-echo "=== Phase 1: Flow development (0 to 5 s, dt=0.005) ==="
-foamDictionary system/controlDict -entry endTime   -set 5
-foamDictionary system/controlDict -entry deltaT    -set 0.005
+echo "=== Phase 1: flow development (0 to 5 s), dt = 0.005 ==="
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
 foamDictionary system/controlDict -entry writeInterval -set 5
 foamDictionary system/controlDict -entry startFrom -set startTime
-foamDictionary system/controlDict -entry chemistryInterval -set 10
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set SNIA
+foamDictionary system/controlDict -entry purgeWrite -set 0
 foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
 
 scaleFoam > log.scaleFoam.phase1 2>&1
-[ $? -ne 0 ] && { echo "ERROR: Phase 1 failed"; exit 1; }
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed -- see log.scaleFoam.phase1"
+    exit 1
+fi
 echo "Phase 1 complete."
 
+# --- Phase 2: production, 5 s to 18005 s (5 h) ---
+# ADR-072 Decision 2: Strang splitting, chemistry every flow step.
 echo ""
-echo "=== Phase 2: Frozen flow + chemistryLayers 5 (5 to 86405 s, dt=0.1, N=10) ==="
-foamDictionary system/controlDict -entry endTime   -set 86405
-foamDictionary system/controlDict -entry deltaT    -set 0.1
-foamDictionary system/controlDict -entry writeInterval -set 21600
+echo "=== Phase 2: 5 to ${ENDTIME} s, frozenFlow, dt=0.1, Strang, chemistryInterval=1, write every ${WRITEINT}s ==="
+foamDictionary system/controlDict -entry endTime -set $ENDTIME
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set $WRITEINT
 foamDictionary system/controlDict -entry startFrom -set latestTime
-foamDictionary system/controlDict -entry chemistryInterval -set 10
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set Strang
 foamDictionary system/controlDict -entry purgeWrite -set 0
 foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
 
-echo "chemistryLayers=5 | A_r=1.366 | q''=62 kW/m2"
 START=$(date +%s)
 scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
 END=$(date +%s)
-ELAPSED=$((END - START))
-[ $? -ne 0 ] && { echo "ERROR: Phase 2 failed"; exit 1; }
 
-echo "Phase 2 complete. Wall-clock: ${ELAPSED} s"
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 2 failed -- see log.scaleFoam.phase2"
+    exit 1
+fi
+
+echo "Phase 2 complete. Wall clock: $((END - START)) s"
 echo ""
-echo "=== Production Summary ==="
-NSTEPS=$(grep -c "^Time = " log.scaleFoam.phase2 2>/dev/null || echo 0)
-echo "Timesteps: $NSTEPS | Wall-clock: ${ELAPSED} s"
-grep "Chemistry zone:" log.scaleFoam.phase2 | head -1
-tail -10 log.scaleFoam.phase2 | grep -E "scaleThickness|precipitationRate|SI_calcite"
+echo "Snapshots written:"
+ls -d [0-9]* 2>/dev/null | sort -g | tr '\n' ' '
 echo ""
-echo "=== W-06b run complete ==="
+echo ""
+echo "Next: python3 post_matched_window.py"

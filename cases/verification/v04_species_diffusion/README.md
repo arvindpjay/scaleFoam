@@ -1,6 +1,8 @@
 # V-04: Species Diffusion Verification
 
+
 ## Purpose
+
 
 Verify that scaleFoam correctly solves the diffusion equation for a species
 concentration field. A Gaussian pulse spreads according to the analytical
@@ -10,14 +12,16 @@ $$\frac{\partial C}{\partial t} = D \nabla^2 C$$
 
 This is the second transport verification case in the validation ladder (Stage 1).
 
-## What It Tests
+### What It Tests
+
 
 - Pure diffusion of a species concentration field ($C_{Ca}$) with no flow
 - Gaussian spreading rate matches the analytical solution
 - Mass conservation of the diffusion equation
 - Correctness of the diffusion coefficient lookup from `speciesProperties`
 
-## Case Setup
+## Configuration
+
 
 | Parameter | Value |
 |-----------|-------|
@@ -29,7 +33,30 @@ This is the second transport verification case in the validation ladder (Stage 1
 | End time | 1 s |
 | Time step | dt = 0.001 s |
 
-## Analytical Solution
+## How to run
+
+
+```bash
+cd ~/scaleFoam/cases/v04_species_diffusion/
+./Allrun
+```
+
+Or step by step:
+
+```bash
+blockMesh
+mkdir -p constant/fluid
+cp -r constant/polyMesh constant/fluid/polyMesh
+python3 setGaussian.py    # writes Gaussian IC to 0/fluid/C_Ca
+scaleFoam
+python3 post.py           # prints pass/fail
+python3 plot.py           # generates v04_diffusion.pdf
+```
+
+## Results
+
+### Analytical Solution
+
 
 The Gaussian evolves as:
 
@@ -41,14 +68,14 @@ At $t = 1$ s: $\sigma(1) = \sqrt{0.02^2 + 2 \times 10^{-5} \times 1} = 0.004583$
 
 The peak decreases and the width increases, but the total mass (area under curve) is conserved.
 
-## Results
 
 | Check | Result | Criterion | Status |
 |-------|--------|-----------|--------|
 | $L_2$ error | 1.46e-5 | < $10^{-4}$ | PASS |
 | Mass balance | Relative error = 1.56e-10 | < $10^{-6}$ | PASS |
 
-## Discussion of Results
+## Discussion
+
 
 ### What the plots show
 
@@ -104,26 +131,21 @@ so diffusion errors contribute negligibly to the overall species transport.
 The test uses a large D to make diffusion the sole transport mechanism and
 produce measurable spreading within a short simulation time.
 
-## How to Run
+## Status
 
-```bash
-cd ~/scaleFoam/cases/v04_species_diffusion/
-./Allrun
-```
+**V-04** in the project validation matrix (VALIDATION.md). **PASS**, 2/2
+acceptance criteria (Results table above), as recorded before this pass;
+not re-run.
 
-Or step by step:
+**This case's `Allrun` cannot currently complete from a clean checkout**,
+the same defect found in V-03 (see its README, corrected 2026-09-02, branch
+`case-hygiene`): `git ls-files` shows no `0/` or `0.orig/` was ever
+committed for this case, so `scaleFoam` cannot find `0/fluid/{p,T,U,C_Ca}`
+at start-up. Not re-run this pass; the existing plots and Results table
+predate this gap.
 
-```bash
-blockMesh
-mkdir -p constant/fluid
-cp -r constant/polyMesh constant/fluid/polyMesh
-python3 setGaussian.py    # writes Gaussian IC to 0/fluid/C_Ca
-scaleFoam
-python3 post.py           # prints pass/fail
-python3 plot.py           # generates v04_diffusion.pdf
-```
+## Provenance
 
-## Files
 
 | File | Description |
 |------|-------------|
@@ -135,7 +157,3 @@ python3 plot.py           # generates v04_diffusion.pdf
 | `system/blockMeshDict` | 400-cell 1D mesh |
 | `system/controlDict` | dt = 0.001 s, endTime = 1 s |
 | `constant/fluid/speciesProperties` | Species list with $D_{Ca} = 10^{-5}$ m$^2$/s |
-
-## Validation ID
-
-**V-04** in the project validation matrix (VALIDATION.md).

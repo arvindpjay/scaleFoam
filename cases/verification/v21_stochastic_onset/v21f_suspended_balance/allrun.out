@@ -1,0 +1,29 @@
+=== V-21f: suspended solid and the closed species balance ===
+    branch binary: /home/andam/scaleFoam-wt/bin-soc3/scaleFoam
+    p_a = 0.5, attachmentSigma = 0.3, A_r rescaled 5.9721e14 -> 1.194420e+15
+
+--- running work_off with A_r 5.9721e14 ---
+
+--- running work_pa1 with A_r 5.9721e14 ---
+
+--- running work_pa05 with A_r 1.194420e+15 ---
+
+=== V-21f: suspended solid and the closed species balance ===
+
+[PASS] a sticking fraction of one with no spread reproduces the run without the closure
+       88 field files compared by SHA-256, 0 differ, 0 missing, 0 extra; the 6 files the closure writes of its own (CaCO3susp, attachmentEfficiency, coverage, nucleationTime, onsetThreshold, suspendedSource) are left out of the identity, since the control could not have written them
+[FAIL] the species balance closes: solution loss = wall + suspended + out
+       worst relative residual over 2440 steps with a reaction is 7.763e-06; at the end of the run the solution lost 1.891907e-07 mol, of which 9.407649e-08 is on the wall, 2.201573e-08 is in suspension and 7.415417e-08 has left the domain, with a residual of -1.469e-12 mol
+[FAIL] transport loses nothing: what the wall handed to the flow is still accounted for
+       worst relative departure of (suspended + out) from the source plus the clip is 1.544e-05 over 2440 steps; 77.96 % of the 9.511423e-08 mol produced had left the domain by t = 305 s, and a clip of negative undershoots put back 1.054e-09 mol
+[PASS] the sticking fraction the wall actually keeps is the one that was asked for
+       the wall kept 0.4973 of the reaction extent against the requested p_a = 0.5.  The two differ by the plate average of the per-face spread, whose standard error at sigma = 0.3 over the wall row is about 0.0300, and by the clip at one that the lognormal draw runs into from above
+[NOTE] the wall mass after rescaling A_r by 1/p_a
+       the wall holds 9.407649e-08 mol at p_a = 0.5 with A_r/p_a against 1.512530e-07 mol at p_a = 1, a ratio of 0.6220 against the ensemble band of 0.0900.  The shortfall is the transport-limited regime: doubling the gross rate draws calcium out of the wall row faster, Omega falls, and the extent does not double.  The rescaling has to be re-fitted at each p_a on this case
+
+=== summary ===
+  PASS  a sticking fraction of one with no spread reproduces the run without the closure
+  FAIL  the species balance closes: solution loss = wall + suspended + out
+  FAIL  transport loses nothing: what the wall handed to the flow is still accounted for
+  PASS  the sticking fraction the wall actually keeps is the one that was asked for
+  2/4 passed

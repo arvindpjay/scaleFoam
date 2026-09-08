@@ -1,252 +1,181 @@
-# S-09: PHREEQC Database Validation — Calcite $K_{sp}$ vs Temperature
+# S-09 / S-09b: calcite $K_{sp}$ database comparison (programme row B-05)
 
 ## Purpose
 
-Compare how five PHREEQC thermodynamic databases represent calcite solubility
-as a function of temperature, against the experimental reference of Plummer &
-Busenberg (1982). This is a pure analytical study (no OpenFOAM mesh or solver):
-all curves are computed directly from the polynomial coefficients stored in the
-database files. The study answers two questions:
+Two related, purely analytical studies (no OpenFOAM mesh or solver run) of how
+PHREEQC databases represent calcite solubility as a function of temperature.
 
-1. **Robustness check (30–95°C):** Do all databases give consistent results
-   within the current validated operating envelope? If yes, the scaleFoam
-   results are database-robust. If no, the calibrated $A_r$ is implicitly
-   database-specific.
-2. **High-temperature selection (>100°C):** Which database is most accurate
-   for the pressurized-water extension in Stage 6?
+**S-09** (`s09_database_validation.py`, original) compares five databases'
+**closed-form fits** — `phreeqc.dat`, `stimela.dat`, `llnl.dat`,
+`diagenesis.dat`, `geothermal.dat` — against the Plummer and Busenberg (1982)
+**closed-form fit**, over 5-200 $^\circ$C. This is a fit-vs-fit
+self-consistency check: it establishes that `phreeqc.dat`'s three-term line
+diverges from the P&B fit above 50 $^\circ$C, but it cannot say which fit is
+closer to reality.
 
-See ADR-029 (S-09 study design) and ADR-030 (Stage 6 database selection).
+**S-09b** (`s09b_ksp_expressions.py`, this session, programme row B-05)
+answers that question directly: it reads Plummer and Busenberg (1982)'s own
+**primary experimental data** (Table 14, the temperature-averaged values with
+stated standard deviation that their regression was fitted to) and computes
+residuals of the solver's line, the four-term line, and `llnl.dat` against
+that measured data, restricted to 50-90 $^\circ$C — the exact question the
+architecture review (D1.11a) and programme row B-05 pose. It also propagates
+the answer through to the anchor's own water and wall temperature (92
+$^\circ$C): the ratio in $K_{sp}$, in $\Omega_b$, and in the rate law's
+driving force $(\Omega_b-1)^2$.
 
-## Scientific background
+See the research repository (PhdResearch repo)
+for the full specification, assumption register and draft decision record.
 
-### Solubility product reaction
+**Database change, 2026-09-02 (branch `b05-adopt-pb82`).** Following this
+case's own recommendation, `chemistry/phreeqc.dat`'s Calcite `-analytic`
+line now carries the four-term Plummer and Busenberg (1982) expression
+(see `cases/verification/v01_phreeqc_si/README.md` for the re-verification).
+Every `s09_logKsp_*` figure and number in this README predates that change
+and was computed from `s09_database_validation.py`'s own hardcoded
+closed-form functions, not from the live database file; wherever those
+figures or this file label a curve `phreeqc.dat`, that label means the
+**previous** three-term Ellis (1959) line, `17.118 -0.046528 -3496`, not
+the line the database carries as of this date. `s09b_ksp_expressions.py`'s
+`solver3()` function is, likewise, the previous line, kept as a named
+historical comparison point, not a description of what the solver runs
+today.
 
-The standard calcite solubility product is defined by:
+## Configuration
 
-$$\mathrm{CaCO_3}(s) \;\rightleftharpoons\; \mathrm{Ca^{2+}} + \mathrm{CO_3^{2-}}, \qquad K_{sp}(T)$$
+No mesh, no solver, no OpenFOAM case. Both scripts are pure Python
+(numpy/matplotlib, S-09b also `phreeqpython`). S-09b's PHREEQC speciation
+uses the anchor's own water and rate-law reference:
 
-Calcite exhibits retrograde solubility: $K_{sp}$ decreases with increasing
-temperature, so $\log K_{sp}$ becomes more negative as $T$ rises. The P&B
-(1982) 4-coefficient polynomial is the accepted experimental reference:
+- Water: `SOLUTION 0/1` of `cases/validation/paakkonen/w03t_matched_window/w03_fouling.pqi`
+  (temp 30 $^\circ$C, pH 8.0 charge, Ca 3.40, C(4) 5.95 as HCO3, Na 5.95,
+  Cl 6.80 mmol/kgw).
+- Three `-analytic` lines compared, each imposed on phreeqpython's bundled
+  `phreeqc.dat` through a `PHASES` override (the same mechanism
+  `createPhreeqcRM.H` uses: `LoadDatabase()` then `RunFile()` on the `.pqi`,
+  where a later `PHASES` block overrides the database's phase entry):
+  - four-term, Plummer and Busenberg (1982): `-171.9065 -0.077993 2839.319 71.595`
+  - solver three-term: `chemistry/phreeqc.dat:970`, `17.118 -0.046528 -3496`
+  - `llnl.dat` self-consistent: `llnl.dat:10876` ($K_{H^+}$) plus `llnl.dat:2097`
+    (its own $K_{a2}$)
+- Anchor wall temperature: 92 $^\circ$C (architecture review D1.11a).
 
-$$\log K_{sp} = -171.9065 - 0.077993\,T_K + \frac{2839.319}{T_K} + 71.595\,\log_{10} T_K$$
-
-where $T_K$ is temperature in Kelvin. This expression is fitted to experimental
-dissolution data over 0–90°C and is the benchmark used here.
-
-### Reaction form differences
-
-Two reaction forms appear across databases:
-
-| Form | Reaction | Used by |
-|---|---|---|
-| CO$_3$ form | $\mathrm{CaCO_3} = \mathrm{Ca^{2+}} + \mathrm{CO_3^{2-}}$ | phreeqc.dat, stimela.dat |
-| H$^+$-coupled | $\mathrm{CaCO_3} + \mathrm{H^+} = \mathrm{Ca^{2+}} + \mathrm{HCO_3^-}$ | llnl.dat, diagenesis.dat, geothermal.dat |
-
-H$^+$-coupled databases are converted to $K_{sp}$ via:
-
-$$\log K_{sp} = \log K_{H^+}(T) + \log K_{a2}(T)$$
-
-where $K_{a2}$ is the bicarbonate dissociation constant, evaluated from the
-P&B (1982) polynomial throughout for consistency.
-
-## Databases compared
-
-| Database | Source | T range | Reaction form | Temperature function |
-|---|---|---|---|---|
-| `phreeqc.dat` | PHREEQC v3 (USGS) | 0–250°C | CO$_3$ | Ellis (1959) 3-coeff analytic |
-| `stimela.dat` | Delft TU (v3.7.0, 2021) | 0–90°C | CO$_3$ | P&B (1982) 4-coeff — identical to reference |
-| `llnl.dat` | LLNL / PHREEQC v3 | 0–300°C | H$^+$-coupled | 5-coeff analytic |
-| `diagenesis.dat` | SupPHREEQC (Zhang et al. 2021) | 0–200°C | H$^+$-coupled | 6-coeff SupPHREEQC polynomial |
-| `geothermal.dat` | SupPHREEQC (Zhang et al. 2021) | 0–300°C | H$^+$-coupled | 6-coeff SupPHREEQC polynomial |
-
-`diagenesis.dat` and `geothermal.dat` were downloaded from
-[HydrogeoIU/SupPHREEQC](https://github.com/HydrogeoIU/SupPHREEQC) (master
-branch, `database/` directory) and installed to:
-`~/scaleFoam/deps/PhreeqcRM/install/share/doc/PhreeqcRM/database/`
-
-**Note on phreeqc.dat:** The installed copy has a binary-encoded section that
-causes standard `grep` to truncate at the `-delta_h` line, missing the
-`-analytic` entry. The case-local `constant/phreeqc.dat` (used by all
-scaleFoam simulations) confirms the full entry:
-`-analytic  17.118  -0.046528  -3496  # Ellis 1959`
-
-## Quantitative results
-
-| Database | $\Delta \log K_{sp}$ at 25°C | at 60°C | at 95°C | at 120°C | at 155°C |
-|---|---|---|---|---|---|
-| P&B (1982) reference | −8.480 | −8.759 | −9.193 | −9.590 | −10.258 |
-| phreeqc.dat (Ellis) | −8.480 | −8.877 | −9.507 | −10.067 | −10.968 |
-| stimela.dat | −8.480 | −8.759 | −9.193 | −9.590 | −10.258 |
-| llnl.dat | −8.504 | −8.824 | −9.291 | −9.702 | −10.370 |
-| diagenesis.dat | −8.554 | −8.876 | −9.360 | −9.775 | −10.436 |
-| geothermal.dat | −8.556 | −8.873 | −9.359 | −9.777 | −10.437 |
-
-$\Delta = \log K_{sp}^{\mathrm{db}} - \log K_{sp}^{\mathrm{P\&B}}$
-
-| Database | $\Delta$ at 95°C | $\Delta$ at 155°C | Direction |
-|---|---|---|---|
-| phreeqc.dat | **−0.315** | −0.710 | Underestimates $K_{sp}$ → overestimates SI |
-| stimela.dat | 0.000 | 0.000 | Exact match to P&B reference |
-| llnl.dat | −0.099 | −0.111 | Small negative bias |
-| diagenesis.dat | −0.167 | −0.178 | Moderate negative bias |
-| geothermal.dat | −0.166 | −0.179 | Nearly identical to diagenesis.dat |
-
-Negative $\Delta$: database predicts stronger retrograde solubility than
-P&B → lower $K_{sp}$ → higher $\Omega$ for the same solution → tendency to
-overpredict deposition rate.
-
-## Figure 1 — $\log K_{sp}$ vs Temperature (`s09_logKsp_vs_T`)
-
-The main panel plots $\log K_{sp}(T)$ for all five databases and the P&B (1982)
-reference over 5–200°C. The grey shaded region marks the validated CFD
-operating envelope (0–95°C wall temperature). Each curve terminates at its
-database's stated upper temperature limit; extrapolated regions are not plotted.
-
-**What the curves show:**
-
-**phreeqc.dat (blue dashed)** uses the Ellis (1959) 3-coefficient expression.
-It matches P&B exactly at 25°C by construction (the log_k anchor point is
-$-8.48$ in both), but diverges progressively above 50°C. By 95°C the
-Ellis curve is 0.32 log units more negative than P&B, and by 155°C the gap
-is 0.71 log units. Ellis predicts a more strongly temperature-dependent
-$K_{sp}$ than the experimental data supports. V-01 confirms PhreeqcRM
-implements Ellis correctly to machine precision, so this divergence is a
-property of the database formula, not a numerical error.
-
-**stimela.dat (green dash-dot)** uses the full P&B (1982) 4-coefficient
-polynomial and is therefore indistinguishable from the reference curve within
-the 0–90°C range. It was updated from the Ellis 3-coeff to P&B 4-coeff in
-version 3.7.0 (March 2021), specifically to correct the high-temperature
-behaviour. Within the validated envelope stimela.dat and P&B (1982) are
-identical to four decimal places.
-
-**llnl.dat (orange dotted)** uses a 5-coefficient LLNL polynomial for the
-H$^+$-coupled reaction. After conversion to $K_{sp}$ via P&B $K_{a2}$, it
-shows a small but consistent negative bias: −0.10 at 95°C, −0.11 at 155°C.
-The near-constant offset suggests systematic differences in the underlying
-LLNL activity model rather than a temperature-dependent divergence. At our
-operating conditions the offset is small and within calibration uncertainty.
-
-**diagenesis.dat and geothermal.dat (red solid and purple dash-dot-dot)**
-are SupPHREEQC databases generated from the SUPCRTBL equation of state
-(Zhang et al. 2021). They use a 6-coefficient polynomial that includes a
-$T^2$ term absent in the standard PHREEQC format, extending accuracy to
-200°C and 300°C respectively. The two curves are nearly identical at all
-temperatures (difference $< 0.001$ log units), which is expected since they
-share the same thermodynamic source data. Their negative bias relative to P&B
-($\Delta \approx -0.17$ at 95°C) reflects the systematic offset from using
-a different $K_{a2}$ for the H$^+$-to-CO$_3$ conversion; the shapes of
-the curves are otherwise consistent with P&B.
-
-## Figure 2 — Deviation from P&B ($\Delta \log K_{sp}$) (`s09_logKsp_deviation`)
-
-The deviation panel isolates the error of each database relative to the P&B
-(1982) experimental reference. The zero line is P&B; the $\pm 0.05$ dashed
-lines indicate a practical acceptance threshold corresponding to roughly
-$\pm 12\%$ error in $K_{sp}$.
-
-**Within the validated envelope (0–95°C, grey region):**
-
-- stimela.dat is on the zero line throughout — it IS the P&B reference.
-- llnl.dat stays within $\pm 0.10$ log units — acceptable for most purposes.
-- phreeqc.dat has a growing negative deviation that reaches $-0.32$ at 95°C,
-  well outside the $\pm 0.05$ band. This is not a numerical error; it is the
-  difference between the 3-coefficient Ellis formula and the 4-coefficient
-  P&B experimental fit. The Ellis curve becomes increasingly pessimistic (more
-  retrograde) than the data support.
-- diagenesis.dat and geothermal.dat have a nearly constant offset of about
-  $-0.17$ log units. This offset is an artefact of using P&B $K_{a2}$ for
-  the reaction form conversion rather than each database's own $K_{a2}$ — the
-  relative shapes of the curves are faithful to their source data.
-
-**Beyond 95°C (extrapolation region):**
-
-- phreeqc.dat diverges sharply: by 155°C the error is $-0.71$ log units,
-  corresponding to a factor of $10^{0.71} \approx 5$ difference in $K_{sp}$.
-  Using phreeqc.dat above 90°C is not defensible for quantitative predictions.
-- llnl.dat's deviation plateaus around $-0.11$ log units — it is more stable
-  but still not the best available for calcite above 100°C per ADR-022
-  Correction 1.
-- diagenesis.dat and geothermal.dat remain within $\pm 0.20$ log units out to
-  their respective upper limits, justifying their selection for Stage 6.
-
-## Self-consistent $K_{a2}$ comparison (Figures 3 & 4)
-
-Figures 1 and 2 use P&B (1982) $K_{a2}$ for all H$^+$-coupled databases, which introduces
-a conversion artefact: any difference between a database's own $K_{a2}$ and P&B's $K_{a2}$
-appears as a spurious offset in $\Delta \log K_{sp}$. Figures 3 and 4 repeat the comparison
-using each database's own HCO$_3^-$ dissociation constant from its SOLUTION\_SPECIES block —
-the same $K_{a2}$ that PHREEQC uses internally during speciation calculations. This is the
-physically meaningful comparison for understanding what each database actually predicts in a
-simulation.
-
-| Database | $\Delta$ at 25°C | at 60°C | at 95°C | at 120°C | at 155°C |
-|---|---|---|---|---|---|
-| phreeqc.dat | 0.000 | −0.118 | −0.315 | −0.477 | −0.710 |
-| stimela.dat | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
-| llnl.dat | −0.048 | −0.062 | −0.024 | **+0.022** | **+0.105** |
-| diagenesis.dat | −0.074 | −0.103 | −0.105 | −0.071 | +0.022 |
-| geothermal.dat | −0.079 | −0.099 | −0.104 | −0.074 | +0.020 |
-
-**Key finding — llnl.dat vs diagenesis.dat:**
-
-In the P&B-$K_{a2}$ comparison (Figures 1–2), llnl.dat appeared closer to the P&B reference
-than diagenesis.dat throughout 0–200°C. This was an artefact of the conversion method.
-Self-consistently:
-
-- **llnl.dat** crosses zero around 110–120°C and reaches $+0.105$ at 155°C — it
-  *overestimates* $K_{sp}$ at high temperature, implying it will underestimate SI and
-  underpredict deposition relative to P&B. The apparent advantage over diagenesis.dat
-  vanishes above 100°C and reverses above 120°C.
-
-- **diagenesis.dat / geothermal.dat** hold $|\Delta| < 0.11$ throughout 0–155°C with the
-  deviation converging toward zero by 155°C. The near-identical result for both SupPHREEQC
-  databases (difference $< 0.005$ log units) confirms their internal consistency.
-
-This confirms ADR-030: diagenesis.dat is the correct Stage 6 primary database. The self-
-consistent comparison also explains why llnl.dat is not recommended above 100°C per
-ADR-022 Correction 1 — its $K_{a2}$ deviates from P&B in a way that partially compensated
-the K$_H^+$ error in the P&B-conversion figures but becomes unfavourable at high temperature.
-
-## Physical implications for scaleFoam
-
-**At 30–95°C (current production runs):**
-phreeqc.dat (Ellis) underestimates $K_{sp}$ by up to 0.32 log units at the
-wall temperature. This means PHREEQC computes a higher supersaturation index
-$\Omega = \mathrm{IAP}/K_{sp}$ than the P&B reference would give — at 90°C,
-$\Omega$ is $10^{0.21} \approx 1.6\times$ higher. The calibrated pre-factor
-$A_r = 1.366$ was fitted against experimental deposition data using this same
-database, so the model is internally consistent. Switching to stimela.dat
-(P&B-accurate) at fixed $A_r$ would reduce $\Omega$ and therefore
-under-predict deposition; $A_r$ would need to be recalibrated. The S-09 CFD
-runs (s09a_llnl, s09b_stimela) will quantify this sensitivity.
-
-**Above 100°C (Stage 6 pressurized systems):**
-phreeqc.dat's error grows rapidly and is not suitable. diagenesis.dat is
-selected as the Stage 6 primary database per ADR-030: it extends to 200°C with
-a SupPHREEQC 6-coefficient polynomial regressed to the Bychkov (2020) data,
-and the diagenesis.dat and geothermal.dat curves are nearly identical below
-200°C (difference $< 0.001$ log units), confirming convergence of the two
-SupPHREEQC datasets.
-
-## Run
+## How to run
 
 ```bash
-cd ~/scaleFoam/cases/s09_database_validation
-python3 s09_database_validation.py
+cd ~/scaleFoam/cases/sensitivity/s09_database_validation
+python3 s09_database_validation.py    # S-09: five databases vs P&B fit, 5-200 C
+python3 s09b_ksp_expressions.py       # S-09b: three lines vs P&B PRIMARY DATA, 50-90/96 C
 ```
 
-## Output files
+`s09b_ksp_expressions.py` requires `phreeqpython` (`pip install --user
+phreeqpython`; already installed in this environment).
 
-| File | Description |
-|---|---|
-| `s09_logKsp_vs_T.pdf/png` | Figure 1: $\log K_{sp}$ vs $T$ for all 5 databases vs P&B (1982) |
-| `s09_logKsp_deviation.pdf/png` | Figure 2: $\Delta \log K_{sp}$ (database $-$ P&B, P&B $K_{a2}$ conversion) vs $T$ |
-| `s09_logKsp_selfconsistent.pdf/png` | Figure 3: $\log K_{sp}$ using each database's own $K_{a2}$ |
-| `s09_logKsp_selfcon_deviation.pdf/png` | Figure 4: $\Delta \log K_{sp}$ (self-consistent $K_{a2}$) vs $T$ |
+## Results
 
-Figures are also copied to `~/Agents/Claude/PhdResearch/writing/figures/`.
+**S-09b residuals against Plummer and Busenberg (1982) Table 14 (their own
+average log $K_c$ and standard deviation, 20 points, 51.1-89.7 $^\circ$C —
+console output of `s09b_ksp_expressions.py`, this session):**
+
+| Expression | RMS residual (log units) | mean bias | max\|residual\| | mean \|residual / std dev\| |
+|---|---|---|---|---|
+| P&B (1982) four-term, fit to this same data | 0.0146 | +0.0055 | 0.0284 | 0.72 |
+| Solver three-term (`phreeqc.dat:970`) | 0.1841 | +0.1736 | 0.2717 (at 88.5 $^\circ$C) | **10.37** |
+| `llnl.dat` self-consistent | 0.0620 | +0.0586 | 0.0875 | 3.71 |
+
+**$K_{sp}$ and $\Omega_b$ ratio on the anchor's own water (`s09b_ksp_expressions.py`):**
+
+| $T_w$ ($^\circ$C) | $\Omega_b$, four-term | $\Omega_b$, solver | $K_{sp}$ ratio (solver/four-term) | $\Omega_b$ ratio (solver/four-term) |
+|---|---|---|---|---|
+| 50 | 16.452 | 19.476 | 0.8448 | 1.1838 |
+| 70 | 20.521 | 30.249 | 0.6784 | 1.4740 |
+| 90 | 27.890 | 53.612 | 0.5202 | 1.9222 |
+| **92 (anchor wall)** | **28.934** | **57.214** | **0.5057** | **1.9774** |
+| 96 | 31.254 | 65.449 | 0.4775 | 2.0941 |
+
+**Driving force at the anchor wall, 92 $^\circ$C:** $(\Omega_b-1)^2$ = 780.3
+(four-term) vs 3160.0 (solver), ratio **4.05x**. At fixed $A_r$, the solver's
+line runs the rate law 4.05x faster than the four-term expression would.
+
+**Figure**, `s09b_ksp_expressions.pdf/png` (three panels): (a) the three
+`-analytic` lines against the primary data with error bars, 50-96 $^\circ$C,
+with the 90-96 $^\circ$C band marked as extrapolated (assumption A2 of the
+spec); (b) the $K_{sp}$ and $\Omega_b$ ratio (solver/four-term) against wall
+temperature, with the anchor's 92 $^\circ$C marked; (c) the driving-force bar
+chart at 92 $^\circ$C.
+
+S-09's original five-database, fit-vs-fit figures (`s09_logKsp_vs_T`,
+`s09_logKsp_deviation`, `s09_logKsp_selfconsistent`,
+`s09_logKsp_selfcon_deviation`) are unchanged; see the file headers of
+`s09_database_validation.py` for that comparison's own numbers, which this
+README does not restate.
+
+## Discussion
+
+The residual table establishes, against measurement rather than against
+another fit, that the four-term Plummer and Busenberg (1982) expression is
+the one the primary data supports in the 50-90 $^\circ$C range that matters
+for this project: its own residual (0.72 standard deviations on average) is
+exactly what is expected of a fit to its own data. The solver's three-term
+line is not a comparably defensible alternative — its residual runs ten
+standard deviations from the measurements on average, one-sided (it always
+predicts a lower $K_{sp}$, hence a higher $\Omega$, than measured), and grows
+with temperature. `llnl.dat` sits between the two but is not a candidate for
+this water and temperature range, which lies inside P&B's own stated domain.
+
+The consequence for the anchor is direct: the solver's line inflates the
+rate-law driving force by a factor of 4.05 at the anchor's own 92 $^\circ$C
+wall relative to what the measured solubility supports. This is not a small
+correction — it is larger than most of the sensitivities examined elsewhere
+in the upgrade programme, and it enters multiplicatively into $A_r$'s
+apparent calibration. What this finding does **not** establish is a
+corrected $A_r$ on its own: $A_r$ was fitted to a deposition rate target, not
+to $\Omega$ directly, and the two lines' effect on the transient/asymptotic
+rate had to be measured by running the anchor, not inferred from the driving
+force alone. The companion case `../../validation/paakkonen/w03t_ksp_pb82/`
+did that measurement: the realised plate-averaged rate ratio is **1.61x**
+(solver/four-term), not 4.05x — the anchor's transport-limited, depletion-
+damped behaviour (the same mechanism the transport-ceiling reconciliation
+argues from the analytic side) more than halves the naive driving-force
+prediction. See that case's README for the full result and the implied
+$A_r$ lower bound.
+
+**What this does not establish.** The 90-96 $^\circ$C band is an
+extrapolation of P&B's own stated 90 $^\circ$C ceiling (assumption A2 of the
+spec); the ranking is not expected to reverse over 2-6 $^\circ$C given both
+curves are smooth and monotonic there, but no primary data confirms this
+directly. `llnl.dat` is carried only as the third comparison point the
+programme row names; it is not proposed as a production alternative.
+
+## Status
+
+| Criterion | Result | Status |
+|---|---|---|
+| Closed-form transcription check (25/50/70/90 $^\circ$C reproduce D1.11a) | reproduced to rounding | PASS |
+| Four-term residual inside P&B's own stated uncertainty (50-90 $^\circ$C) | 0.72 std dev mean | PASS |
+| Solver three-term residual inside stated uncertainty | 10.37 std dev mean | **FAIL** |
+| Database comparison the proposal's §8.2 item 6 promises | delivered with a decision attached | PASS |
+
+Date: 2026-09-02. Solver commit at time of this analysis: `60fa54d` (master,
+snapshotted; this script makes no solver call). Branch: `b05-ksp-comparison`.
+
+## Provenance
+
+- `s09_database_validation.py` (pre-existing): figures `s09_logKsp_*` —
+  unchanged this session.
+- `s09b_ksp_expressions.py` (this session): figure `s09b_ksp_expressions.pdf/png`
+  and all numbers in the Results tables above, from its own console output
+  (branch `b05-ksp-comparison`, see `git log -- cases/sensitivity/
+  s09_database_validation/s09b_ksp_expressions.py` for the commit history).
+- Primary data: `data/plummer_busenberg_1982_table14.csv` (Table 14, used by
+  the script) and `data/plummer_busenberg_1982_table11.csv` (Table 11
+  individual runs, the cross-check); both transcribed from Plummer and
+  Busenberg (1982), zotero key `HTNWZVU3`, via two independent OCR readings
+  that agree to 0.001-0.006 log units at every shared temperature (see each
+  CSV's header and the spec, §1).
+- `llnl.dat` coefficients: `~/scaleFoam/deps/PhreeqcRM/install/share/doc/PhreeqcRM/database/llnl.dat:10876,2097`.
+- Solver line: `chemistry/phreeqc.dat:970`, confirmed against the case-local
+  copy `cases/validation/paakkonen/w03t_matched_window/constant/phreeqc.dat`.
 
 ## References
 
@@ -256,15 +185,20 @@ Figures are also copied to `~/Agents/Claude/PhdResearch/writing/figures/`.
 - Ellis, A.J. (1959). The solubility of calcite in carbon dioxide solutions.
   American Journal of Science 257(5):354–365.
 - Zhang, G., Lu, P., Zhang, Y., Tu, K. & Zhu, C. (2021). SUPPHREEQC.
-  Computers & Geosciences 149:104554. (`zhang_supphreeqc_2021`)
+  Computers & Geosciences 149:104554.
 - Haase, C. et al. (2021). Comparison of thermodynamic data files for PHREEQC.
   Earth-Science Reviews 224:103843.
 
 ## Related
 
-- V-01: verifies PhreeqcRM implements phreeqc.dat (Ellis) correctly
-- ADR-022: temperature validity boundary and database switching strategy
-- ADR-029: S-09 CFD sensitivity scope (phreeqc.dat vs llnl.dat vs stimela.dat)
-- ADR-030: high-T database acquisition and Stage 6 selection (diagenesis.dat)
-- Next: `s09a_llnl/`, `s09b_stimela/` — CFD runs at fixed $A_r$ to quantify
-  sensitivity of predicted deposition rate to database choice
+- V-01: verifies PhreeqcRM implements `phreeqc.dat`'s calcite expression
+  correctly; re-verified 2026-09-02 against the four-term line adopted
+  that date (see the database-change note above).
+- ADR-022, ADR-029, ADR-030: prior database validity/selection decisions
+  (Stage 6, $T>100$ $^\circ$C — not the question this session answers).
+- the research repository D1.11a — the finding
+  that motivated this case.
+- the research repository — the specification
+  and draft decision record.
+- `../../validation/paakkonen/w03t_ksp_pb82/` — the anchor re-run under the
+  four-term line.

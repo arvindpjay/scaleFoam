@@ -1,0 +1,28 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+
+// Carve the insulated-patch segment (x in [0.198, 0.202]) out of the
+// auto-generated solid_to_fluid interface patch, region solid.
+
+actions
+(
+    {
+        name    gapFacesSolid;
+        type    faceSet;
+        action  new;
+        source  patchToFace;
+        patch   solid_to_fluid;
+    }
+    {
+        name    gapFacesSolid;
+        type    faceSet;
+        action  subset;
+        source  boxToFace;
+        box     (0.198 -1 -1) (0.202 1 1);
+    }
+);

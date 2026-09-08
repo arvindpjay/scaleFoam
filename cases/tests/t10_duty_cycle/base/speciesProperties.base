@@ -1,0 +1,104 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+species (C_Ca C_C4 C_Na C_Cl C_Hex C_Oex);
+
+phreeqcDatabase     "phreeqc.dat";
+phreeqcInputFile    "w03_fouling.pqi";
+phreeqcThreads      4;
+
+phreeqcInitialSolution      1;
+phreeqcInitialKinetics      1;
+kineticsWallOnly            true;
+// The chemistry zone is the WALL ROW alone: 1.2e-5 m is above the first
+// cell's centre at 5.714e-6 m and below the second's at 1.812e-5 m.  A second
+// layer would be handed to PhreeqcRM, re-speciated and written back with no
+// reaction of its own (kineticsWallOnly keeps the calcite rate on the wall
+// row), and the round trip's own small drift would then sit inside the closed
+// parcel's books alongside the deposit it is meant to measure.  ADR-056's
+// admissible range is [dy1, 3 dy1]; this is 1.05 dy1.
+chemistryDepth              0.000012;
+Sct                         0.7;
+
+C_Ca
+{
+    D       D [0 2 -1 0 0 0 0] 7.9e-10;
+    phreeqcName     Ca;
+}
+
+C_C4
+{
+    D       D [0 2 -1 0 0 0 0] 1.19e-9;
+    phreeqcName     C;
+}
+
+C_Na
+{
+    D       D [0 2 -1 0 0 0 0] 1.33e-9;
+    phreeqcName     Na;
+}
+
+C_Cl
+{
+    D       D [0 2 -1 0 0 0 0] 2.03e-9;
+    phreeqcName     Cl;
+}
+
+// Transported excess H and O (B-06) in place of the ADR-018
+// water-inventory reset.  No measured diffusivity exists for
+// this bookkeeping quantity; water's own self-diffusion
+// coefficient is used, provisionally.
+C_Hex { D D [0 2 -1 0 0 0 0] 2.3e-9; phreeqcName H; }
+C_Oex { D D [0 2 -1 0 0 0 0] 2.3e-9; phreeqcName O; }
+
+// The deposit's own basis, track M1.  Paakkonen 2015 section 4.1.1 measured a
+// layer of porosity 0.93 at 1100 kg/m3 conducting 0.97 W/(m K).  The
+// solver forms the effective conductivity by the parallel law
+// eps*kappa_water + (1-eps)*kappa_solid, so kappaScale below is the solid
+// phase value that returns the measured 0.9700 W/(m K) at that porosity, and
+// scaleThickness becomes the thickness of the wet layer.
+//   V_m/(1-eps) = 5.275714e-04 m3 of layer per mole of calcite
+depositPorosity             0.93;
+kappaWater                  0.66;
+kappaScale                  5.0885714;
+molarVolume                 3.693e-05;
+
+// --- T-10: the shear closures, the floor and the onset gate -----------------
+//
+// Both shear closures are on so that the wall-shear floor has two readers and
+// the unit case can check that they read one number.  tau_ref is the DECLARED
+// reference at which the residence-time factor is one, so a prefactor
+// calibrated there keeps its value and its meaning; nothing about it is
+// fitted here.  The whole 100 mm slice sits inside the laminar entrance length
+// of this gap (0.05 Re D_h = 0.45 m at Re 1494), so the wall shear falls along
+// the plate rather than reaching the fully developed 6 mu U / h = 0.32 Pa: the
+// development stage measures 1.162 Pa at the leading edge and 0.365 Pa at the
+// outlet.  0.55 Pa is taken as the plate's own reference, near the middle of
+// that range.
+//
+// wallShearFloor is the natural-convection closure of
+// the research repository section 2.4: 0.05 Pa is the low end of
+// the 0.05 to 0.16 Pa band that a Grashof-number estimate of the small-heater
+// chamber returns at a sheath-to-water difference of 30 to 60 K.  It is below
+// tau_ref, which the solver's guard requires.
+shearFactor                 true;
+shearFactorTauRef           0.55;
+shearFactorExponent         1.0;
+shearFactorSource           wallShearStress;
+wallShearFloor              0.05;
+
+// The onset gate carries a prescribed uniform induction time rather than the
+// law, so the whole plate opens at one known instant and the deposit of the
+// two on-phases can be compared without an onset difference between them.
+// The shear term on the induction time is on, so the gate reads the same
+// floored wall shear the growth-rate factor does.
+inductionGate               true;
+inductionTimeUniform        60.0;
+inductionOmegaMin           1.0;
+inductionShearExponent      1.0;
+inductionShearTauRef        0.55;

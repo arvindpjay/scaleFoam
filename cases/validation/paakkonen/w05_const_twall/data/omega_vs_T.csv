@@ -1,0 +1,15 @@
+# saturation ratio of the case water against temperature,
+# Ca 3.40, C(4) 5.95 as HCO3, Na 5.95, Cl 6.80 mmol/kgw, pH 8 charge balanced,
+# against phreeqc.dat as the solver runs it
+T_degC,Omega
+0.5,11.459779
+10,12.401345
+20,13.414781
+25,13.945103
+30,14.496774
+40,15.682340
+50,17.021671
+60,18.597254
+70,20.532822
+80,23.000356
+90,26.231772

@@ -1,0 +1,34 @@
+V-20: turbulent flow and heat transfer verification -- results
+======================================================================
+Fluid properties: rho=996.0 kg/m3, mu=0.0008 Pa s, cp=4182.0 J/(kg K), Pr=5.430, k_f=0.6161 W/(m K), Dh=0.038 m
+
+--- re6000: Re = 6008.4, U_in = 0.127 m/s, final time = 60 s ---
+  Mass-conservation check: U_bulk(x) range [0.12619, 0.12713] m/s (U_in = 0.127 m/s)
+  Band 1 -- friction factor at x = 209.6 mm (most downstream station used):
+    Cf_sim = 0.00964; Cf_Petukhov = 0.00913; Cf_Blasius = 0.00897; mean ref = 0.00905
+    error = 6.53 %  -> FAIL (band 5 %)
+  Band 2 -- local Nusselt number (x = 10 to 210 mm):
+    Nu_fd_Gnielinski = 44.44; Nu_DittusBoelter = 47.71; Nu_sim(fully developed station) = 48.60
+    mean |error| = 19.54 %, max |error| = 22.22 % -> FAIL (band 10 %, mean)
+    for reference only (not the declared band): Nu_sim vs fully developed Gnielinski (no entrance correction) = +9.4 %; vs Dittus-Boelter = +1.9 %
+  Band 3 -- u+ vs y+ (log law, y+>30) at x = 209.6 mm: u_tau = 0.00882 m/s
+    points with y+>30: 16; mean |error| = 7.38 %, max |error| = 11.38 % -> FAIL (band 5 %)
+  Band 4 -- T+ vs y+ (Kader) at the same station:
+    mean |error| = 8.98 %, max |error| = 20.23 % -> PASS (band 15 %, reported)
+  Convergence: plate-average wall T = 355.713 K at t = 60 s; dT/dt (last 1 s) = 0.0106 K/s (0.020 %/s of the total rise above the 303 K inlet)
+
+--- re12000: Re = 12016.7, U_in = 0.254 m/s, final time = 50 s ---
+  Mass-conservation check: U_bulk(x) range [0.25285, 0.25417] m/s (U_in = 0.254 m/s)
+  Band 1 -- friction factor at x = 209.6 mm (most downstream station used):
+    Cf_sim = 0.00762; Cf_Petukhov = 0.00748; Cf_Blasius = 0.00755; mean ref = 0.00751
+    error = 1.49 %  -> PASS (band 5 %)
+  Band 2 -- local Nusselt number (x = 10 to 210 mm):
+    Nu_fd_Gnielinski = 85.30; Nu_DittusBoelter = 83.08; Nu_sim(fully developed station) = 86.04
+    mean |error| = 30.35 %, max |error| = 36.94 % -> FAIL (band 10 %, mean)
+    for reference only (not the declared band): Nu_sim vs fully developed Gnielinski (no entrance correction) = +0.9 %; vs Dittus-Boelter = +3.6 %
+  Band 3 -- u+ vs y+ (log law, y+>30) at x = 209.6 mm: u_tau = 0.01568 m/s
+    points with y+>30: 20; mean |error| = 7.76 %, max |error| = 12.50 % -> FAIL (band 5 %)
+  Band 4 -- T+ vs y+ (Kader) at the same station:
+    mean |error| = 6.77 %, max |error| = 19.61 % -> PASS (band 15 %, reported)
+  Convergence: plate-average wall T = 334.397 K at t = 50 s; dT/dt (last 1 s) = 0.0008 K/s (0.002 %/s of the total rise above the 303 K inlet)
+

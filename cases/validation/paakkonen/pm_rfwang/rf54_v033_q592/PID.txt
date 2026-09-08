@@ -1,0 +1,6 @@
+machine   this laptop (20 cores)
+log       rf54_v033_q592/log.scaleFoam.phase2 (Allrun console in rf54_v033_q592/allrun.out)
+rundir    /home/andam/scaleFoam-wt/pm-rfwang/cases/validation/paakkonen/pm_rfwang/rf54_v033_q592
+binary    /home/andam/scaleFoam-wt/bin-pm-rfwang/scaleFoam (branch pm-rfwang)
+pid       1720375 (phase 1 ran under the same Allrun)
+launched  2026-09-05 16:32 local

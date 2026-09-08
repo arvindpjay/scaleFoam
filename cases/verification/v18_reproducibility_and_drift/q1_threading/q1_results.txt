@@ -1,0 +1,119 @@
+### one thread, binary with PhreeqcRM's default rebalancing
+==============================================================================
+V-18 Q1: run-to-run reproducibility of V-08
+==============================================================================
+
+--- t1_a against t1_b ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+--- t1_a against t1_c ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+--- t1_b against t1_c ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+### four threads, same binary
+==============================================================================
+V-18 Q1: run-to-run reproducibility of V-08
+==============================================================================
+
+--- t4_a against t4_b ---
+    files compared: 73     byte-identical: 53     differing: 20
+    largest differences as a fraction of the field range:
+      7.3925e-04   fluid/SI_calcite  at t = 15
+      6.9331e-04   fluid/SI_calcite  at t = 10
+      3.1620e-04   fluid/Omega  at t = 10
+      2.8587e-04   fluid/Omega  at t = 15
+      1.8298e-04   fluid/precipitationRate  at t = 15
+      9.1795e-05   fluid/precipitationRate  at t = 10
+      5.8446e-05   fluid/C_Ca  at t = 15
+      5.8354e-05   fluid/C_C4  at t = 15
+
+--- t4_a against t4_c ---
+    files compared: 73     byte-identical: 54     differing: 19
+    largest differences as a fraction of the field range:
+      2.8368e-04   fluid/SI_calcite  at t = 15
+      2.2527e-04   fluid/Omega  at t = 15
+      2.0358e-04   fluid/precipitationRate  at t = 15
+      5.0700e-05   fluid/C_Ca  at t = 15
+      5.0676e-05   fluid/C_C4  at t = 15
+      4.8107e-05   fluid/pH  at t = 15
+      4.0054e-05   fluid/calciteMoles  at t = 15
+      1.5278e-06   fluid/Omega  at t = 10
+
+--- t4_b against t4_c ---
+    files compared: 73     byte-identical: 54     differing: 19
+    largest differences as a fraction of the field range:
+      6.9373e-04   fluid/SI_calcite  at t = 10
+      4.5562e-04   fluid/SI_calcite  at t = 15
+      3.1639e-04   fluid/Omega  at t = 10
+      9.4766e-05   fluid/precipitationRate  at t = 15
+      9.2040e-05   fluid/precipitationRate  at t = 10
+      8.1888e-05   fluid/Omega  at t = 15
+      5.1360e-05   fluid/C_Ca  at t = 15
+      5.1246e-05   fluid/C_C4  at t = 15
+
+### four threads, phreeqcRebalanceFraction 0
+==============================================================================
+V-18 Q1: run-to-run reproducibility of V-08
+==============================================================================
+
+--- r4_a against r4_b ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+--- r4_a against r4_c ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+--- r4_b against r4_c ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+### one thread, the two binaries against each other
+==============================================================================
+V-18 Q1: run-to-run reproducibility of V-08
+==============================================================================
+
+--- t1_a against r1_a ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+### the frozen partition against a rebalanced run, and against one thread
+==============================================================================
+V-18 Q1: run-to-run reproducibility of V-08
+==============================================================================
+
+--- t4_a against r4_a ---
+    files compared: 73     byte-identical: 55     differing: 18
+    largest differences as a fraction of the field range:
+      2.8424e-04   fluid/SI_calcite  at t = 15
+      2.2425e-04   fluid/Omega  at t = 15
+      2.0292e-04   fluid/precipitationRate  at t = 15
+      5.0507e-05   fluid/C_Ca  at t = 15
+      5.0493e-05   fluid/C_C4  at t = 15
+      4.7920e-05   fluid/pH  at t = 15
+      3.0040e-05   fluid/calciteMoles  at t = 15
+      1.5068e-06   fluid/Omega  at t = 10
+==============================================================================
+V-18 Q1: run-to-run reproducibility of V-08
+==============================================================================
+
+--- t1_a against r4_a ---
+    files compared: 73     byte-identical: 73     differing: 0
+    IDENTICAL byte for byte
+
+### wall clock and CPU time, last line of each log
+t1_a   ExecutionTime = 888.16 s  ClockTime = 891 s
+t1_b   ExecutionTime = 1164.12 s  ClockTime = 1167 s
+t1_c   ExecutionTime = 1347.6 s  ClockTime = 1364 s
+t4_a   ExecutionTime = 1013.19 s  ClockTime = 279 s
+t4_b   ExecutionTime = 996.79 s  ClockTime = 277 s
+t4_c   ExecutionTime = 1027.9 s  ClockTime = 284 s
+r4_a   ExecutionTime = 1280.53 s  ClockTime = 361 s
+r4_b   ExecutionTime = 1262.66 s  ClockTime = 350 s
+r4_c   ExecutionTime = 1278.01 s  ClockTime = 360 s
+r1_a   ExecutionTime = 963.22 s  ClockTime = 965 s

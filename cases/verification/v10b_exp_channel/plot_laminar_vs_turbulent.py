@@ -25,10 +25,7 @@ COUPON_X0 = 0.0762     # 3" from inlet
 COUPON_X1 = 0.1524     # 6" from inlet
 L_COUPON  = COUPON_X1 - COUPON_X0      # 76.2 mm
 
-OUT = Path(
-    "/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/"
-    "2026-04-17/v10b_laminar_vs_turbulent.png"
-)
+OUT = Path(__file__).parent / "presentations" / "2026-04-17" / "v10b_laminar_vs_turbulent.png"
 
 
 def latest_time_with(case: Path, field: str) -> str | None:

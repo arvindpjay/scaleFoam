@@ -1,0 +1,11 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+rm -rf [1-9]* 0.[1-9]* 0.0[1-9]*
+rm -rf 0
+rm -rf processor*
+rm -rf constant/polyMesh constant/fluid constant/solid
+rm -f constant/regionProperties constant/g constant/cellToRegion
+rm -f constant/phreeqc.dat constant/*.pqi
+rm -rf postProcessing
+rm -f log.* conservationCheck_fluid.dat
+rm -f v20_re6000*.png v20_re6000*.pdf results.txt

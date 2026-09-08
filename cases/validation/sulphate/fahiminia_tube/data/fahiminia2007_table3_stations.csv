@@ -1,0 +1,15 @@
+# Fahiminia, Watkinson and Epstein (2007), Can. J. Chem. Eng. 85(5) 679-691, Table 3.
+# Thermocouple locations along the 771 mm heated section and the clean inside
+# wall temperatures at C_b = 3400 ppm, V = 1.2 m/s.  x is measured from the
+# start of the heated section.  Transcribed, not digitised.
+station,x_mm,T_wc_C,gamma_eff_mJ_m2
+T1,48,73.0,7.5
+T2,125,74.0,7.6
+T3,203,74.7,8.1
+T4,286,76.3,8.5
+T5,361,77.4,8.6
+T6,443,78.4,8.9
+T7,521,79.4,8.9
+T8,600,80.9,9.6
+T9,668,81.4,9.9
+T10,716,82.0,9.6

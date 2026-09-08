@@ -1,0 +1,4 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+rm -rf work_*
+rm -f v21a_results.txt allrun.out

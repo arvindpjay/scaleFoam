@@ -1,0 +1,197 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# F-18: Fahiminia's heated tube, the calcium sulphate case.
+#
+# Specification: the research repository (research repository).
+#
+# PARAMETERS, all derived in the specification and recomputed by generate.py:
+#   9.017 mm inside diameter, 0.254 mm T304 wall, 0.771 m heated length
+#   1.2 m/s upward, Re 25 500, inlet 50 C, loop pressure 653 kPa
+#   q'' 162.7 kW/m2, recovered from run 706's own axial wall-temperature slope
+#   3400 ppm CaSO4 = 24.974 mmol/kgw, sodium chloride background at the
+#     molality of the run's sodium nitrate
+#   deposit: gypsum, porosity 0.345, effective conductivity 1.34 W/(m K),
+#     molar volume 74.7 cm3/mol
+#   E_a 112 500 J/mol (Najibi 1997), n = 2 (Konak 1974); A_r calibrated
+#
+# SUB-CASES
+#   verification         the gypsum saturation index against the database line,
+#                        then kinetic precipitation and mass conservation
+#   routeGypsum/clean    A_r = 0: the clean thermal-hydraulic state
+#   routeGypsum/base     the gypsum path through PhreeqcRM
+#   routeThermal/base    depositionModel thermal, onset below every surface
+#                        temperature reached
+#   routeThermal/onset78 the same with the onset inside the range
+#
+# USAGE
+#   ./Allrun                     everything, in order
+#   ./Allrun routeGypsum/base    one sub-case
+# =============================================================================
+
+export OMP_NUM_THREADS=4
+NICE="nice -n 10"
+
+# Absolute, so a sub-case at any depth finds the database.
+CHEMDIR="$(cd ../../../../chemistry && pwd)"
+
+CLEAN_DEV_END=4          # s, flow and thermal development for the clean case
+CLEAN_END=10             # s, clean steady state
+DEV_END=4                # s, development before the deposit clock starts
+                         # The physical window of each production sub-case is
+                         # set by generate.py from the run's own longest
+                         # measured delay time, and Allrun reads it off the
+                         # generated controlDict.
+DT_DEV=0.001
+DT_PROD=0.002
+
+build_mesh()
+{
+    d=$1
+    ( cd "$d" || exit 1
+      rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+      rm -rf [1-9]* 0.[0-9]*
+      blockMesh > log.blockMesh 2>&1 || { echo "blockMesh FAILED in $d"; exit 1; }
+      checkMesh > log.checkMesh 2>&1
+      topoSet   > log.topoSet 2>&1
+      restore0Dir > /dev/null 2>&1
+      splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+          || { echo "splitMeshRegions FAILED in $d"; exit 1; }
+      rm -f 0/solid/{U,p_rgh,k,omega,nut,alphat,C_Ca,C_S,C_Na,C_Cl,C_Hex,C_Oex,cellToRegion}
+      rm -f 0/fluid/cellToRegion
+      changeDictionary -region fluid > log.cd.fluid 2>&1
+      changeDictionary -region solid > log.cd.solid 2>&1
+      cp "$CHEMDIR/pitzer.dat" constant/
+      cp ./*.pqi constant/
+      cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+      cp constant.orig/fluid/turbulenceProperties     constant/fluid/
+      cp constant.orig/fluid/speciesProperties        constant/fluid/
+      cp constant.orig/solid/thermophysicalProperties constant/solid/
+      cp constant.orig/solid/fvOptions                constant/solid/
+      postProcess -func writeCellCentres -region fluid -time 0 > log.wcc.fluid 2>&1
+      postProcess -func writeCellCentres -region solid -time 0 > log.wcc.solid 2>&1
+    ) || exit 1
+}
+
+# -----------------------------------------------------------------------------
+# Seed pass.  PhreeqcRM reports mol/L and the solver scales by 1000, so a
+# hand-written mol/kgw initial value would leave a step at the edge of the
+# chemistry zone, and the transported excess species have no hand-written value
+# at all.  One pass with a zero rate coefficient and chemistry over the whole
+# domain fixes every species at what the library itself equilibrates to.
+# -----------------------------------------------------------------------------
+seed_pass()
+{
+    [ -f seed.json ] && { echo "seed.json present, skipping the seed pass"; return 0; }
+    echo "=== seed pass: initial composition from PhreeqcRM ==="
+    rm -rf seed && python3 generate.py routeGypsum/clean >/dev/null || return 1
+    cp -r routeGypsum/clean seed
+    ( cd seed
+      sed -i 's/^        -parms  [0-9.e+-]*/        -parms  0.0/' fahiminia_gypsum.pqi
+      sed -i 's/^chemistryDepth .*/chemistryDepth      1.0;/' constant.orig/fluid/speciesProperties
+      foamDictionary system/controlDict -entry endTime -set 1e-06 >/dev/null 2>&1
+      foamDictionary system/controlDict -entry deltaT  -set 1e-06 >/dev/null 2>&1
+      foamDictionary system/controlDict -entry writeInterval -set 1e-06 >/dev/null 2>&1
+      foamDictionary system/controlDict -entry chemistryInterval -set 1 >/dev/null 2>&1
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true >/dev/null 2>&1
+    )
+    build_mesh seed || return 1
+    ( cd seed && $NICE scaleFoam > log.scaleFoam.seed 2>&1 )
+    python3 seed_extract.py seed || return 1
+    rm -rf seed
+    echo ""
+}
+
+run_verification()
+{
+    echo "=== verification 1: gypsum saturation index against the database line ==="
+    ( cd verification/si_gypsum && make -s && make -s run >/dev/null \
+      && python3 post.py | tee si_gypsum_results.txt ) || return 1
+    echo ""
+    echo "=== verification 2 and 3: kinetic precipitation and mass conservation ==="
+    ( cd verification/kinetics_and_mass && ./Allrun ) || return 1
+    echo ""
+}
+
+# The clean case: no deposit, A_r = 0.  Two phases, because the momentum,
+# turbulence and energy equations need to converge before the chemistry does.
+run_clean()
+{
+    echo "=== routeGypsum/clean: the clean thermal-hydraulic state ==="
+    python3 generate.py routeGypsum/clean >/dev/null || return 1
+    build_mesh routeGypsum/clean || return 1
+    ( cd routeGypsum/clean
+      foamDictionary system/controlDict -entry endTime -set $CLEAN_DEV_END >/dev/null
+      foamDictionary system/controlDict -entry deltaT -set $DT_DEV >/dev/null
+      foamDictionary system/controlDict -entry writeInterval -set $CLEAN_DEV_END >/dev/null
+      foamDictionary system/controlDict -entry startFrom -set startTime >/dev/null
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false >/dev/null
+      $NICE scaleFoam > log.scaleFoam.phase1 2>&1 || { echo "phase 1 FAILED"; exit 1; }
+
+      foamDictionary system/controlDict -entry endTime -set $CLEAN_END >/dev/null
+      foamDictionary system/controlDict -entry deltaT -set $DT_PROD >/dev/null
+      foamDictionary system/controlDict -entry writeInterval -set 2 >/dev/null
+      foamDictionary system/controlDict -entry startFrom -set latestTime >/dev/null
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true >/dev/null
+      $NICE scaleFoam > log.scaleFoam.phase2 2>&1 || { echo "phase 2 FAILED"; exit 1; }
+    ) || return 1
+    echo ""
+}
+
+run_production()
+{
+    c=$1
+    echo "=== $c ==="
+    python3 generate.py "$c" >/dev/null || return 1
+    build_mesh "$c" || return 1
+    ( cd "$c"
+      # The physical window is per sub-case and is set by generate.py, so it is
+      # read off the generated controlDict before phase 1 overwrites it.
+      PEND=$(python3 -c "import re; print(re.search(r'endTime\s+(\S+);', open('system/controlDict').read()).group(1))")
+      echo "  physical window: $PEND s"
+      # Phase 1: flow, turbulence and energy to steady state, chemistry off the
+      # clock (the deposit is not yet allowed to grow).
+      foamDictionary system/controlDict -entry endTime -set $DEV_END >/dev/null
+      foamDictionary system/controlDict -entry deltaT -set $DT_DEV >/dev/null
+      foamDictionary system/controlDict -entry writeInterval -set $DEV_END >/dev/null
+      foamDictionary system/controlDict -entry startFrom -set startTime >/dev/null
+      foamDictionary system/controlDict -entry chemistryInterval -set 200 >/dev/null
+      foamDictionary system/controlDict -entry foulingAcceleration/enabled -set false >/dev/null
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false >/dev/null
+      $NICE scaleFoam > log.scaleFoam.phase1 2>&1 || { echo "phase 1 FAILED"; exit 1; }
+
+      # Phase 2: frozen flow, chemistry every step, the fouling macro-step on.
+      foamDictionary system/controlDict -entry endTime -set "$PEND" >/dev/null
+      foamDictionary system/controlDict -entry deltaT -set $DT_PROD >/dev/null
+      foamDictionary system/controlDict -entry writeInterval -set 300 >/dev/null
+      foamDictionary system/controlDict -entry startFrom -set latestTime >/dev/null
+      foamDictionary system/controlDict -entry chemistryInterval -set 1 >/dev/null
+      foamDictionary system/controlDict -entry foulingAcceleration/enabled -set true >/dev/null
+      foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true >/dev/null
+      $NICE scaleFoam > log.scaleFoam.phase2 2>&1 || { echo "phase 2 FAILED"; exit 1; }
+    ) || return 1
+    echo ""
+}
+
+if [ $# -gt 0 ]; then
+    for c in "$@"; do
+        case "$c" in
+            verification)      run_verification || exit 1 ;;
+            routeGypsum/clean) seed_pass && run_clean || exit 1 ;;
+            *)                 seed_pass && run_production "$c" || exit 1 ;;
+        esac
+    done
+else
+    run_verification || exit 1
+    seed_pass || exit 1
+    run_clean || exit 1
+    for c in routeGypsum/base routeGypsum/run708 routeThermal/base routeThermal/onset78; do
+        run_production "$c" || exit 1
+    done
+    python3 post.py | tee results.txt
+    python3 induction_gate_check.py | tee -a results.txt
+    python3 plot.py
+fi

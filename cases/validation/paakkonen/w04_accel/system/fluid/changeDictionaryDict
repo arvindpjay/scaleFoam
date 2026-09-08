@@ -362,3 +362,63 @@ C_Cl
         }
     }
 }
+
+// C_Hex/C_Oex (ADR-079, programme row B-06): inlet 5.6838981 / 17.649143
+// mol/m3, PhreeqcRM's own initial equilibration of SOLUTION 0 (identical
+// composition to SOLUTION 1 in this case).  Same values as w03t_reanchor_c,
+// whose SOLUTION blocks are identical to this case's.
+C_Hex
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 5.6838981;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}
+
+C_Oex
+{
+    boundaryField
+    {
+        inlet
+        {
+            type            fixedValue;
+            value           uniform 17.649143;
+        }
+        outlet
+        {
+            type            zeroGradient;
+        }
+        top
+        {
+            type            zeroGradient;
+        }
+        "fluid_to_solid"
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

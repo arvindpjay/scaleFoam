@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     scaleFoam;
+
+startFrom       latestTime;
+startTime       0;
+stopAt          endTime;
+endTime         200000;
+
+deltaT          2;
+adjustTimeStep  no;
+
+writeControl    runTime;
+writeInterval   20000;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  12;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;
+
+chemistryInterval 1;
+
+// Strang, on V-13's evidence.  The thermal relaxation time of the 1 mm water
+// layer is H^2/alpha = 6.8 s, so dt = 2 s resolves the fast field while the
+// deposit moves on a timescale of 10^3 s and longer.  The dense thickness
+// series post.py fits comes from the per-chemistry-step log line, not from the
+// write times, so the write interval is set for field diagnostics only.
+
+splittingMethod Strang;
+
+// ************************************************************************* //

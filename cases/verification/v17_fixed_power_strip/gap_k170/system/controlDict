@@ -1,0 +1,57 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     scaleFoam;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         300;
+
+deltaT          0.02;
+
+writeControl    adjustableRunTime;
+
+writeInterval   20;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  8;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   6;
+
+runTimeModifiable true;
+
+adjustTimeStep  yes;
+
+maxCo           0.5;
+
+maxDeltaT       0.3;
+
+// Chemistry is present but inert here (no RATES block; V-05's precedent):
+// running PhreeqcRM every step over the whole fluid region is by far the
+// dominant cost with no effect on the thermal result under test, so it is
+// stepped only occasionally.
+chemistryInterval 500;
+
+// Cp reduced 20x above to accelerate the solid's thermal equilibration
+// toward steady state (harmless: the steady equation does not contain
+// rho*cp; only the transient path is faster). Implicit diffusion is
+// unconditionally stable, so maxDi is relaxed to match -- a high diffusion
+// number costs transient accuracy, not stability, and only steady state
+// is being sought here.
+maxDi 1000;

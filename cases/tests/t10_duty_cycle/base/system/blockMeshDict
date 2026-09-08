@@ -1,0 +1,142 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// T-10, the duty-cycle unit case: a two-dimensional slice of a small-heater
+// heater's chamber (see the research repository).
+//   Fluid:   0 < y < 0.003 m    3 mm water gap, of the order of the product's
+//   Solid:  -0.002 < y < 0 m    2 mm sheath wall, AISI 316L
+//   Plate:   0 < x < 0.1 m      outer face held at a fixed temperature, which
+//                               is what a chamber sitting against a hot sheath
+//                               with the power off looks like; a fixed FLUX
+//                               would drive a shut chamber to boiling in
+//                               minutes of flow clock
+//   Inlet:   uniform 0.20 m/s in the on state, closed in the off state
+//   Water:   base, pH 8.1000, total C(4) 5.8611 mmol/kgw (the anchor's water)
+//   Wall-normal: Ny = 40, first cell dy1 = 11.4282 um,
+//   a_v = 1/dy1 = 87502.9 1/m, symmetric grading to both walls
+//   Axial: 20 uniform cells of 5.00 mm
+//   Chamber water 3.0e-7 m3, wall area 1.0e-4 m2, so 1.02e-6 mol of calcium
+//   is trapped when the draw stops.
+
+scale   1;
+
+yBot    -0.002;
+yInt     0;
+yTop     0.003;
+
+xIn      0;
+xOut     0.1;
+
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    ($xIn  $yBot $zFront)   // 0
+    ($xOut $yBot $zFront)   // 1
+    ($xOut $yInt $zFront)   // 2
+    ($xIn  $yInt $zFront)   // 3
+    ($xOut $yTop $zFront)   // 4
+    ($xIn  $yTop $zFront)   // 5
+
+    ($xIn  $yBot $zBack)    // 6
+    ($xOut $yBot $zBack)    // 7
+    ($xOut $yInt $zBack)    // 8
+    ($xIn  $yInt $zBack)    // 9
+    ($xOut $yTop $zBack)    // 10
+    ($xIn  $yTop $zBack)    // 11
+);
+
+blocks
+(
+    // Solid: 20 x 5
+    hex (0 1 2 3 6 7 8 9) (20 5 1) simpleGrading (1 1 1)
+
+    // Fluid: 20 x 40, fine at both walls
+    hex (3 2 4 5 9 8 10 11) (20 40 1)
+    simpleGrading
+    (
+        1
+        (
+            (0.5 20 20.0)
+            (0.5 20 0.05)
+        )
+        1
+    )
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (3 9 11 5)
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (2 4 10 8)
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (5 11 10 4)
+        );
+    }
+    heatedWall
+    {
+        type wall;
+        faces
+        (
+            (0 1 7 6)
+        );
+    }
+    solidInlet
+    {
+        type wall;
+        faces
+        (
+            (0 6 9 3)
+        );
+    }
+    solidOutlet
+    {
+        type wall;
+        faces
+        (
+            (1 2 8 7)
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 2 1)
+            (3 5 4 2)
+            (6 7 8 9)
+            (9 8 10 11)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

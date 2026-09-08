@@ -1,0 +1,65 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+species             (C_Ca C_C4 C_Na C_Cl);
+
+phreeqcDatabase     "phreeqc.dat";
+phreeqcInputFile    "v14_thermal_feedback.pqi";
+phreeqcThreads      4;
+phreeqcInitialSolution  1;
+phreeqcInitialKinetics  1;
+
+// One cell row.  chemistryDepth is 0.9*dy, which sits between the first cell
+// centre at 0.5*dy and the second at 1.5*dy on every mesh in the family, so
+// the reactive zone is exactly the row the surface flux is meant to represent
+// and a_v = 1/dy makes the volumetric sink equal that flux.
+chemistryDepth      2.250000000000e-05;
+
+// Left false on purpose.  With kineticsWallOnly true the solver overwrites
+// H, H2O, O and Charge every chemistry step from an internal correlation
+// (the ADR-018 drift reset), which imposes the pH instead of letting PHREEQC
+// compute it, and the analytical reference would no longer be external.
+// Configuration b switches it on to measure exactly that.
+kineticsWallOnly    false;
+
+// The domain is NOT isothermal here, so the diffusivity scaling is switched
+// off explicitly rather than by accident: the calcium supply must stay a known
+// constant while the temperature moves.
+temperatureDependentD   false;
+
+// The deposit basis.  kappaScale is the SOLID-phase conductivity; 0.02 W/(m K)
+// is a manufactured value, two orders below calcite, chosen so 25 um of
+// deposit produces a 25 K rise rather than the 0.02 K a physical conductivity
+// would give at this flux.  It makes the feedback measurable in a short run
+// and it enters the closed form through beta = q''/kappa_eff, so nothing is
+// hidden by it.
+//
+// depositPorosity and kappaWater are set from EPS, KS and KW at the top of
+// Allrun.  The default basis is eps = 0, which is the dense limit and is
+// bit-for-bit the pre-B-02 solver.  The case is also run at eps = 0.5, where
+// the thickness doubles for the same deposited moles and the conductivity
+// becomes the parallel mixture, to show that the closed form of post.py
+// accepts a second (delta, kappa) pair rather than only this one.
+kappaScale              0.02;
+kappaWater              0.6;
+depositPorosity         0.0;
+
+// wall: chemistry is handed the near-wall cell temperature with no correction.
+// This is the default and what every production case uses.
+chemistryTemperature    wall;
+
+Sct                 0.7;    // laminar: nut = 0, so this never acts
+
+C_Ca { D D [0 2 -1 0 0 0 0] 7.9e-10;  phreeqcName Ca; }
+C_C4 { D D [0 2 -1 0 0 0 0] 1.19e-9;  phreeqcName C;  }
+C_Na { D D [0 2 -1 0 0 0 0] 1.33e-9;  phreeqcName Na; }
+C_Cl { D D [0 2 -1 0 0 0 0] 2.03e-9;  phreeqcName Cl; }
+
+// ************************************************************************* //

@@ -1,0 +1,43 @@
+#!/bin/bash
+# V-22: does the per-cell area-to-volume correction reproduce the closed-form
+# batch solution on a mesh whose wall cells are deliberately unequal?
+#
+# Four runs, all with the same solver:
+#
+#   base       perCellAreaVolume off, so one global a_v = 1/(75 um) is used for
+#              all four columns.  This is the mass-conserving single value for
+#              this mesh and it is expected to FAIL the per-column check.
+#   fix_dt1    correction on, reference a_v = 50000 1/m, which is the largest
+#              on the mesh, so every per-cell scale is at most one.
+#   fix_dt0p1
+#   fix_dt0p01 the correction post-scales an increment PhreeqcRM integrated at
+#              the reference a_v, so its error is first order in the chemistry
+#              step.  These two show the error falling with the step, which is
+#              what separates a first-order splitting error from a wrong
+#              implementation.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+restore0Dir 2>/dev/null || { rm -rf 0; cp -r 0.orig 0; }
+runApplication blockMesh
+runApplication topoSet
+runApplication splitMeshRegions -cellZones -overwrite
+rm -rf 0; cp -r 0.orig 0
+
+run () {  # $1 tag  $2 dt  $3 a_v  $4 perCell(true|false)
+  local tag=$1 dt=$2 av=$3 pc=$4
+  sed -i "s/^        -parms .*/        -parms  2.70699e-09  0  1  $av/" constant/toy_av.pqi
+  foamDictionary constant/fluid/speciesProperties -entry perCellAreaVolume -set "$pc" > /dev/null
+  foamDictionary constant/fluid/speciesProperties -entry areaVolumeRef     -set "$av" > /dev/null
+  foamDictionary system/controlDict -entry deltaT        -set "$dt" > /dev/null
+  foamDictionary system/controlDict -entry writeInterval -set 100   > /dev/null
+  rm -rf 0 [1-9]* 0.[0-9]*; cp -r 0.orig 0
+  scaleFoam > "log.$tag" 2>&1
+  echo "=== $tag : dt=$dt, a_v=$av, perCellAreaVolume=$pc ==="
+  python3 check.py 100
+}
+
+run base       1    13333.333 false
+run fix_dt1    1    50000     true
+run fix_dt0p1  0.1  50000     true
+run fix_dt0p01 0.01 50000     true

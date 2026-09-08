@@ -1,0 +1,103 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# =============================================================================
+# V-21e: lateral growth moves deposit sideways without creating or losing any.
+#
+# THE QUESTION.  Crystal growth is normal to the local deposit surface, so a
+# bump grows sideways as well as upward and a rough profile fills itself in at
+# scales below its own thickness.  The closure represents that by spreading the
+# mole increment a face receives at a chemistry step over its two-ring
+# wall-patch neighbourhood with a Gaussian kernel whose width is c_s times the
+# local deposit thickness.  Two things then have to be true: the redistribution
+# must move mass rather than make it, and the profile must come out smoother.
+#
+# THE CASE.  The Paakkonen laminar-channel anchor short run, with the closure
+# on and the induction law bypassed by a prescribed 60 s induction time, so
+# that the scatter in the onset threshold leaves a visibly stepped axial
+# profile for the kernel to act on.  Three runs on the same seed, differing
+# only in the kernel width.
+#
+#   c_s = 0     the reference profile
+#   c_s = 1     the value the specification proposes
+#   c_s = LARGE the width at which the kernel actually spans a wall cell on
+#               this mesh, computed from the reference run's own final
+#               thickness and cell size
+#
+# THE THIRD RUN EXISTS BECAUSE OF A SCALE ARGUMENT.  The kernel width is
+# c_s * delta, and on every mesh in this base the wall cell is a fraction of a
+# millimetre across while the deposit after a short run is a fraction of a
+# micrometre thick.  At c_s of order one the kernel is therefore narrower than
+# a cell by four or five orders of magnitude and cannot move anything, which
+# is what the second run measures and reports.  The third run drives c_s to
+# the width where the kernel spans about one cell, which is what exercises the
+# redistribution and shows the jaggedness fall.
+#
+# ACCEPTANCE.  The total deposited moles agree with the reference to
+# round-off in every run, and the jaggedness index of the final wall profile
+# falls in the run whose kernel is resolvable.
+#
+# Spec: the stochastic-onset specification section 2.8
+# =============================================================================
+
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+ANCHOR=../../../validation/paakkonen/ks_regression
+SOC_BIN_DIR=${SOC_BIN_DIR:-$FOAM_USER_APPBIN}
+CHEMDB=$(cd ../../../../chemistry && pwd)/phreeqc.dat
+
+TUNIF=60.0
+ENDT=605
+SEED=20260904
+
+if [ ! -d "$ANCHOR" ]; then echo "anchor case not found at $ANCHOR"; exit 1; fi
+
+echo "=== V-21e: lateral growth on the anchor short case ==="
+echo "    branch binary: $SOC_BIN_DIR/scaleFoam"
+
+make_work()   # $1 = tag, $2 = c_s
+{
+    rm -rf "work_$1"
+    cp -r "$ANCHOR" "work_$1"
+    ( cd "work_$1" && ./Allclean > /dev/null 2>&1 )
+    rm -f "work_$1"/allrun.out "work_$1"/conservationCheck_fluid.dat
+    sed -i "s|\.\./\.\./\.\./\.\./chemistry/phreeqc.dat|$CHEMDB|" \
+        "work_$1/Allrun"
+    sed -i "s/^ENDTIME=.*/ENDTIME=$ENDT/" "work_$1/Allrun"
+
+    cat >> "work_$1/speciesProperties.base" <<EOF
+
+// --- Induction gate and the stochastic onset and coverage closure -----------
+// The scatter in the onset threshold is what leaves a stepped axial profile
+// for the lateral kernel to act on; the coverage is off so that the only
+// difference between the three runs is the kernel width.
+// Spec: the stochastic-onset specification
+inductionGate           true;
+inductionTimeUniform    $TUNIF;
+stochasticOnset         true;
+onsetSpread             1;
+onsetSeed               $SEED;
+coverageTime            0;
+lateralGrowth           $2;
+EOF
+
+    echo ""
+    echo "--- running work_$1 with lateralGrowth $2 ---"
+    ( cd "work_$1" && PATH="$SOC_BIN_DIR:$PATH" ./Allrun > allrun.out 2>&1 )
+    if [ $? -ne 0 ]; then
+        echo "work_$1 failed; see work_$1/allrun.out"; exit 1
+    fi
+}
+
+make_work cs0 0
+make_work cs1 1
+
+# The width at which the kernel spans about one wall cell, read from the
+# reference run's own final thickness and its own cell spacing.
+CSBIG=$(python3 resolvable_cs.py work_cs0)
+echo ""
+echo "    kernel resolvable on this mesh at c_s = $CSBIG"
+make_work csbig "$CSBIG"
+
+echo ""
+python3 post.py "$CSBIG" | tee v21e_results.txt

@@ -1,0 +1,10 @@
+run                    a02_rf147_accel against rf147_v027_q576
+compared window        855.4 to 4505.0 s of fouling clock, 13 landings
+reference reaches      4955.0 s
+worst landing, R_f     0.545 %
+end of window, R_f     3.050677e-06 against 3.054184e-06, 0.115 %
+deposition rate        6.333298e-10 against 6.328479e-10 m/s, 0.076 %
+fouling clock          4505.0 s
+flow clock             256.0 s
+clock ratio            17.6
+macro-steps            13

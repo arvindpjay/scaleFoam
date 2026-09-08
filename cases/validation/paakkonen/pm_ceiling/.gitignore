@@ -1,0 +1,21 @@
+# Run products of the generated legs.  Every leg is regenerable from
+# pmc_generate.py, and its Allrun (committed) carries the values it executes.
+*/0/
+*/0.orig/
+*/constant/
+*/constant.orig/
+*/system/
+*/postProcessing/
+*/log.*
+*/allrun.out
+*/*.dat
+*/*.csv
+*/PID
+precursor/*/0*/
+precursor/*/constant/
+precursor/*/system/
+precursor/*/log.*
+precursor/*/allrun.out
+run.log
+PIDS.txt
+batch*.log

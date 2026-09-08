@@ -10,6 +10,8 @@ Reads OpenFOAM field files directly.
 """
 
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from pathlib import Path
 import re
@@ -104,7 +106,14 @@ def parse_log_data(logfile):
             T_maxs.append(fluid_Tmax)
             delta_maxs.append(delta)
 
-    return np.array(times), np.array(T_maxs), np.array(delta_maxs)
+    # Both sides of the interface print the scale-resistance line since the
+    # A-12 correction gave the solid side the deposit, so one time can carry two
+    # records.  Keep one per time.
+    times = np.array(times); T_maxs = np.array(T_maxs); delta_maxs = np.array(delta_maxs)
+    if times.size:
+        _, keep = np.unique(times, return_index=True)
+        times, T_maxs, delta_maxs = times[keep], T_maxs[keep], delta_maxs[keep]
+    return times, T_maxs, delta_maxs
 
 
 # =============================================================================
@@ -129,6 +138,8 @@ t_rate = 0.5 * (t_plot[:-1] + t_plot[1:])
 
 # Axial profiles at final time
 time_dirs = get_time_dirs(CASE_DIR)
+time_dirs = [(v, d) for v, d in time_dirs
+             if (CASE_DIR / d / 'fluid' / 'scaleThickness').is_file()]
 final_dir = time_dirs[-1][1]
 
 st_field = read_internal_field(CASE_DIR / final_dir / 'fluid' / 'scaleThickness')
@@ -152,7 +163,12 @@ x_mm = x_mm_all[heated_mask]
 # Also get T_wall from boundary field at each dump time
 T_boundary_data = []
 for t_val, t_dir in time_dirs:
-    T_bnd = read_boundary_field(CASE_DIR / t_dir / 'fluid' / 'T', 'fluid_to_solid')
+    # The macro-stepping algorithm writes a bare time directory at the end of
+    # each equilibration cycle, with uniform/ and no fields.  Skip those.
+    Tpath = CASE_DIR / t_dir / 'fluid' / 'T'
+    if not Tpath.is_file():
+        continue
+    T_bnd = read_boundary_field(Tpath, 'fluid_to_solid')
     if T_bnd is not None:
         T_boundary_data.append((t_val, np.max(T_bnd) - 273.15))
 
@@ -198,6 +214,7 @@ if np.sum(mask_6h) > 5 and np.sum(mask_24h) > 5:
 
 fig1.tight_layout()
 fig1.savefig(CASE_DIR / 'w04_time_evolution.png', dpi=150, bbox_inches='tight')
+fig1.savefig(CASE_DIR / 'w04_time_evolution.pdf', dpi=150, bbox_inches='tight')
 print(f'Saved: w04_time_evolution.png')
 
 # =============================================================================
@@ -237,6 +254,7 @@ ax5.legend(fontsize=9)
 
 fig2.tight_layout()
 fig2.savefig(CASE_DIR / 'w04_axial_profiles.png', dpi=150, bbox_inches='tight')
+fig2.savefig(CASE_DIR / 'w04_axial_profiles.pdf', dpi=150, bbox_inches='tight')
 print(f'Saved: w04_axial_profiles.png')
 
 # =============================================================================
@@ -274,6 +292,7 @@ ax6.annotate('No asymptote under\nconstant heat flux',
 
 fig3.tight_layout()
 fig3.savefig(CASE_DIR / 'w04_Rf_comparison.png', dpi=150, bbox_inches='tight')
+fig3.savefig(CASE_DIR / 'w04_Rf_comparison.pdf', dpi=150, bbox_inches='tight')
 print(f'Saved: w04_Rf_comparison.png')
 
 plt.close('all')

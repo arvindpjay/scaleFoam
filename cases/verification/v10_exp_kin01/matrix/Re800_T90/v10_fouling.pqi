@@ -1,0 +1,76 @@
+# V-10: EXP-KIN-01 pre-validation kinetics
+#
+# Same custom fouling rate as W-03t (ADR-016) but with EXP-KIN-01
+# chemistry: Ca=3.5 mmol/L, Alk=7.0 meq/L (MVP baseline).
+#
+# PARM(4) = a_v is set per-mesh; overridden in speciesProperties.base
+# after mesh generation.
+
+RATES
+Calcite
+    -start
+1  REM Custom CaCO3 fouling rate for heated surfaces (ADR-016)
+2  REM R_wall = A_r * exp(-Ea/(R*TK)) * (Omega-1)^n  [mol/(m2 s)]
+3  REM PARM(1) = A_r [mol/(m2 s)], PARM(2) = Ea [J/mol]
+4  REM PARM(3) = n [-], PARM(4) = a_v = A_face/V_cell [1/m]
+10 moles = 0
+20 IF SI("Calcite") <= 0 THEN GOTO 200
+30 omega = SR("Calcite")
+40 IF omega <= 1.0 THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 rate_wall = k_eff * (omega - 1)^PARM(3)
+70 REM Convert surface rate [mol/(m2 s)] to moles per liter per TIME
+80 REM moles = -rate_wall [mol/(m2 s)] * a_v [1/m] / 1000 [m3/L] * TIME [s]
+90 moles = -rate_wall * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+# SOLUTION 0: Boundary condition (inlet)
+SOLUTION 0    Inlet / boundary condition
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.50
+    C(4)      7.00 as HCO3
+    Na        7.00
+    Cl        7.00
+END
+
+# SOLUTION 1: Domain initial condition
+SOLUTION 1    EXP-KIN-01 synthetic hard water
+    temp      25.0
+    pH        8.0  charge
+    units     mmol/kgw
+    Ca        3.50
+    C(4)      7.00 as HCO3
+    Na        7.00
+    Cl        7.00
+END
+
+# KINETICS 1: Known input kinetics (to be recovered by K-L)
+# A_r = 1.366, Ea = 48000, n = 2
+# PARM(4) = a_v computed from mesh (placeholder, set in Allrun)
+KINETICS 1
+    Calcite
+        -tol    1e-8
+        -m0     0.01
+        -m      0.01
+        -parms  1.366  48000  2  80000
+END
+
+# SELECTED_OUTPUT 1
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+# USER_PUNCH 1
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

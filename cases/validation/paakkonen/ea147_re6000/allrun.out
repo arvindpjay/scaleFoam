@@ -1,0 +1,33 @@
+=== ea147_re6000: A_r = 5.9721e14, Ea = 147700, locked transport, 1805s ===
+
+Running blockMesh on /home/andam/scaleFoam/cases/validation/paakkonen/ea147_re6000
+Running topoSet on /home/andam/scaleFoam/cases/validation/paakkonen/ea147_re6000
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam/cases/validation/paakkonen/ea147_re6000
+Running changeDictionary on /home/andam/scaleFoam/cases/validation/paakkonen/ea147_re6000
+Running changeDictionary on /home/andam/scaleFoam/cases/validation/paakkonen/ea147_re6000
+
+=== Phase 1: flow development (0 to 5 s) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+
+=== Phase 2: 5 to 1805 s, frozenFlow, dt=0.1, N=10, write every 300s ===
+endTime         1805;
+deltaT          0.1;
+writeInterval   300;
+startFrom       latestTime;
+chemistryInterval 10;
+purgeWrite      0;
+frozenFlow      true;
+Phase 2 complete. Wall clock: 421 s
+
+Snapshots written:
+0 0.orig 5 305 605 905 1205 1505 1805 
+
+Next: python3 post_matched_window.py

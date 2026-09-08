@@ -48,6 +48,23 @@ PtrList<fvVectorMatrix> UEqFluid(fluidRegions.size());
 List<scalar> initialMassFluid(fluidRegions.size());
 List<bool> frozenFlowFluid(fluidRegions.size(), false);
 
+// --- Intermittent duty: the two things the duty cycle needs of the flow ----
+// dutySolveFlowFluid suspends the case's own frozenFlow.  A production case
+// freezes the flow after its development phase, which is exact while the inlet
+// profile and the geometry are held, and is NOT exact when the draw stops: the
+// velocity field has to decay in the off-phase and be rebuilt on resume.  The
+// override is set by fluid/dutyCycleStep.H for the whole off-phase and for the
+// resume settle, and cleared when the on-phase's chemistry resumes.  It
+// defaults to false in every region, so a case with no duty cycle takes the
+// case's frozenFlow exactly as before.
+//
+// UResidualFluid is the momentum equation's initial residual on the last
+// solve, the velocity test the resume settle adds to the interface-flux drift
+// test.  It stays at zero in a run that never solves the momentum equation.
+// Spec: the duty-cycle specification sections 3.3 and 3.4.
+List<bool> dutySolveFlowFluid(fluidRegions.size(), false);
+List<scalar> UResidualFluid(fluidRegions.size(), 0.0);
+
 PtrList<fv::options> fluidFvOptions(fluidRegions.size());
 
 List<label> pRefCellFluid(fluidRegions.size());

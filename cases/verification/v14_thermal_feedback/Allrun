@@ -1,0 +1,163 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-14: thermal feedback.
+#
+# The deposit grows into its own thermal resistance.  With a composition
+# independent rate law the thickness obeys one ordinary differential equation
+# whose solution is exact, so the feedback path -- scaleThickness, thermal
+# resistance, wall temperature, Arrhenius rate -- is verified end to end
+# against a closed form.  Nothing else in the suite tests it.
+# =============================================================================
+
+NY=40
+HF=0.001
+AR=3.25e4
+DEV=200          # s of thermal development before the deposit starts
+
+# --- The deposit basis (B-02) ------------------------------------------------
+# EPS  deposit porosity.  0 is the dense limit and the committed default.
+# KS   solid-phase conductivity of the deposit [W/(m K)], manufactured here.
+# KW   pore-fluid conductivity [W/(m K)]; inert at EPS=0.
+# The pair the closed form is checked against is
+#     V_m/(1-EPS)                       thickness basis
+#     EPS*KW + (1-EPS)*KS               effective conductivity
+# Run the second pair with:  EPS=0.5 ./Allrun
+EPS=${EPS:-0.0}
+KS=${KS:-0.02}
+KW=${KW:-0.6}
+
+DY=$(python3 -c "print(f'{$HF/$NY:.12e}')")
+AV=$(python3 -c "print(f'{$NY/$HF:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$HF/$NY:.12e}')")
+
+KEFF=$(python3 -c "print(f'{$EPS*$KW + (1-$EPS)*$KS:.12g}')")
+VMEFF=$(python3 -c "print(f'{36.93e-6/(1-$EPS):.12g}')")
+
+echo "=== V-14: thermal feedback ==="
+echo "    Ny = $NY   dy = $DY m   a_v = $AV 1/m   chemistryDepth = $CD m"
+echo "    deposit basis: eps = $EPS   kappa_s = $KS   kappa_w = $KW"
+echo "                   kappa_eff = $KEFF W/(m K)   V_m/(1-eps) = $VMEFF m3/mol"
+
+build_mesh()
+{
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid/polyMesh constant/solid/polyMesh constant/polyMesh \
+           constant/cellToRegion 0
+    # NY at the top of this script sets the mesh.  system/blockMeshDict is the
+    # generated file and is committed at the default NY so that blockMesh can
+    # also be run on its own.
+    sed -e "s/NY_VALUE/$NY/" system/blockMeshDict.master > system/blockMeshDict
+    blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+    topoSet > log.topoSet 2>&1
+    restore0Dir >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+    CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+    C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+    NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+    CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+    cp system/fluid/changeDictionaryDict system/fluid/cdd.keep
+    sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+        system/fluid/cdd.keep > system/fluid/changeDictionaryDict
+    changeDictionary -region fluid > log.cd.fluid 2>&1
+    cp system/fluid/cdd.keep system/fluid/changeDictionaryDict
+    rm -f system/fluid/cdd.keep
+    changeDictionary -region solid > log.cd.solid 2>&1
+    # The boundary condition's patch entry is the SOLID-phase conductivity and
+    # must agree with speciesProperties, or the solver warns and uses the
+    # speciesProperties value.  Keep the two in step.
+    sed -i "s/kappaScale      [0-9.eE+-]*;/kappaScale      $KS;/" 0/fluid/T 0/solid/T
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+}
+
+set_case()   # $1 = A_r
+{
+    sed -e "s/AR_VALUE/$1/" -e "s/AV_VALUE/$AV/" v14_thermal_feedback.pqi \
+        > constant/v14_thermal_feedback.pqi
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/KINWALL_VALUE/false/" \
+        -e "s/KS_VALUE/$KS/" -e "s/KW_VALUE/$KW/" -e "s/EPS_VALUE/$EPS/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+}
+
+ctrl()   # $1 startFrom, $2 endTime, $3 chemistryInterval, $4 writeInterval
+{
+    sed -e "s/^startFrom .*/startFrom       $1;/" \
+        -e "s/^endTime .*/endTime         $2;/" \
+        -e "s/^chemistryInterval .*/chemistryInterval $3;/" \
+        -e "s/^writeInterval .*/writeInterval   $4;/" \
+        system/controlDict.master > system/controlDict
+}
+
+cp system/controlDict system/controlDict.master
+
+# --- Pass 0: seed the initial field from PhreeqcRM ---------------------------
+echo ""
+echo "--- Pass 0: seeding the initial field from PhreeqcRM ---"
+build_mesh
+sed -e "s/CDEPTH_VALUE/1.0/" -e "s/KINWALL_VALUE/false/" \
+    -e "s/KS_VALUE/$KS/" -e "s/KW_VALUE/$KW/" -e "s/EPS_VALUE/$EPS/" \
+    constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+sed -e "s/AR_VALUE/0.0/" -e "s/AV_VALUE/$AV/" v14_thermal_feedback.pqi \
+    > constant/v14_thermal_feedback.pqi
+ctrl startTime 2 1000000000 2
+scaleFoam > log.scaleFoam.seed 2>&1
+[ -d 2 ] || { echo "seed pass produced no output; see log.scaleFoam.seed"; exit 1; }
+python3 - <<'PYEOF'
+import re, os
+for f in ('C_Ca','C_C4','C_Na','C_Cl'):
+    t = open(os.path.join('2','fluid',f)).read()
+    m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(\s*([-\d.eE+]+)', t) \
+        or re.search(r'internalField\s+uniform\s+([-\d.eE+]+)\s*;', t)
+    v = float(m.group(1))
+    p = f'0.orig/{f}'; s = open(p).read()
+    open(p,'w').write(re.sub(r'internalField\s+uniform\s+\S+;',
+                             f'internalField   uniform {v:.12e};', s))
+    print(f"  seed {f} = {v:.12e} mol/m3")
+PYEOF
+rm -rf 2
+
+# --- Pass 1: thermal development, no deposit ---------------------------------
+echo ""
+echo "--- Pass 1: thermal development to t = $DEV s, zero rate ---"
+build_mesh
+set_case 0.0
+ctrl startTime $DEV 1 $DEV
+scaleFoam > log.scaleFoam.dev 2>&1 || { echo "development failed"; exit 1; }
+postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+python3 -c "
+import re, numpy as np
+def sc(p):
+    t=open(p).read()
+    m=re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\((.*?)\n\)',t,re.S)
+    return np.array([float(x) for x in m.group(1).split()])
+T, y = sc('$DEV/fluid/T'), sc('0/fluid/Cy')
+o=np.argsort(y); y,T = y[o], T[o]
+kf = 8.0e-4*4182/5.43
+ex = 320 + 20000*($HF - y)/kf
+print(f'    kappa_f = {kf:.6f} W/(m K)   R_f = {$HF/kf:.6e} m2 K/W')
+print(f'    near-wall cell T = {T[0]:.4f} K   conduction prediction {ex[0]:.4f} K'
+      f'   difference {T[0]-ex[0]:+.4f} K')
+print(f'    max |T - conduction| over the layer = {np.abs(T-ex).max():.4f} K')
+"
+
+# --- Pass 2: deposit growth --------------------------------------------------
+echo ""
+echo "--- Pass 2: deposit growth, A_r = $AR ---"
+set_case $AR
+ctrl latestTime 9200 1 400
+scaleFoam > log.scaleFoam.run 2>&1 || { echo "run failed, see log.scaleFoam.run"; exit 1; }
+grep -m1 "Chemistry zone\|Kinetics assigned" log.scaleFoam.run | sed 's/^/    /'
+tail -n 40 log.scaleFoam.run | grep -m1 "ExecutionTime" | sed 's/^/    /'
+
+cp system/controlDict.master system/controlDict; rm -f system/controlDict.master
+echo ""
+python3 post.py
+python3 plot.py

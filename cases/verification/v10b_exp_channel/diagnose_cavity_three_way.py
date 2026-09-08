@@ -38,9 +38,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from compare_adr049_smoke import wall_row_fluid, _smooth  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent / "matrix"
-OUT = Path(
-    "/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/2026-04-17"
-)
+OUT = Path(__file__).parent / "presentations" / "2026-04-17"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # Common sim time: mature 24 h snapshot, available in all three cases.

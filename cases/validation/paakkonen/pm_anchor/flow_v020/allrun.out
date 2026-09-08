@@ -1,0 +1,29 @@
+=== flow_v020: U = 0.2 m/s, Ea = 54000, A_r = 0, water base ===
+Running blockMesh on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/flow_v020
+Running topoSet on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/flow_v020
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/flow_v020
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/flow_v020
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-anchor/cases/validation/paakkonen/pm_anchor/flow_v020
+=== Phase 1: development (0 to 5 s) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1000000;
+splittingMethod SNIA;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+=== Phase 2: 5 to 60.0 s, transient, frozenFlow false, chemistry off ===
+endTime         60;
+deltaT          0.005;
+writeInterval   5;
+startFrom       latestTime;
+chemistryInterval 1000000;
+splittingMethod SNIA;
+purgeWrite      0;
+frozenFlow      false;
+Phase 2 complete. Wall clock: 1127 s
+Snapshots:
+0 0.orig 5 10 15 20 25 30 35 40 45 50 55 60 

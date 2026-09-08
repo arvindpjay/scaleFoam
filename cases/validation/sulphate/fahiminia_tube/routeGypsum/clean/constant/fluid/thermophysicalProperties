@@ -1,0 +1,32 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      thermophysicalProperties;
+}
+
+
+// Water, constant properties at 68 C, the mean film temperature of run 706.
+// Pr = mu Cp / k = 2.6229; nu = 4.2361e-07 m2/s; Re = V d / nu = 25543,
+// against the 25100 the paper reports for the same run at its own
+// film-average temperature.
+
+thermoType
+{
+    type            heRhoThermo;
+    mixture         pureMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+mixture
+{
+    specie          { molWeight 18.015; }
+    thermodynamics  { Cp 4189.0; Hf 0; }
+    transport       { mu 0.0004145; Pr 2.622871; }
+    equationOfState { rho 978.5; }
+}

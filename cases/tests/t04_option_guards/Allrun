@@ -1,0 +1,57 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# ============================================================
+# T-04: option guards (SOW upgrade-programme row A-29).
+#
+# Four sub-cases, one per guard, run in sequence (never in parallel: the
+# workstation is shared and each sub-case already builds its own
+# 8500-cell mesh).  Each sub-case's own Allrun performs the run and the
+# pass/fail check against its own log; this script only sequences them,
+# collects the verdicts into results.csv, and reports a summary.
+# ============================================================
+
+set -u
+
+GUARDS="g1_fouling_kernseaton g2_kappascale_disagree g3_kineticsregion g4_chemthreshold"
+
+echo "results.csv" > /dev/null
+echo "guard,expect,exit_code,verdict" > results.csv
+
+OVERALL=0
+for g in $GUARDS; do
+    echo ""
+    echo "############################################################"
+    echo "# $g"
+    echo "############################################################"
+    ( cd "$g" && nice -n 15 ./Allrun )
+    RC=$?
+
+    case "$g" in
+        g1_fouling_kernseaton) EXPECT="abort" ;;
+        g2_kappascale_disagree) EXPECT="warn" ;;
+        g3_kineticsregion) EXPECT="abort" ;;
+        g4_chemthreshold) EXPECT="warn" ;;
+    esac
+
+    if [ $RC -eq 0 ]; then
+        VERDICT="PASS"
+    else
+        VERDICT="FAIL"
+        OVERALL=1
+    fi
+
+    echo "$g,$EXPECT,$RC,$VERDICT" >> results.csv
+done
+
+echo ""
+echo "=== T-04 summary ==="
+column -s, -t results.csv
+
+if [ $OVERALL -eq 0 ]; then
+    echo "T-04: ALL GUARDS PASS"
+else
+    echo "T-04: AT LEAST ONE GUARD FAILED"
+fi
+
+exit $OVERALL

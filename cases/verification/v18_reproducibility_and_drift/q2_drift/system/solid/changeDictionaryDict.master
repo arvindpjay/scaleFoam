@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The heater is thermally downstream here.  The fluid side of the interface
+// carries a Dirichlet condition (see the fluid dictionary), so the heater
+// simply relaxes to whatever the interface demands; its outer face is
+// insulated.  Nothing in this region can move the wall temperature the
+// chemistry sees, which is the point.
+
+T
+{
+    internalField   uniform TWALL;
+    boundaryField
+    {
+        heatedWall        { type zeroGradient; }
+        solidInlet        { type zeroGradient; }
+        solidOutlet       { type zeroGradient; }
+        // The same Dirichlet ramp as the fluid side.  The interface is NOT
+        // a conjugate coupling in this case: both sides carry the imposed
+        // wall temperature, so the heater cannot move it and cannot be moved
+        // by the deposit.  The patch is still a mapped wall geometrically,
+        // which is what the chemistry zone and the deposit accumulation look
+        // for, so nothing else about the coupling changes.
+        "solid_to_fluid"
+        {
+            type            fixedValue;
+            value           uniform TWALL;
+            
+        }
+        frontAndBack      { type empty; }
+    }
+}
+
+// ************************************************************************* //

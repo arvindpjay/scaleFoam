@@ -24,7 +24,7 @@ COUPON_X0 = 0.015
 COUPON_X1 = 0.215
 L_COUPON  = COUPON_X1 - COUPON_X0
 
-OUT_DIR = Path("/home/andam/Agents/Claude/PhdResearch/knowledge/claims")
+OUT_DIR = Path(__file__).parent / "claims"
 
 
 def read_scalar(path: Path) -> np.ndarray:

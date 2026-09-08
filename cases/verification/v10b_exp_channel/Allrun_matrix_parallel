@@ -1,0 +1,68 @@
+#!/bin/bash
+# V-10b 15-case matrix, run with N concurrent jobs.
+#   Usage:  ./Allrun_matrix_parallel  [endTime_s]  [N_jobs]
+#   Defaults:  endTime = 86400 s (24 h),  N_jobs = 4.
+#
+# Each scaleFoam process uses ~1 CPU + PhreeqcRM 4 threads = 5 effective cores.
+# With 20 cores available, N=4 saturates without oversubscription.
+
+cd "${0%/*}" || exit 1
+END=${1:-86400}
+NJOBS=${2:-4}
+
+mkdir -p matrix results
+
+CASES=(
+    "Re367_q39_T70   367  70  39000  343  4.13e-7"
+    "Re367_q52_T70   367  70  52000  343  4.13e-7"
+    "Re367_q65_T70   367  70  65000  343  4.13e-7"
+    "Re735_q39_T70   735  70  39000  343  4.13e-7"
+    "Re735_q52_T70   735  70  52000  343  4.13e-7"
+    "Re735_q65_T70   735  70  65000  343  4.13e-7"
+    "Re1100_q39_T70 1100  70  39000  343  4.13e-7"
+    "Re1100_q52_T70 1100  70  52000  343  4.13e-7"
+    "Re1100_q65_T70 1100  70  65000  343  4.13e-7"
+    "Re367_q52_T50   367  50  52000  323  5.53e-7"
+    "Re367_q52_T90   367  90  52000  363  3.25e-7"
+    "Re735_q52_T50   735  50  52000  323  5.53e-7"
+    "Re735_q52_T90   735  90  52000  363  3.25e-7"
+    "Re1100_q52_T50 1100  50  52000  323  5.53e-7"
+    "Re1100_q52_T90 1100  90  52000  363  3.25e-7"
+)
+
+echo "=========================================================="
+echo "V-10b parallel matrix — ${#CASES[@]} cases, endTime=${END} s, N=${NJOBS}"
+echo "=========================================================="
+
+run_one() {
+    local row="$1"
+    read TAG RE TC QPP TK NU <<< "${row}"
+    local CASE="matrix/${TAG}"
+
+    rm -rf "${CASE}"
+    mkdir -p "${CASE}"
+    cp -r 0.orig constant.orig system speciesProperties.base v10b_fouling.pqi \
+          Allrun_single Allclean "${CASE}/"
+
+    local START=$(date +%s)
+    (
+        cd "${CASE}"
+        source /usr/lib/openfoam/openfoam2312/etc/bashrc
+        ./Allrun_single "${RE}" "${TK}" "${QPP}" "${END}"
+    ) > "${CASE}.log" 2>&1
+    local RC=$?
+    local DUR=$(( $(date +%s) - START ))
+
+    if [ $RC -ne 0 ]; then
+        echo "FAILED ${TAG} (exit $RC, ${DUR}s)"
+    else
+        echo "DONE   ${TAG} (${DUR}s)"
+    fi
+}
+export -f run_one
+export END
+
+printf '%s\n' "${CASES[@]}" | xargs -I{} -P "${NJOBS}" bash -c 'run_one "$@"' _ {}
+
+echo
+echo "Matrix done. Run postProcess_matrix.py to refresh CSV + plots."

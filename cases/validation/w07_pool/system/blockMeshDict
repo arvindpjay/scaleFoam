@@ -1,0 +1,177 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// W-07: EXP-POOL-01 static pool natural convection
+//
+// 2D axisymmetric wedge (half-angle 2.5 deg)
+//   Solid (coupon):  r = 0..15 mm,  y = -4..0 mm   (SS 316L)
+//   Fluid (water):   r = 0..69.85 mm, y = 0..335 mm
+//   PTFE bottom:     r = 15..69.85 mm, y = 0 (adiabatic wall, not meshed)
+//
+// DNS-level mesh: resolve concentration BL (delta_c ~ 60 um)
+//   dy1 ~ 6 um (10 cells in delta_c)
+//   Radial split at r = 3 mm (stagnation zone):
+//     Inner (r = 0..3mm):    40 cells, dr = 0.075 mm
+//     Outer (r = 3..15mm):   30 cells, dr = 0.4 mm
+//     Annulus (r = 15..70mm): 30 cells
+//   Vertical: 160 cells (graded, 3% height gets 50% cells)
+//
+// Hex ordering: back face (z<0) then front face (z>0)
+
+scale   1;
+
+// Half-angle = 2.5 deg
+// cos(2.5) = 0.9990482, sin(2.5) = 0.0436194
+//
+// r3 = 0.003 m:  x3 = 0.002997,  z3 = 0.000131
+// r1 = 0.015 m:  x1 = 0.014986,  z1 = 0.000654
+// r2 = 0.06985 m: x2 = 0.069783, z2 = 0.003047
+
+vertices
+(
+    // --- Front face (z > 0) ---
+    (0          -0.004   0)           // 0:  axis, solid bottom
+    (0.002997   -0.004   0.000131)    // 1:  r3, solid bottom
+    (0.014986   -0.004   0.000654)    // 2:  r1, solid bottom
+    (0           0       0)           // 3:  axis, interface
+    (0.002997    0       0.000131)    // 4:  r3, interface
+    (0.014986    0       0.000654)    // 5:  r1, interface
+    (0.069783    0       0.003047)    // 6:  r2, fluid bottom
+    (0           0.335   0)           // 7:  axis, top
+    (0.002997    0.335   0.000131)    // 8:  r3, top
+    (0.014986    0.335   0.000654)    // 9:  r1, top
+    (0.069783    0.335   0.003047)    // 10: r2, top
+
+    // --- Back face (z < 0) ---
+    (0          -0.004   0)           // 11: axis, solid bottom (= v0)
+    (0.002997   -0.004  -0.000131)    // 12: r3, solid bottom
+    (0.014986   -0.004  -0.000654)    // 13: r1, solid bottom
+    (0           0       0)           // 14: axis, interface (= v3)
+    (0.002997    0      -0.000131)    // 15: r3, interface
+    (0.014986    0      -0.000654)    // 16: r1, interface
+    (0.069783    0      -0.003047)    // 17: r2, fluid bottom
+    (0           0.335   0)           // 18: axis, top (= v7)
+    (0.002997    0.335  -0.000131)    // 19: r3, top
+    (0.014986    0.335  -0.000654)    // 20: r1, top
+    (0.069783    0.335  -0.003047)    // 21: r2, top
+);
+
+blocks
+(
+    // Block 0a: Solid inner (r=0..3mm)
+    //   40 radial × 10 through-thickness
+    hex (11 12 15 14 0 1 4 3) (40 10 1) simpleGrading (1 1 1)
+
+    // Block 0b: Solid outer (r=3..15mm)
+    //   30 radial × 10 through-thickness
+    hex (12 13 16 15 1 2 5 4) (30 10 1) simpleGrading (1 1 1)
+
+    // Block 1a: Fluid inner (r=0..3mm) — stagnation zone
+    //   40 radial × 160 height (graded near wall)
+    //   Near-wall grading: 3% height (10mm) gets 50% cells → dy1 ~ 6 um
+    hex (14 15 19 18 3 4 8 7) (40 160 1)
+    simpleGrading (1 ((0.03 0.5 100)(0.97 0.5 5)) 1)
+
+    // Block 1b: Fluid mid (r=3..15mm)
+    //   30 radial × 160 height
+    hex (15 16 20 19 4 5 9 8) (30 160 1)
+    simpleGrading (1 ((0.03 0.5 100)(0.97 0.5 5)) 1)
+
+    // Block 2: Fluid outer annulus (r=15..69.85mm)
+    //   30 radial × 160 height
+    hex (16 17 21 20 5 6 10 9) (30 160 1)
+    simpleGrading (1 ((0.03 0.5 100)(0.97 0.5 5)) 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    axis
+    {
+        type empty;
+        faces
+        (
+            (11 0 3 14)     // solid axis
+            (14 3 7 18)     // fluid axis
+        );
+    }
+    couponBottom
+    {
+        type wall;
+        faces
+        (
+            (11 12 1 0)     // solid bottom, inner
+            (12 13 2 1)     // solid bottom, outer
+        );
+    }
+    couponEdge
+    {
+        type wall;
+        faces
+        (
+            (13 16 5 2)     // solid outer edge
+        );
+    }
+    ptfeWall
+    {
+        type wall;
+        faces
+        (
+            (16 17 6 5)     // fluid bottom above PTFE
+        );
+    }
+    tubeWall
+    {
+        type wall;
+        faces
+        (
+            (17 21 10 6)    // outer tube wall
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (18 19 8 7)     // top, inner
+            (19 20 9 8)     // top, mid
+            (20 21 10 9)    // top, outer
+        );
+    }
+    front
+    {
+        type wedge;
+        faces
+        (
+            (0 1 4 3)       // solid inner front
+            (1 2 5 4)       // solid outer front
+            (3 4 8 7)       // fluid inner front
+            (4 5 9 8)       // fluid mid front
+            (5 6 10 9)      // fluid outer front
+        );
+    }
+    back
+    {
+        type wedge;
+        faces
+        (
+            (11 14 15 12)   // solid inner back
+            (12 15 16 13)   // solid outer back
+            (14 18 19 15)   // fluid inner back
+            (15 19 20 16)   // fluid mid back
+            (16 20 21 17)   // fluid outer back
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

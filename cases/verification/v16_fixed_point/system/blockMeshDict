@@ -1,0 +1,63 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| V-16: constant metal temperature, the fixed point of driving-force decay     |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+scale   1;
+
+// One-dimensional by construction: U = 0, four inert cells in x, and a fixed
+// temperature and calcium concentration at the top of the fluid layer, so the
+// fluid is a pure conduction resistance of known value and a calcium
+// reservoir of known strength.
+
+yBot    -0.002;     // metal, constant TEMPERATURE on its outer face
+yInt     0;         // reacting wall
+yTop     0.001;     // 1 mm of stagnant water, R_f = H/kappa_f
+
+xIn      0;
+xOut     0.004;
+
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    ($xIn  $yBot $zFront) ($xOut $yBot $zFront) ($xOut $yInt $zFront)
+    ($xIn  $yInt $zFront) ($xOut $yTop $zFront) ($xIn  $yTop $zFront)
+    ($xIn  $yBot $zBack)  ($xOut $yBot $zBack)  ($xOut $yInt $zBack)
+    ($xIn  $yInt $zBack)  ($xOut $yTop $zBack)  ($xIn  $yTop $zBack)
+);
+
+blocks
+(
+    hex (0 1 2 3 6 7 8 9)   (4 8  1)  simpleGrading (1 1 1)
+    hex (3 2 4 5 9 8 10 11) (4 40 1)  simpleGrading (1 1 1)
+);
+
+edges ( );
+
+boundary
+(
+    inlet       { type patch; faces ( (3 9 11 5)  ); }
+    outlet      { type patch; faces ( (2 4 10 8)  ); }
+    top         { type wall;  faces ( (5 11 10 4) ); }
+    heatedWall  { type wall;  faces ( (0 1 7 6)   ); }
+    solidInlet  { type wall;  faces ( (0 6 9 3)   ); }
+    solidOutlet { type wall;  faces ( (1 2 8 7)   ); }
+    frontAndBack
+    {
+        type empty;
+        faces ( (0 3 2 1) (3 5 4 2) (6 7 8 9) (9 8 10 11) );
+    }
+);
+
+mergePatchPairs ( );
+
+// ************************************************************************* //

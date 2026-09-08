@@ -1,0 +1,44 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# =============================================================================
+# V-18: two pre-existing solver behaviours, localised and measured.
+#
+#   Q1  reproducibility above one PhreeqcRM thread          q1_threading/
+#   Q2  the bare-face drift with zero rate                  q2_drift/
+#   Q3  what the drift costs the calibration anchor         q3_anchor/
+#
+# Q1 and Q3 want two binaries, one built before the change of this branch and
+# one after, so that "no change at one thread" and "the anchor's own spread on
+# the old binary" can be stated.  With only SOLVER set, every run uses that
+# binary; Q1's before-and-after comparison then degenerates and Q3 skips its
+# repeat legs.
+#
+#   SOLVER       binary to use             (default: whatever is on PATH)
+#   SOLVER_PRE   binary before the change  (default: $SOLVER)
+#   SOLVER_POST  binary after the change   (default: $SOLVER)
+#
+# Q3 needs base/, a copy of cases/validation/paakkonen/w03t_matched_window at
+# its latest written time; it is skipped if that directory is absent.
+# =============================================================================
+
+export SOLVER=${SOLVER:-$(which scaleFoam)}
+export SOLVER_PRE=${SOLVER_PRE:-$SOLVER}
+export SOLVER_POST=${SOLVER_POST:-$SOLVER}
+
+echo "=== V-18 Q1: reproducibility above one PhreeqcRM thread ==="
+( cd q1_threading && ./Allrun ) || exit 1
+
+echo ""
+echo "=== V-18 Q2: the bare-face drift ==="
+( cd q2_drift && PATH=$(dirname "$SOLVER_POST"):$PATH ./Allrun ) || exit 1
+
+echo ""
+if [ -d q3_anchor/base ]; then
+    echo "=== V-18 Q3: the drift at the calibration anchor ==="
+    ( cd q3_anchor && ./Allrun ) || exit 1
+else
+    echo "=== V-18 Q3 skipped: q3_anchor/base is absent ==="
+    echo "    copy constant/, system/ and the latest time directory of"
+    echo "    cases/validation/paakkonen/w03t_matched_window into it"
+fi

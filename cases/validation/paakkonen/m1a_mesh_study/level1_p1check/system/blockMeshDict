@@ -1,0 +1,145 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// W-03t: Paakkonen turbulent geometry
+//   Fluid:    0 < y < 0.019 m  (19 mm channel height)
+//   Solid:   -0.002 < y < 0    (2 mm SS316L substrate)
+//   Length:   0 < x < 0.215 m  (heated over the whole length:
+//             patch heatedWall is faces (0 1 7 6), the entire
+//             bottom face of the solid, and the flux is applied
+//             over all of it)
+//   Re = 6000, y+ < 1 at heated wall
+
+scale   1;
+
+// y-coordinates
+yBot    -0.002;     // bottom of solid
+yInt     0;         // solid-fluid interface
+yTop     0.019;     // top of channel (19 mm)
+
+// x-coordinates
+xIn      0;
+xOut     0.215;     // 215 mm total length
+
+// z-coordinates (2D)
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    // Bottom face (z = 0)
+    ($xIn  $yBot $zFront)   // 0
+    ($xOut $yBot $zFront)   // 1
+    ($xOut $yInt $zFront)   // 2
+    ($xIn  $yInt $zFront)   // 3
+    ($xOut $yTop $zFront)   // 4
+    ($xIn  $yTop $zFront)   // 5
+
+    // Back face (z = 0.001)
+    ($xIn  $yBot $zBack)    // 6
+    ($xOut $yBot $zBack)    // 7
+    ($xOut $yInt $zBack)    // 8
+    ($xIn  $yInt $zBack)    // 9
+    ($xOut $yTop $zBack)    // 10
+    ($xIn  $yTop $zBack)    // 11
+);
+
+blocks
+(
+    // Solid: 100 x 5
+    hex (0 1 2 3 6 7 8 9) (100 5 1) simpleGrading (1 1 1)
+
+    // Fluid: 100 x 80 with two-sided wall grading
+    // Bottom 35%: 30 cells, expansion 50 (first cell ~17.08 um at heated wall, grows toward center; corrected 2026-09-02, verified against grading math and checkMesh, not ~47 um)
+    // Middle 30%: 20 cells, uniform
+    // Top 35%: 30 cells, expansion 0.02 (shrinks toward top wall, last cell ~17.08 um)
+    // M1a level: wall segments 15 cells, middle 10, Ny = 40
+    // first cell dy1 = 32.9214 um, segment ratio r = 1.322376, a_v = 30375.4 1/m
+    hex (3 2 4 5 9 8 10 11) (100 40 1)
+    simpleGrading
+    (
+        1
+        (
+            (0.35 15 50.0)
+            (0.3 10 1.0)
+            (0.35 15 0.02)
+        )
+        1
+    )
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (3 9 11 5)   // fluid inlet
+        );
+    }
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (2 4 10 8)   // fluid outlet
+        );
+    }
+    top
+    {
+        type wall;
+        faces
+        (
+            (5 11 10 4)  // top wall of channel
+        );
+    }
+    heatedWall
+    {
+        type wall;
+        faces
+        (
+            (0 1 7 6)    // bottom of solid (heated)
+        );
+    }
+    solidInlet
+    {
+        type wall;
+        faces
+        (
+            (0 6 9 3)    // solid left end
+        );
+    }
+    solidOutlet
+    {
+        type wall;
+        faces
+        (
+            (1 2 8 7)    // solid right end
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 2 1)    // solid front
+            (3 5 4 2)    // fluid front
+            (6 7 8 9)    // solid back
+            (9 8 10 11)  // fluid back
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

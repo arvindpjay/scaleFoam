@@ -1,0 +1,156 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-13: time-step and splitting study.
+#
+# The geometry, mesh and chemistry are V-12's, held fixed on purpose: the
+# reference is the same Danckwerts closed form, so the splitting error is
+# measured against an exact solution rather than against the code's own
+# coarser answer.  What varies is dt, the splitting scheme and (in the
+# "anchor" family) chemistryInterval, and nothing else.
+#
+# Usage:
+#   ./Allrun            The original family: Ny = 800, dy = 6.25 um, dt in
+#                        {0.05, 0.025, 0.0125} s, SNIA and Strang,
+#                        chemistryInterval 1.  Reproduces the numbers in
+#                        the research repository
+#   ./Allrun anchor      Programme row A-13.  Mesh set to the calibration
+#                        anchor's own first-cell height, dy1 = 17.08 um
+#                        (Ny = 293), chemistry steps (dt_chem = deltaT *
+#                        chemistryInterval) of 1, 0.5, 0.25 and 0.1 s, for
+#                        SNIA and for Strang, at chemistryInterval 10 (the
+#                        anchor's own decomposition: deltaT = dt_chem/10,
+#                        matching the anchor's 0.1 s flow step) and at
+#                        chemistryInterval 1 (deltaT = dt_chem, no flow
+#                        subcycling between chemistry calls).  Post-processed
+#                        by post_anchor.py / plot_anchor.py, not post.py.
+#
+# Why the anchor family also varies chemistryInterval, not only dt_chem:
+# the solver only takes the symmetric Strang half-transport-step (0.5 * the
+# LAST flow substep) around the chemistry call; every earlier flow substep
+# within a chemistryInterval > 1 cycle transports species inside PIMPLE as
+# plain sequential (SNIA-style) transport (scaleFoam.C: skipSpeciesInPIMPLE
+# is true only on the substep where isChemStep is true).  At
+# chemistryInterval 10 (the anchor's setting), "Strang" is therefore built
+# from nine ordinary SNIA-style transport substeps plus one thin symmetric
+# wrapper around the chemistry call, not a true T(dt/2)-C(dt)-T(dt/2) over
+# the full chemistry step; at chemistryInterval 1 every substep is a
+# chemistry step, so the wrapper is exact.  Comparing the two interval
+# settings at the same dt_chem measures how much that asymmetry costs (F-3).
+# =============================================================================
+
+FAMILY=${1:-default}
+AR=7.629762735e-09
+
+prepare_mesh()
+{
+    local NY=$1 LY=$2
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid/polyMesh constant/solid/polyMesh constant/polyMesh constant/cellToRegion 0
+    sed -e "s/(4 NY 1)/(4 $NY 1)/" \
+        -e "s/^yTop .*/yTop     $LY;/" \
+        system/blockMeshDict > system/bmd.tmp
+    cp system/blockMeshDict system/bmd.keep
+    mv system/bmd.tmp system/blockMeshDict
+    blockMesh > log.blockMesh.dt 2>&1 || { echo "blockMesh failed"; exit 1; }
+    cp system/bmd.keep system/blockMeshDict; rm -f system/bmd.keep
+    topoSet > log.topoSet.dt 2>&1
+    restore0Dir >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions.dt 2>&1
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+    changeDictionary -region fluid > log.cd.fluid.dt 2>&1
+    changeDictionary -region solid > log.cd.solid.dt 2>&1
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+
+    local AV CD
+    AV=$(python3 -c "print(f'{$NY/$LY:.6f}')")
+    CD=$(python3 -c "print(f'{0.9*$LY/$NY:.12e}')")
+    sed -e "s/AR_VALUE/$AR/" -e "s/AV_VALUE/$AV/" \
+        v13_timestep_splitting.pqi > constant/v13_timestep_splitting.pqi
+    sed -e "s/CDEPTH_VALUE/$CD/" -e "s/KINWALL_VALUE/false/" \
+        constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+    cp constant/fluid/polyMesh/points constant/fluid/polyMesh/points.keep 2>/dev/null
+
+    postProcess -func writeCellCentres -region fluid -time 0 > log.wcc.dt 2>&1
+    echo "    a_v = $AV 1/m   chemistryDepth = $CD m"
+}
+
+# run_one METHOD DT INTERVAL TAG NY POSTSCRIPT
+run_one()
+{
+    local METHOD=$1 DT=$2 INTERVAL=$3 TAG=$4 NY=$5 POSTSCRIPT=$6
+    local CHEMDT_ECHO
+    CHEMDT_ECHO=$(python3 -c "print(f'{$DT*$INTERVAL:g}')")
+    echo ""
+    echo "--- $METHOD, dt = $DT s, chemistryInterval = $INTERVAL  (dt_chem = $CHEMDT_ECHO s,  D dt_chem / dy^2 = $(python3 -c "print(f'{7.9e-10*$CHEMDT_ECHO/($LY/$NY)**2:.4f}')")  [flow substep D dt / dy^2 = $(python3 -c "print(f'{7.9e-10*$DT/($LY/$NY)**2:.4f}')")] ) ---"
+    sed -e "s/^deltaT .*/deltaT          $DT;/" \
+        -e "s/^chemistryInterval .*/chemistryInterval $INTERVAL;/" \
+        -e "s/^application .*/application     scaleFoam;\nsplittingMethod $METHOD;/" \
+        system/controlDict.keep > system/controlDict
+    # keep only 0 and the cell centres between runs
+    for d in $(foamListTimes); do rm -rf $d; done
+    scaleFoam > log.scaleFoam.$TAG 2>&1 || { echo "  failed, see log.scaleFoam.$TAG"; return 1; }
+    R=results/dt_$TAG/ny$NY
+    rm -rf results/dt_$TAG; mkdir -p $R/0
+    cp 0/fluid/Cy $R/0/ 2>/dev/null
+    for T in $(foamListTimes); do
+        [ "$T" = "0" ] && continue
+        mkdir -p $R/$T; cp $T/fluid/C_Ca $R/$T/ 2>/dev/null
+    done
+    cp log.scaleFoam.$TAG results/dt_$TAG/
+    grep -m1 "ExecutionTime" log.scaleFoam.$TAG | sed 's/^/    /'
+    python3 $POSTSCRIPT results/dt_$TAG 2>&1 | grep -A8 "Ny = $NY"
+}
+
+if [ "$FAMILY" = "anchor" ]; then
+
+    NY=293
+    LY=$(python3 -c "print(f'{293*17.08e-6:.8e}')")   # dy1 exact to 17.08 um
+    echo "=== V-13 (A-13): anchor-mesh dt/interval study, Ny = $NY, dy1 = 17.08 um, LY = $LY m ==="
+    prepare_mesh $NY $LY
+    cp system/controlDict system/controlDict.keep
+
+    for CHEMDT in 1.0 0.5 0.25 0.1; do
+        for INTERVAL in 10 1; do
+            DT=$(python3 -c "print(f'{$CHEMDT/$INTERVAL:.6g}')")
+            for METHOD in SNIA Strang; do
+                TAG="${METHOD}_chem${CHEMDT}_i${INTERVAL}"
+                run_one $METHOD $DT $INTERVAL $TAG $NY post_anchor.py
+            done
+        done
+    done
+
+    cp system/controlDict.keep system/controlDict; rm -f system/controlDict.keep
+    echo ""
+    echo "=== done; results under results/dt_*_i*/ny$NY ==="
+    python3 plot_anchor.py
+
+else
+
+    LY=0.005
+    NY=800
+    CD=5.625000000000e-06
+
+    DY=$(python3 -c "print(f'{$LY/$NY:.6e}')")
+    echo "=== V-13: dt and splitting study, Ny = $NY, dy = $DY m ==="
+    prepare_mesh $NY $LY
+    cp system/controlDict system/controlDict.keep
+
+    run_one SNIA   0.05   1 SNIA_0.05     $NY post.py
+    run_one SNIA   0.025  1 SNIA_0.025    $NY post.py
+    run_one SNIA   0.0125 1 SNIA_0.0125   $NY post.py
+    run_one Strang 0.05   1 Strang_0.05   $NY post.py
+    run_one Strang 0.0125 1 Strang_0.0125 $NY post.py
+
+    cp system/controlDict.keep system/controlDict; rm -f system/controlDict.keep
+    echo ""
+    echo "=== done; results under results/dt_* ==="
+    python3 plot.py
+
+fi

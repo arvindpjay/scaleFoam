@@ -9,9 +9,12 @@ runApplication blockMesh
 mkdir -p constant/fluid
 cp -r constant/polyMesh constant/fluid/polyMesh
 
-# 3. Copy PHREEQC files to constant/
+# 3. Initial fields
+restore0Dir
+
+# 4. Copy PHREEQC files to constant/
 cp ../../../chemistry/phreeqc.dat constant/
 cp ../../../chemistry/scaleFoam_kinetics.pqi constant/
 
-# 4. Run solver
+# 5. Run solver
 runApplication scaleFoam

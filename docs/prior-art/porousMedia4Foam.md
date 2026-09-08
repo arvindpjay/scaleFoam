@@ -32,4 +32,6 @@ While `porousMedia4Foam` is an excellent baseline for how to structure a Phreeqc
 The library provides several hands-on tutorial and benchmark directories:
 - **`darcyFoam-tutorials`**: Basic setups solving single-phase flow via Darcy's Law coupled with geochemistry.
 - **`impesFoam-tutorials`**: Solves unsaturated two-phase flow with Darcy's law (IMPES approach).
-- **`pM4F-Benchmarks`**: A dedicated suite containing benchmarking cases (like 1D mineral fronts and calcite dissolution) used to validate the code against analytical solutions or established benchmarks like Engesgaard & Kipp.
+- **`pM4F-Benchmarks`**: A dedicated suite containing benchmarking cases (like 1D mineral fronts and calcite dissolution) used to validate the code against **Benchmarks 1, 2, 3, 5 and 6 of Xie et al. (2015)** and **Benchmark 3a of Poonoosamy et al. (2018)**, with the PHREEQC `TRANSPORT` module as the reference for the simpler cases. **Not Engesgaard and Kipp**, which is named nowhere in the pM4F papers, and no reactive case carries a closed-form solution. *(Corrected 2026-09-02.)*
+
+> **Corrected 2026-09-02.** These benchmarks are **code-to-code and published-benchmark** comparisons, not analytical ones. Cases 1, 1a and 2 reference PHREEQC `TRANSPORT` runs; cases 3 to 8 reference MIN3P and TOUGHREACT. No reactive case in this suite carries a closed-form solution, and the only analytical case in the repository is Buckley-Leverett, which is two-phase flow with no chemistry. The reactive suite is also outside the automated test runner, which only greps logs for crashes.

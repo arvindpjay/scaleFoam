@@ -25,7 +25,7 @@ Everything else is identical: mesh (100x80), A_r=1.366, Ea=48 kJ/mol, n=2, chemi
 | Re | 6000 |
 | $q''$ | 49 kW/m² (`externalWallHeatFluxTemperature` on heatedWall) |
 | $T_{inlet}$ | 30 C |
-| Channel length | 215 mm (15 mm unheated + 200 mm heated) |
+| Channel length | 215 mm, heated over its whole length |
 | Channel height | 19 mm (Paakkonen thesis §3.4.1) |
 | Mesh | 100 x 80 (8000 cells) |
 | Wall $y^+$ | 0.18 |
@@ -121,4 +121,4 @@ source /usr/lib/openfoam/openfoam2312/etc/bashrc
 3. **Modest feedback at 24 h**: The 14.4% rate increase over 24 h would compound significantly over days-to-weeks. At thicker deposits ($\delta > 100$ um), the feedback becomes dominant.
 4. **No Kern-Seaton asymptote**: $R_f(t)$ shows no sign of saturating. This directly contradicts the asymptotic fouling model under constant heat flux conditions.
 5. **Wall-clock tractable**: 2.9 h for 24 h physical time, enabled by frozenFlow + chemistryLayers 5 + chemistryInterval 10.
-6. **Geometry corrected**: 215 mm domain matches Paakkonen thesis geometry (H=19 mm, L=200 mm heated + 15 mm unheated). Results consistent with previous 75 mm run (same scale, rate, and T_wall values).
+6. **Geometry corrected**: 215 mm domain, H = 19 mm, heated over its whole length; the test section's own plate is 200 mm after a 540 mm approach. Results consistent with previous 75 mm run (same scale, rate, and T_wall values).

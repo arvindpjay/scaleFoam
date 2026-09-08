@@ -1,3 +1,13 @@
+> **SUPERSEDED INTERPRETATION — ADR-067 (2026-09-01).** The comparison against Pääkkönen
+> recorded below is wrong three ways, and the errors partly cancel: a Reynolds number transposed by
+> 20× (the $Re = 12000$ point on Fig. 5 read as $Re = 6000$; the published $Re = 6000$ value is
+> $7.40\times10^{-6}$ kg/m²s), a wet-layer basis compared against precipitated CaCO₃ (5.48×), and a
+> run predating temperature-dependent diffusivity. **Measured agreement is 0.315×, not 0.79×.**
+> The $q$ sensitivity is 1.43× modelled against 2.97× measured, not 1.43 against 1.44; the
+> experimental half of that pair was fabricated. $Da_{mt}$ is a **lower bound of 6 to 21**; the
+> value 5.8 must not be quoted. The run outputs below are the runs as executed and are left intact.
+> See `w03t_matched_window/` for the corrected comparison.
+
 # Pääkkönen Validation Suite
 
 All validation cases based on the heated rectangular channel geometry of
@@ -41,7 +51,7 @@ All cross-comparisons use **mass deposition rate** [kg/m²s] to avoid this artef
 
 1. **q'' sensitivity captured:** 1.44× (scaleFoam) vs 1.43× (Pääkkönen) for q'' = 49 → 62
 2. **Re trend direction correct** but magnitude limited: deposition-only model has no removal term
-3. **Transport-limited regime:** Da_mt = 5.8, Ca diffusion to wall limits deposition rate
+3. **Transport-limited regime:** Da_mt = 6 to 21 (lower bound, ADR-067), Ca diffusion to wall limits deposition rate
 4. **CHT self-acceleration:** +14.4% rate increase over 86,400 s (W-04), no Kern-Seaton asymptote
 5. **foulingPseudoCFL (ADR-033):** Adaptive macro-stepping gives 128× speedup (81 s vs 2.9 h) with 0.4% error vs brute-force W-04 baseline
 

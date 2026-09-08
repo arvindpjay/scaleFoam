@@ -1,0 +1,8 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+for g in g1_fouling_kernseaton g2_kappascale_disagree g3_kineticsregion g4_chemthreshold; do
+    ( cd "$g" && ./Allclean )
+done
+
+rm -f results.csv t04_option_guards.png t04_option_guards.pdf

@@ -1,0 +1,141 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# W-07: EXP-POOL-01 static pool, natural convection
+# 2D axisymmetric wedge, CHT (fluid + SS316L coupon)
+# Fixed T at coupon bottom = 343 K (70 C)
+# Boussinesq buoyancy, laminar, closed batch
+# Live flow (no frozen flow), no acceleration
+# Refined mesh: 20 cells in stagnation zone (r<3mm)
+# ============================================================
+
+T_BOTTOM=343   # K (heater-side coupon temperature)
+echo "=== W-07 Pool: T_coupon_bottom = $T_BOTTOM K ==="
+
+# --- Mesh ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+# Clean up region fields
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+# Copy physics files
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+# Set BCs
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# Copy chemistry files
+cp ../../../chemistry/phreeqc.dat constant/
+cp w07_pool_fouling.pqi constant/
+
+# --- Get first cell height for a_v ---
+echo "Computing first cell height..."
+postProcess -func writeCellCentres -region fluid -time 0 > /dev/null 2>&1
+
+# For axisymmetric pool, the wall-normal at coupon is y-direction
+# Find minimum Cy value (first cell center above y=0)
+DY1=$(python3 -c "
+import re
+with open('0/fluid/Cy') as f: txt = f.read()
+m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(', txt)
+start = m.end()
+end = txt.find(')', start)
+vals = [float(x) for x in txt[start:end].split()]
+# Filter to positive y-values only (fluid is above y=0)
+pos_vals = [v for v in vals if v > 0]
+dy1 = min(pos_vals) * 2  # cell centre to face = dy1/2
+print(f'{dy1:.6e}')
+")
+AV=$(python3 -c "print(f'{1.0 / $DY1:.0f}')")
+echo "First cell height: $DY1 m, a_v = $AV 1/m"
+
+# Set speciesProperties with correct a_v
+cp speciesProperties.base constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+# Update PARM(4) in pqi with correct a_v
+sed -i "s/-parms  1.366  48000  2  80000/-parms  1.366  48000  2  $AV/" constant/w07_pool_fouling.pqi
+
+# Set coupon bottom temperature
+foamDictionary 0/solid/T -entry boundaryField/couponBottom/value -set "uniform $T_BOTTOM"
+
+# --- Phase 1: Flow development only (0 to 300 s, no chemistry) ---
+echo ""
+echo "=== Phase 1: Natural convection development (0 to 300 s, no chemistry) ==="
+foamDictionary system/controlDict -entry endTime -set 300
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 300
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 999999
+foamDictionary system/controlDict -entry foulingAcceleration/enabled -set false
+foamDictionary system/controlDict -entry adjustTimeStep -set no
+foamDictionary system/fluid/fvSolution -entry PIMPLE/nCorrectors -set 3
+foamDictionary system/fluid/fvSolution -entry PIMPLE/nOuterCorrectors -set 2
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase1 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 1 failed (exit code $RC)"
+    tail -30 log.scaleFoam.phase1
+    exit 1
+fi
+echo "Phase 1 complete. Wall-clock: $((END-START)) s"
+
+# --- Restore fresh uniform species fields at t=300 ---
+echo "Restoring uniform species fields at t=300..."
+for sp in C_Ca C_C4 C_Na C_Cl; do
+    cp 0/fluid/$sp 300/fluid/$sp
+    foamDictionary 300/fluid/$sp -entry FoamFile/location -set '"300/fluid"'
+done
+
+# --- Phase 2: Live flow + chemistry, no acceleration (300 to 1500 s) ---
+echo ""
+echo "=== Phase 2: Live flow + chemistry (300 to 1500 s, no acceleration) ==="
+foamDictionary system/controlDict -entry endTime -set 1500
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 600
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry foulingAcceleration/enabled -set false
+foamDictionary system/controlDict -entry adjustTimeStep -set no
+foamDictionary system/fluid/fvSolution -entry PIMPLE/nCorrectors -set 3
+foamDictionary system/fluid/fvSolution -entry PIMPLE/nOuterCorrectors -set 2
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+
+START=$(date +%s)
+scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 2 failed (exit code $RC)"
+    tail -30 log.scaleFoam.phase2
+    exit 1
+fi
+echo "Phase 2 complete. Wall-clock: $((END-START)) s"
+
+# --- Summary ---
+echo ""
+echo "=== W-07 Pool Results ==="
+grep "scaleThickness" log.scaleFoam.phase2 | tail -3
+grep "precipitationRate" log.scaleFoam.phase2 | tail -1
+grep "SI_calcite" log.scaleFoam.phase2 | tail -1
+echo ""
+echo "=== W-07 complete ==="

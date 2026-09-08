@@ -1,0 +1,97 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    rho
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-7;
+        relTol          0.1;
+    }
+
+    rhoFinal
+    {
+        $rho;
+        tolerance       1e-7;
+        relTol          0;
+    }
+
+    p_rgh
+    {
+        solver          GAMG;
+        tolerance       1e-7;
+        relTol          0.01;
+        smoother        GaussSeidel;
+        maxIter         200;
+    }
+
+    p_rghFinal
+    {
+        $p_rgh;
+        tolerance       1e-7;
+        relTol          0;
+    }
+
+    "(h|U)"
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-7;
+        relTol          0.1;
+    }
+
+    // The species solves are tightened well below the 1 % acceptance band so
+    // that the departure from the closed form is the model's, not the linear
+    // solver's.
+    "(C_Ca|C_C4|C_Na|C_Cl)"
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-15;
+        relTol          0;
+    }
+
+    "(h|U)Final"
+    {
+        $U;
+        tolerance       1e-7;
+        relTol          0;
+    }
+
+    "(C_Ca|C_C4|C_Na|C_Cl)Final"
+    {
+        $C_Ca;
+    }
+}
+
+// The velocity field is PRESCRIBED, not solved.  frozenFlow skips rhoEqn,
+// UEqn and pEqn, so the case carries no pressure-velocity coupling at all and
+// the flux field phi is exactly the one built from the uniform inlet velocity:
+// on this rectilinear mesh a plug profile uniform in x has zero flux through
+// every horizontal face and equal fluxes through the two vertical faces of
+// every cell, so it is divergence-free to round-off.  Nothing in the reservoir
+// balance depends on the shape of the profile, and prescribing it keeps the
+// verification about the balance rather than about the momentum solver.
+PIMPLE
+{
+    nCorrectors         1;
+    nNonOrthogonalCorrectors 1;
+    momentumPredictor   yes;
+    frozenFlow          true;
+}
+
+relaxationFactors
+{
+    equations
+    {
+        "h.*"           1;
+        "U.*"           1;
+    }
+}

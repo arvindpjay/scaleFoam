@@ -24,10 +24,7 @@ CASE = Path("/home/andam/scaleFoam/cases/verification/v10b_exp_channel/matrix/Re
 COUPON_X0 = 0.0762
 COUPON_X1 = 0.1524
 L_COUPON  = COUPON_X1 - COUPON_X0
-OUT = Path(
-    "/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/"
-    "2026-04-17/v10b_turb_axial_diagnostic.png"
-)
+OUT = Path(__file__).parent / "presentations" / "2026-04-17" / "v10b_turb_axial_diagnostic.png"
 
 
 def latest_time_with(case: Path, field: str) -> str:

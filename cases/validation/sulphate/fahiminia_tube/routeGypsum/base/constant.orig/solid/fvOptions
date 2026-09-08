@@ -1,0 +1,32 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+
+// The tube wall carries the alternating current, so the ohmic generation per
+// unit length is fixed by the wall's own resistance and is uniform.  That is a
+// genuinely fixed, uniform volumetric source: nothing outside the wall can
+// redistribute it.  `volumeMode absolute` divides the entry by the selected
+// cell volume, and the wedge meshes 5/360 of the tube, so the entry is the
+// wedge's share of the total:
+//     P_total = q'' * pi d L = 162669 * 0.021841 = 3552.80 W
+//     P_wedge = P_total * 5/360 = 49.3444 W
+// Full-tube volumetric rate: S = 3552.80 / 5.703803e-06 = 6.2288e+08 W/m3.
+
+fixedPower
+{
+    type            scalarSemiImplicitSource;
+    active          true;
+
+    selectionMode   all;
+    volumeMode      absolute;
+
+    sources
+    {
+        h           ( 49.344409 0 );
+    }
+}

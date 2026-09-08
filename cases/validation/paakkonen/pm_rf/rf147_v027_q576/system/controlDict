@@ -1,0 +1,169 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    object          controlDict;
+}
+
+application     scaleFoam;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         5;
+
+deltaT          0.005;
+
+writeControl    adjustableRunTime;
+
+writeInterval   5;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  8;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   8;
+
+runTimeModifiable true;
+
+adjustTimeStep  no;
+
+chemistryInterval 1;
+
+splittingMethod SNIA;
+
+functions
+{
+    calciteIntegral
+    {
+        region          fluid;
+        type            volFieldValue;
+        libs            ( fieldFunctionObjects );
+        fields          ( calciteMoles );
+        operation       volIntegrate;
+        regionType      all;
+        writeFields     false;
+        writeToFile     true;
+        log             true;
+        executeControl  runTime;
+        executeInterval 50;
+        writeControl    runTime;
+        writeInterval   50;
+    }
+    wallArea
+    {
+        region          fluid;
+        type            surfaceFieldValue;
+        libs            ( fieldFunctionObjects );
+        regionType      patch;
+        name            fluid_to_solid;
+        operation       areaAverage;
+        writeArea       true;
+        fields          ( T );
+        writeFields     false;
+        writeToFile     true;
+        log             true;
+        executeControl  runTime;
+        executeInterval 50;
+        writeControl    runTime;
+        writeInterval   50;
+    }
+    interfaceTsolid
+    {
+        region          solid;
+        type            surfaceFieldValue;
+        libs            ( fieldFunctionObjects );
+        regionType      patch;
+        name            solid_to_fluid;
+        operation       areaAverage;
+        writeArea       true;
+        fields          ( T );
+        writeFields     false;
+        writeToFile     true;
+        log             true;
+        executeControl  runTime;
+        executeInterval 50;
+        writeControl    runTime;
+        writeInterval   50;
+    }
+    depositThickness
+    {
+        region          fluid;
+        type            surfaceFieldValue;
+        libs            ( fieldFunctionObjects );
+        regionType      patch;
+        name            fluid_to_solid;
+        operation       areaAverage;
+        writeArea       true;
+        fields          ( scaleThickness );
+        writeFields     false;
+        writeToFile     true;
+        log             true;
+        executeControl  runTime;
+        executeInterval 50;
+        writeControl    runTime;
+        writeInterval   50;
+    }
+    depositThicknessMax
+    {
+        region          fluid;
+        type            surfaceFieldValue;
+        libs            ( fieldFunctionObjects );
+        regionType      patch;
+        name            fluid_to_solid;
+        operation       max;
+        fields          ( scaleThickness );
+        writeFields     false;
+        writeToFile     true;
+        log             true;
+        executeControl  runTime;
+        executeInterval 50;
+        writeControl    runTime;
+        writeInterval   50;
+    }
+    interfaceQfluid
+    {
+        region          fluid;
+        type            wallHeatFlux;
+        libs            ( fieldFunctionObjects );
+        patches         ( fluid_to_solid );
+        writeToFile     true;
+        log             false;
+        executeControl  runTime;
+        executeInterval 50;
+        writeControl    none;
+    }
+    solidQ
+    {
+        region          solid;
+        type            wallHeatFlux;
+        libs            ( fieldFunctionObjects );
+        patches         ( heatedWall solid_to_fluid );
+        writeToFile     true;
+        log             false;
+        executeControl  runTime;
+        executeInterval 50;
+        writeControl    none;
+    }
+}
+
+
+// ************************************************************************* //

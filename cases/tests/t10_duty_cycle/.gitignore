@@ -1,0 +1,13 @@
+# The legs are materialised from base/ by Allrun.
+warmup/
+off_master/
+off_duty/
+off_flag/
+duty/
+g_res_on/
+g_res_off/
+g_floor/
+allrun.out
+launch.log
+smoke/
+duty_fine/

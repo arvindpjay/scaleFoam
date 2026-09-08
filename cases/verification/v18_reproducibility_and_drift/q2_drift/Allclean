@@ -1,0 +1,9 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf leg_* 0 constant/fluid constant/solid constant/polyMesh \
+       constant/cellToRegion constant/phreeqc.dat constant/v18_drift.pqi \
+       log.* system/controlDict system/fluid/changeDictionaryDict \
+       system/solid/changeDictionaryDict conservationCheck_fluid.dat

@@ -1,0 +1,5 @@
+#!/bin/bash
+# V-10b precursor: thin wrapper so this case has an Allrun by the standard
+# name. The real work is in Allrun_matrix (runs all 3 Re cases).
+cd "${0%/*}" || exit 1
+exec ./Allrun_matrix

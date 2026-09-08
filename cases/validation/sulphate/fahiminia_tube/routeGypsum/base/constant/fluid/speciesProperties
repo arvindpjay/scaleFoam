@@ -1,0 +1,51 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+
+// F-18: the calcium sulphate system.  Ca, S(6), Na and Cl are transported, and
+// the excess hydrogen and oxygen with them, so PhreeqcRM computes the pH and
+// the water inventory of every cell instead of having them imposed.  Gypsum
+// takes two waters per mole out of solution, which the excess species carry.
+species             (C_Ca C_S C_Na C_Cl C_Hex C_Oex);
+
+phreeqcDatabase     "pitzer.dat";
+phreeqcInputFile    "fahiminia_gypsum.pqi";
+phreeqcThreads      4;
+phreeqcInitialSolution  1;
+phreeqcInitialKinetics  1;
+phreeqcRebalanceFraction 0;
+
+// The mineral the selected-output headings carry.
+phreeqcMineral      Gypsum;
+
+kineticsWallOnly    true;
+chemistryDepth      1.981874e-05;   // 2 * dy1, dy1 = 9.909 um (ADR-056)
+
+depositionModel     chemistry;
+chemistryTemperature    wall;
+
+// The deposit basis.  Fahiminia measured the dried deposit density as
+// 1520 kg/m3 against 2320 kg/m3 for pure gypsum, a porosity of 34.5 %, and the
+// deposit's effective conductivity as 1.34 +- 0.15 W/(m K).  kappaScale is the
+// SOLID-phase value that returns that effective conductivity under the
+// parallel law at that porosity.
+depositPorosity     0.345;
+kappaScale          1.698168;
+kappaWater          0.66;
+molarVolume         7.470000e-05;    // m3/mol, gypsum
+molarMass           0.17217;   // kg/mol, CaSO4:2H2O
+
+temperatureDependentD   true;
+Sct                 0.7;
+
+C_Ca { D D [0 2 -1 0 0 0 0] 7.9e-10; phreeqcName Ca; }
+C_S { D D [0 2 -1 0 0 0 0] 1.07e-09; phreeqcName S; }
+C_Na { D D [0 2 -1 0 0 0 0] 1.33e-09; phreeqcName Na; }
+C_Cl { D D [0 2 -1 0 0 0 0] 2.03e-09; phreeqcName Cl; }
+C_Hex { D D [0 2 -1 0 0 0 0] 2.3e-09; phreeqcName H; }
+C_Oex { D D [0 2 -1 0 0 0 0] 2.3e-09; phreeqcName O; }

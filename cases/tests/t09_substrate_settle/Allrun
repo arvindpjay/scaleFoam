@@ -1,0 +1,363 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# T-09: the substrate settle phase and its guard.
+#
+# THE PROBLEM.  The fouling macro-step advances the DEPOSIT clock and leaves
+# the substrate's thermal transient on the flow clock, which barely moves once
+# acceleration has begun.  A thick block that enters acceleration part-way
+# through its warm-up therefore never reaches steady state inside the run: on
+# t08 the interface heat flux climbed from 318 to 57,555 W/m2 across an
+# accelerated run of 18,005 s, so every flux that check read was a warming
+# block wearing the signature of a deposit.  That case was repaired by hand,
+# by adding a settling stage to its Allrun.  This case checks the same repair
+# as a solver phase with a guard.
+#
+# THE FIXTURE.  t08's geometry exactly: the rebuilt anchor's mesh style at 20
+# axial cells over a 200 mm plate, 19 mm of water above the test section's own 20 mm
+# block of AISI 316L heated at 57.6 kW/m2 over its whole outer face, and the
+# deposit-resistance interface on both sides.
+#
+# THE SIX GRADED CHECKS, made by check_settle.py:
+#
+#   G1  byte identity with the feature off, against the build before it, and
+#       again with the dictionary present and settleSubstrate false
+#   G2  the settle ends on the settled flux rather than its cap, and the
+#       reported exit flux equals the applied 57,600 W/m2 within 0.1 %
+#   G3  a run that enters acceleration on this block WITHOUT the settle is
+#       refused by the guard, and the message names the drift and the option
+#   G4  with the settle on, the first macro-step's landing flux equals the
+#       settled exit flux within 0.1 %
+#   G5  the settle advances neither the deposit clock nor the induction clock:
+#       zero thickness and an unchanged nucleation progress across a settle
+#       that runs the whole stage
+#   G6  the deposit ledger closes on the accelerated leg that follows a settle
+#
+# Spec: the research repository
+# ============================================================
+
+# The shared construction guards: setFields checked rather than trusted, and
+# every stage at least one write interval long.  cases/scripts/caseGuards.sh.
+. "${0%/*}/../../scripts/caseGuards.sh"
+
+SETTLE_BIN=${SETTLE_BIN:-/home/andam/scaleFoam-wt/bin-pm-settle/scaleFoam}
+MASTER_BIN=${MASTER_BIN:-/home/andam/scaleFoam-wt/bin-pm-onset/scaleFoam}
+
+for b in "$SETTLE_BIN" "$MASTER_BIN"; do
+    if [ ! -x "$b" ]; then
+        echo "T-09: missing binary $b"
+        exit 1
+    fi
+done
+
+DEV_END=5           # flow and heat development, chemistry on, shared
+OFF_END=25          # the byte-identity legs
+OFF_WI=20           # their write interval
+SETTLE_CAP=1000     # cap on the settle phase, in seconds of flow clock.  On
+                    # this block the settle reaches a drift of 1e-05 in about
+                    # 715 s, so the cap is a margin and not a target
+ACCEL_START=1025    # DEV_END + SETTLE_CAP + 20 s, so the chemistry runs on
+                    # the flow clock after the settle and the wall row is
+                    # depleted before the first macro-step, whatever the
+                    # settle itself costs
+PROD_END=3025       # end of the fouling clock
+DEF_CAP=600         # the reported leg at the DEFAULT tolerance
+DEF_END=605
+LAND=400            # macro-step landing interval and the write grid
+CLOCK_LEN=60        # the leg that checks the two clocks stand still
+
+# ------------------------------------------------------------------
+# 1. warmup: mesh, dictionaries and the development phase, run once
+# ------------------------------------------------------------------
+rm -rf warmup off_master off_settle off_flag clocks noguard settle settle_default
+cp -r base warmup
+cd warmup || exit 1
+
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,k,omega,nut,cellToRegion,scaleThickness}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/w03_fouling.pqi
+
+sed "s/^phreeqcThreads.*/phreeqcThreads      2;/" speciesProperties.base \
+    > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+sfg_stage_window development 0 $DEV_END $DEV_END
+foamDictionary system/controlDict -entry endTime -set $DEV_END
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set $DEV_END
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry splittingMethod -set SNIA
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+echo "=== T-09 development, 0 to $DEV_END s ==="
+stdbuf -oL -eL "$SETTLE_BIN" > log.scaleFoam.dev 2>&1 || {
+    echo "T-09: development failed, see warmup/log.scaleFoam.dev"; exit 1; }
+sfg_wrote $DEV_END "the development stage"
+
+postProcess -region solid -func writeCellCentres -latestTime \
+    > log.writeCellCentresSolid 2>&1
+cd ..
+
+# ------------------------------------------------------------------
+# 2. the legs
+# ------------------------------------------------------------------
+prepare_leg()
+{
+    LEG=$1
+    cp -r warmup "$LEG"
+    ( cd "$LEG" && rm -f log.scaleFoam.dev )
+}
+
+common_production()
+{
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry splittingMethod -set Strang
+    foamDictionary system/controlDict -entry chemistryInterval -set 1
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+}
+
+# --- G1: byte identity, three ways ---------------------------------------
+for LEG in off_master off_settle off_flag; do
+    prepare_leg $LEG
+    cd $LEG || exit 1
+    common_production
+    sfg_stage_window "$LEG" $DEV_END $OFF_END $OFF_WI
+    foamDictionary system/controlDict -entry endTime -set $OFF_END
+    foamDictionary system/controlDict -entry writeInterval -set $OFF_WI
+    if [ "$LEG" = "off_flag" ]; then
+        # The dictionary is present and both switches are off.  This is the
+        # byte-identity case that matters in practice: a case picks up the
+        # subdictionary and never asks for the phase.
+        cat >> system/controlDict << 'FLAGEOF'
+
+foulingAcceleration
+{
+    enabled                 false;
+    settleSubstrate         false;
+}
+FLAGEOF
+    fi
+    if [ "$LEG" = "off_master" ]; then BIN="$MASTER_BIN"; else BIN="$SETTLE_BIN"; fi
+    echo "=== T-09 leg $LEG, $DEV_END to $OFF_END s ==="
+    stdbuf -oL -eL "$BIN" > log.scaleFoam 2>&1 \
+        || echo "T-09: leg $LEG exited non-zero, see $LEG/log.scaleFoam"
+    cd ..
+done
+
+# --- G5: the two clocks stand still across a settle ------------------------
+# The settle is made to run the WHOLE stage by asking for a tolerance it can
+# never reach, so the chemistry never runs at all and the stage ends on the
+# settleMaxTime cap.  The nucleation clock is seeded at a quarter of its
+# threshold first, so "unchanged" is a check against a value the settle could
+# plausibly have moved.
+prepare_leg clocks
+cd clocks || exit 1
+common_production
+sfg_stage_window clocks $DEV_END $(( DEV_END + CLOCK_LEN )) $CLOCK_LEN
+foamDictionary system/controlDict -entry endTime -set $(( DEV_END + CLOCK_LEN ))
+foamDictionary system/controlDict -entry writeInterval -set $CLOCK_LEN
+
+cat >> constant/fluid/speciesProperties << 'GATEEOF'
+
+// The onset gate, so that the nucleation clock exists and can be seeded.
+inductionGate               true;
+inductionOmegaMin           1.0;
+GATEEOF
+
+cat > $DEV_END/fluid/inductionProgress << 'IPEOF'
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    location    "TIMEDIR/fluid";
+    object      inductionProgress;
+}
+
+dimensions      [0 0 0 0 0 0 0];
+
+internalField   uniform 0;
+
+boundaryField
+{
+    frontAndBack
+    {
+        type            empty;
+    }
+    ".*"
+    {
+        type            zeroGradient;
+    }
+}
+IPEOF
+sed -i "s|TIMEDIR|$DEV_END|" $DEV_END/fluid/inductionProgress
+
+# setFields in v2312 carries no -time option and no -latestTime either: it
+# reads and writes the time the CASE's controlDict starts from, which is the
+# latest one here because startFrom is latestTime.  A later time is seeded by
+# setting startFrom/startTime or by copying the time directory, never by a
+# command-line switch, and the call is checked rather than trusted.
+# A region run reads its dictionary from system/<region> first.
+mkdir -p system/fluid
+cp system/setFieldsDict system/fluid/setFieldsDict
+sfg_setfields fluid $DEV_END inductionProgress 0.25
+
+cat >> system/controlDict << CLOCKEOF
+
+foulingAcceleration
+{
+    enabled                 false;
+    settleSubstrate         true;
+    // A tolerance the drift can never reach, so the phase runs the whole
+    // stage and ends on its cap.  The chemistry therefore never runs, and
+    // whatever the deposit and nucleation fields hold at the end is what the
+    // settle left them holding.
+    settleTolerance         1e-30;
+    settleCheckSteps        50;
+    settleMaxTime           $CLOCK_LEN;
+}
+CLOCKEOF
+
+echo "=== T-09 leg clocks, a settle that runs the whole stage ==="
+stdbuf -oL -eL "$SETTLE_BIN" > log.scaleFoam 2>&1 \
+    || echo "T-09: leg clocks exited non-zero, see clocks/log.scaleFoam"
+cd ..
+
+# --- G3: acceleration on a warming block is refused -----------------------
+prepare_leg noguard
+cd noguard || exit 1
+common_production
+foamDictionary system/controlDict -entry endTime -set $PROD_END
+foamDictionary system/controlDict -entry writeInterval -set 1000000
+sfg_stage_window "noguard (fouling clock)" 15 $PROD_END $LAND
+
+cat >> system/controlDict << NGEOF
+
+foulingAcceleration
+{
+    enabled                 true;
+    settleSubstrate         false;
+    startTime               15;
+    maxDeltaT               $LAND;
+    maxDeltaScale           5e-06;
+    deltaRef                1e-06;
+    equilibrationSteps      100;
+    equilibrationTime       10;
+    equilibrationTolerance  0;
+    writeInterval           $LAND;
+    writeOffset             $DEV_END;
+    reportInterval          1;
+    kappaScale              5.0885714;
+}
+NGEOF
+
+echo "=== T-09 leg noguard, acceleration at 15 s on a warming block ==="
+stdbuf -oL -eL "$SETTLE_BIN" > log.scaleFoam 2>&1
+echo "EXIT_RC=$?" > exitcode.txt
+cat exitcode.txt
+cd ..
+
+# --- reported, not graded: the settle at the DEFAULT tolerance ------------
+# What the shipped default of 1e-04 costs and buys on this block, so the
+# tolerance the graded leg asks for is a choice with a measured alternative
+# beside it rather than a number picked to pass.
+prepare_leg settle_default
+cd settle_default || exit 1
+common_production
+sfg_stage_window settle_default $DEV_END $DEF_END $DEF_CAP
+foamDictionary system/controlDict -entry endTime -set $DEF_END
+foamDictionary system/controlDict -entry writeInterval -set $DEF_CAP
+
+cat >> system/controlDict << DEFEOF
+
+foulingAcceleration
+{
+    enabled                 false;
+    settleSubstrate         true;
+    settleTolerance         1e-4;
+    settleCheckSteps        50;
+    settleMaxTime           $DEF_CAP;
+}
+DEFEOF
+
+echo "=== T-09 leg settle_default, the settle at the shipped tolerance ==="
+stdbuf -oL -eL "$SETTLE_BIN" > log.scaleFoam 2>&1 \
+    || echo "T-09: leg settle_default exited non-zero"
+cd ..
+
+# --- G2, G4, G6: the settle, then acceleration ----------------------------
+prepare_leg settle
+cd settle || exit 1
+common_production
+foamDictionary system/controlDict -entry endTime -set $PROD_END
+foamDictionary system/controlDict -entry writeInterval -set 1000000
+sfg_stage_window "settle (fouling clock)" $ACCEL_START $PROD_END $LAND
+
+cat >> system/controlDict << SEOF
+
+foulingAcceleration
+{
+    enabled                 true;
+    settleSubstrate         true;
+    // The interface flux approaches its steady value geometrically, so the
+    // tolerance the settle is asked for sets how much of the approach is
+    // left on the table.  At the default 1e-04 this block stops 0.15 % short
+    // of the applied power, which the reported leg settle_default measures;
+    // at 1e-05 it stops about 0.015 % short, inside the 0.1 % this case
+    // grades the settled flux against.
+    settleTolerance         1e-5;
+    settleCheckSteps        50;
+    settleMaxTime           $SETTLE_CAP;
+    // startTime is a floor once the settle is on: the phase runs first, the
+    // chemistry then runs on the flow clock until this time is reached, and
+    // acceleration begins after that.  It is set one hundred seconds beyond
+    // the settle's own cap so the wall row is depleted before the first
+    // macro-step whatever the settle costs.
+    startTime               $ACCEL_START;
+    maxDeltaT               $LAND;
+    maxDeltaScale           5e-06;
+    deltaRef                1e-06;
+    equilibrationSteps      100;
+    equilibrationTime       10;
+    equilibrationTolerance  0;
+    writeInterval           $LAND;
+    writeOffset             $ACCEL_START;
+    reportInterval          1;
+    kappaScale              5.0885714;
+}
+SEOF
+
+echo "=== T-09 leg settle, fouling clock to $PROD_END s ==="
+START=$(date +%s)
+stdbuf -oL -eL "$SETTLE_BIN" > log.scaleFoam 2>&1
+RC=$?
+echo "$(( $(date +%s) - START ))" > wallclock.txt
+cd ..
+if [ $RC -ne 0 ]; then
+    echo "T-09: settle leg exited $RC, see settle/log.scaleFoam"
+fi
+
+# ------------------------------------------------------------------
+# 3. the graded checks
+# ------------------------------------------------------------------
+python3 check_settle.py
+exit $?

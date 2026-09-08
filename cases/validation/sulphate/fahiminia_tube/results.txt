@@ -1,0 +1,100 @@
+
+=== the clean thermal-hydraulic state (routeGypsum/clean, t = 14 s) ===
+  station   x(mm)   T_w model(C)   T_w measured(C)   difference(K)    h(W/m2K)
+  T1          48          70.00             72.4          -2.40        8431
+  T2         125          72.22             73.7          -1.48        7979
+  T3         203          73.33             74.2          -0.87        7994
+  T4         286          74.23             76.4          -2.17        8120
+  T5         361          75.21             78.1          -2.89        8169
+  T6         443          76.40             78.5          -2.10        8176
+  T7         521          77.55             80.3          -2.75        8173
+  T8         600          78.71             81.1          -2.39        8172
+  T9         668          79.70             81.5          -1.80        8174
+  T10        716          80.41             82.2          -1.79        8173
+  [FAIL] AC-3a  worst station difference 2.89 K (criterion 2 K)
+  [PASS] AC-3b  axial slope 14.629 K/m against the measured 14.671 K/m, 0.3 % (criterion 10 %)
+
+=== routeGypsum/base (Fahiminia run 706, 3400 ppm) ===
+  the outlet station is a factor 3.9440 slow, so a calibrated A_r would be that much larger (measured here).
+  The delay times below are the RAW model, at the prefactor the
+  case was run with.  A linear rescaling of the deposit is NOT
+  applied, because this run is not in the reaction-controlled
+  limit that would make the growth linear in A_r: the wall row
+  depletes and the rate decelerates.  The rescaled times are
+  written to the CSV for reference and are not scored.
+  station   x(mm)  delta_crit(um)   tau_model(h)   tau_measured(h)   model/measured
+  T1          48         7.9467          6.241              4.71            1.325
+  T2         125         8.3968          5.355              4.17            1.284
+  T3         203         8.3808          4.816              3.08            1.564
+  T4         286         8.2508          4.354              2.17            2.007
+  T5         361         8.2017          3.977              2.17            1.833
+  T6         443         8.1948          3.622              2.17            1.669
+  T7         521         8.1979          3.340              2.17            1.539
+  T8         600         8.1987          3.106              1.27            2.445
+  T9         668         8.1972          2.939              1.27            2.314
+  T10        716         8.1972          2.840              0.72            3.944
+  [PASS] AC-4  the modelled delay times fall monotonically from T1 to T10
+  [FAIL] AC-5  tau(T1)/tau(T10) 2.20 against the measured 6.54, a factor of 0.34 (criterion 2)
+  [FAIL] AC-6  6 of the 9 predicted stations within a factor of 2 (criterion 7)
+
+=== routeGypsum/run708 (Fahiminia run 708, 3600 ppm) ===
+  the outlet station is a factor 3.9440 slow, so a calibrated A_r would be that much larger (carried unchanged from routeGypsum/base).
+  The delay times below are the RAW model, at the prefactor the
+  case was run with.  A linear rescaling of the deposit is NOT
+  applied, because this run is not in the reaction-controlled
+  limit that would make the growth linear in A_r: the wall row
+  depletes and the rate decelerates.  The rescaled times are
+  written to the CSV for reference and are not scored.
+  station   x(mm)  delta_crit(um)   tau_model(h)   tau_measured(h)   model/measured
+  T1          48         7.9467          7.223              1.28            5.643
+  T2         125         8.3968          6.191              1.09            5.679
+  T3         203         8.3808          5.593              0.91            6.146
+  T4         286         8.2508          5.088              0.72            7.066
+  T5         361         8.2017          4.656              0.54            8.621
+  T6         443         8.1948          4.228              0.54            7.830
+  T7         521         8.1979          3.874              0.36           10.761
+  T8         600         8.1987          3.564              0.36            9.899
+  T9         668         8.1972          3.331              0.36            9.252
+  T10        716         8.1972          3.183              0.36            8.842
+  [PASS] AC-4  the modelled delay times fall monotonically from T1 to T10
+  [PASS] AC-5  tau(T1)/tau(T10) 2.27 against the measured 3.56, a factor of 0.64 (criterion 2)
+  [FAIL] AC-6  0 of the 9 predicted stations within a factor of 2 (criterion 7)
+
+=== routeThermal/base (Fahiminia run 706, 3400 ppm) ===
+  the outlet station is a factor 3.9440 slow, so a calibrated A_r would be that much larger (carried unchanged from routeGypsum/base).
+  The delay times below are the RAW model, at the prefactor the
+  case was run with.  A linear rescaling of the deposit is NOT
+  applied, because this run is not in the reaction-controlled
+  limit that would make the growth linear in A_r: the wall row
+  depletes and the rate decelerates.  The rescaled times are
+  written to the CSV for reference and are not scored.
+  station   x(mm)  delta_crit(um)   tau_model(h)   tau_measured(h)   model/measured
+  T1          48         7.9467          2.836              4.71            0.602
+  T2         125         8.3968          2.325              4.17            0.558
+  T3         203         8.3808          2.048              3.08            0.665
+  T4         286         8.2508          1.821              2.17            0.839
+  T5         361         8.2017          1.622              2.17            0.748
+  T6         443         8.1948          1.420              2.17            0.654
+  T7         521         8.1979          1.251              2.17            0.576
+  T8         600         8.1987          1.101              1.27            0.867
+  T9         668         8.1972          0.987              1.27            0.777
+  T10        716         8.1972          0.914              0.72            1.270
+  [PASS] AC-4  the modelled delay times fall monotonically from T1 to T10
+  [FAIL] AC-5  tau(T1)/tau(T10) 3.10 against the measured 6.54, a factor of 0.47 (criterion 2)
+  [PASS] AC-6  9 of the 9 predicted stations within a factor of 2 (criterion 7)
+Traceback (most recent call last):
+  File "/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/post.py", line 411, in <module>
+    main(sys.argv[1:] or None)
+  File "/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/post.py", line 308, in main
+    r = reduce_case(name, run, scale)
+  File "/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/post.py", line 177, in reduce_case
+    x, hist = deposit_history(case)
+  File "/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/post.py", line 131, in deposit_history
+    x = axial(case)
+  File "/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/post.py", line 102, in axial
+    Cx, Cy = _centres(case)
+  File "/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/post.py", line 86, in _centres
+    Cx = foamio.read_internal(os.path.join(d, "Cx"))
+  File "/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/foamio.py", line 54, in read_internal
+    with open(path) as f:
+FileNotFoundError: [Errno 2] No such file or directory: '/home/andam/scaleFoam-wt/f18g/cases/validation/sulphate/fahiminia_tube/routeThermal/onset78/0/fluid/Cx'

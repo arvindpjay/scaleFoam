@@ -43,3 +43,10 @@ C_Cl
 }
 
 temperatureDependentD       true;
+
+// Deposit basis (B-02).  depositPorosity 0 is the dense basis,
+// which is what this sweep varies kappaScale against; kappaScale
+// is the solid-phase conductivity and must equal the patch
+// dictionary entries in 0/{fluid,solid}/T.
+depositPorosity             0.0;
+kappaScale                  2.0;

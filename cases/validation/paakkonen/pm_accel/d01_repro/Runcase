@@ -1,0 +1,22 @@
+#!/bin/bash
+# d01_repro / d02_fixed: the smallest case that shows the macro-step defect.
+# Restart of the finished pm_rf twin rf147_v027_q576 at 3605 s, 20 s of flow
+# clock, then macro-steps of at most 300 s to 4805 s.  $1 is the binary.
+cd "${0%/*}" || exit 1
+BIN=${1:?binary}
+source /home/andam/scaleFoam-wt/pm-accel/env-pm-accel.sh
+# The shared construction guard: writeControl adjustableRunTime counts write
+# times from the start time, and the macro-step lands on the FOULING write
+# grid, so a fouling window shorter than one landing interval writes nothing
+# at all and the run produces no history.  cases/scripts/caseGuards.sh.
+. "${0%/*}/../../../../scripts/caseGuards.sh"
+FA_START=$(foamDictionary system/controlDict -entry foulingAcceleration/startTime -value)
+FA_WI=$(foamDictionary system/controlDict -entry foulingAcceleration/writeInterval -value)
+FA_END=$(foamDictionary system/controlDict -entry endTime -value)
+sfg_stage_window "fouling clock" "$FA_START" "$FA_END" "$FA_WI"
+
+START=$(date +%s)
+stdbuf -oL -eL "$BIN" > log.scaleFoam 2>&1
+RC=$?
+END=$(date +%s)
+echo "EXIT_RC=$RC  wallClock=$((END-START)) s" | tee -a wallclock.txt

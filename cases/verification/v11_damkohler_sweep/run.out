@@ -1,0 +1,34 @@
+=== V-11: Damkohler sweep ===
+    Ny = 40   dy = 2.500000000000e-05 m   a_v = 40000.000000 1/m   chemistryDepth = 2.250000000000e-05 m
+
+--- Pass 0: seeding the initial field from PhreeqcRM ---
+  seed C_Ca = 2.984430959180e-02 mol/m3
+  seed C_C4 = 4.974051598570e+01 mol/m3
+  seed C_Na = 1.747576673150e+02 mol/m3
+  seed C_Cl = 9.948103196920e+01 mol/m3
+
+--- Pass 1: flow development to t = 50 s ---
+    ExecutionTime = 0.33 s  ClockTime = 1 s
+    developed U_x: mean 1.999156e-03  max 3.106191e-03 m/s  (parabolic peak / mean = 1.5538, exact 1.5)
+
+--- Da = 0.01   k_1 = 1.580000e-08 m/s   A_r = 1.045129953e-10 ---
+    ExecutionTime = 0.34 s  ClockTime = 0 s
+      Chemistry zone: 60/2400 cells (chemistryDepth=22.5 um, 2.5 %, wall-distance selection)
+
+--- Da = 0.1   k_1 = 1.580000e-07 m/s   A_r = 1.045129953e-09 ---
+    ExecutionTime = 0.23 s  ClockTime = 0 s
+      Chemistry zone: 60/2400 cells (chemistryDepth=22.5 um, 2.5 %, wall-distance selection)
+
+--- Da = 1   k_1 = 1.580000e-06 m/s   A_r = 1.045129953e-08 ---
+    ExecutionTime = 0.29 s  ClockTime = 0 s
+      Chemistry zone: 60/2400 cells (chemistryDepth=22.5 um, 2.5 %, wall-distance selection)
+
+--- Da = 10   k_1 = 1.580000e-05 m/s   A_r = 1.045129953e-07 ---
+    ExecutionTime = 0.39 s  ClockTime = 0 s
+      Chemistry zone: 60/2400 cells (chemistryDepth=22.5 um, 2.5 %, wall-distance selection)
+
+--- Da = 100   k_1 = 1.580000e-04 m/s   A_r = 1.045129953e-06 ---
+    ExecutionTime = 0.99 s  ClockTime = 0 s
+      Chemistry zone: 60/2400 cells (chemistryDepth=22.5 um, 2.5 %, wall-distance selection)
+./Allrun: line 146: syntax error near unexpected token `in'
+./Allrun: line 146: ` in $(foamListTimes); do [ "$d" != "0" ] && rm -rf $d; done'

@@ -1,0 +1,29 @@
+=== rf54_v027_q576: U = 0.27 m/s, Ea = 54000, A_r = 1.366, water base ===
+Running blockMesh on /home/andam/scaleFoam-wt/pm-rf/cases/validation/paakkonen/pm_rf/rf54_v027_q576
+Running topoSet on /home/andam/scaleFoam-wt/pm-rf/cases/validation/paakkonen/pm_rf/rf54_v027_q576
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/pm-rf/cases/validation/paakkonen/pm_rf/rf54_v027_q576
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-rf/cases/validation/paakkonen/pm_rf/rf54_v027_q576
+Running changeDictionary on /home/andam/scaleFoam-wt/pm-rf/cases/validation/paakkonen/pm_rf/rf54_v027_q576
+=== Phase 1: development (0 to 5 s) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+splittingMethod SNIA;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+=== Phase 2: 5 to 18005.0 s, Strang, chemistryInterval 1, dt=0.1 ===
+endTime         18005;
+deltaT          0.1;
+writeInterval   300;
+startFrom       latestTime;
+chemistryInterval 1;
+splittingMethod Strang;
+purgeWrite      0;
+frozenFlow      true;
+Phase 2 complete. Wall clock: 37041 s
+Snapshots:
+0 0.orig 5 305 605 905 1205 1505 1805 2105 2405 2705 3005 3305 3605 3905 4205 4505 4805 5105 5405 5705 6005 6305 6605 6905 7205 7505 7805 8105 8405 8705 9005 9305 9605 9905 10205 10505 10805 11105 11405 11705 12005 12305 12605 12905 13205 13505 13805 14105 14405 14705 15005 15305 15605 15905 16205 16505 16805 17105 17405 17705 18005 

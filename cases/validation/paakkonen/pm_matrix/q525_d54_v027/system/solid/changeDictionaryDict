@@ -1,0 +1,41 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+T
+{
+    boundaryField
+    {
+        heatedWall
+        {
+            type            externalWallHeatFluxTemperature;
+            mode            flux;
+            q               uniform 52500.0;
+            kappaMethod     solidThermo;
+            value           uniform 303;
+        }
+        solidInlet
+        {
+            type            zeroGradient;
+        }
+        solidOutlet
+        {
+            type            zeroGradient;
+        }
+        "solid_to_fluid"
+        {
+            type            compressible::turbulentTemperatureCoupledBaffleMixed;
+            Tnbr            T;
+            kappaMethod     solidThermo;
+            value           uniform 303;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

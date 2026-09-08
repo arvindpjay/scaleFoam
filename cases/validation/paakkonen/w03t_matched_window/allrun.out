@@ -1,0 +1,33 @@
+=== w03t_matched_window: A_r = 1.366, locked transport, 18005s ===
+
+Running blockMesh on /home/andam/scaleFoam/cases/validation/paakkonen/w03t_matched_window
+Running topoSet on /home/andam/scaleFoam/cases/validation/paakkonen/w03t_matched_window
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam/cases/validation/paakkonen/w03t_matched_window
+Running changeDictionary on /home/andam/scaleFoam/cases/validation/paakkonen/w03t_matched_window
+Running changeDictionary on /home/andam/scaleFoam/cases/validation/paakkonen/w03t_matched_window
+
+=== Phase 1: flow development (0 to 5 s) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+
+=== Phase 2: 5 to 18005 s, frozenFlow, dt=0.1, N=10, write every 300s ===
+endTime         18005;
+deltaT          0.1;
+writeInterval   300;
+startFrom       latestTime;
+chemistryInterval 10;
+purgeWrite      0;
+frozenFlow      true;
+Phase 2 complete. Wall clock: 3445 s
+
+Snapshots written:
+0 0.orig 5 305 605 905 1205 1505 1805 2105 2405 2705 3005 3305 3605 3905 4205 4505 4805 5105 5405 5705 6005 6305 6605 6905 7205 7505 7805.00000001 8105.000000011954 8405.000000013046 8705.000000014137 9005.000000015229 9305.00000001632 9605.000000017411 9905.000000018503 10205.000000019594 10505.000000020686 10805.000000021777 11105.000000022868 11405.00000002396 11705.000000025051 12005.000000026143 12305.000000027234 12605.000000028325 12905.000000029417 13205.000000030508 13505.000000031599 13805.000000032691 14105.000000033782 14405.000000034874 14705.000000035965 15005.000000037056 15305.000000038148 15605.000000039239 15905.000000040331 16205.000000041422 16505.000000040312 16805.000000035947 17105.000000031581 17405.000000027216 17705.00000002285 18005.000000018485 
+
+Next: python3 post_matched_window.py

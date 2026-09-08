@@ -1,0 +1,79 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+species (C_Ca C_C4 C_Na C_Cl C_Hex C_Oex);
+
+phreeqcDatabase     "phreeqc.dat";
+phreeqcInputFile    "w03_fouling.pqi";
+phreeqcThreads      4;
+
+phreeqcInitialSolution      1;
+phreeqcInitialKinetics      1;
+kineticsWallOnly            true;
+chemistryLayers             5;
+Sct                         0.7;
+
+C_Ca
+{
+    D       D [0 2 -1 0 0 0 0] 7.9e-10;
+    phreeqcName     Ca;
+}
+
+C_C4
+{
+    D       D [0 2 -1 0 0 0 0] 1.19e-9;
+    phreeqcName     C;
+}
+
+C_Na
+{
+    D       D [0 2 -1 0 0 0 0] 1.33e-9;
+    phreeqcName     Na;
+}
+
+C_Cl
+{
+    D       D [0 2 -1 0 0 0 0] 2.03e-9;
+    phreeqcName     Cl;
+}
+
+// --- Calibration basis, 2026-09-03 (programme row A-12 re-run) ---------------
+// The three entries below bring this case onto the basis of the re-anchoring
+// run w03t_reanchor_c (ADR-086).  See this case's README, section
+// "Re-run on the current calibration basis, 2026-09-03".
+
+// D(T): the Stokes-Einstein temperature scaling of every species'
+// diffusivity, the anchor's locked transport model (w03t_matched_window).
+temperatureDependentD       true;
+
+// Frozen thread partition, stated rather than defaulted (ADR-078).
+phreeqcRebalanceFraction    0;
+
+// Excess H and O transported instead of the ADR-018 water-inventory reset
+// (ADR-079, programme row B-06, the research repository).
+// Declaring the two species is what switches the formulation on: it makes
+// createPhreeqcRM.H derive transportedExcessHO from the species list and skip
+// the reset for this region.  No measured diffusivity exists for this
+// bookkeeping quantity (spec A1); water's own self-diffusion coefficient at
+// 298.15 K is used, provisionally, scaled by the same DratioT as every other
+// species.
+C_Hex
+{
+    D       D [0 2 -1 0 0 0 0] 2.3e-9;
+    phreeqcName     H;
+}
+
+C_Oex
+{
+    D       D [0 2 -1 0 0 0 0] 2.3e-9;
+    phreeqcName     O;
+}
+// --- deposit basis (written by Allrun, B-02) ---
+depositPorosity             0.0;
+kappaScale                  2.19;
+kappaWater                  0.66;

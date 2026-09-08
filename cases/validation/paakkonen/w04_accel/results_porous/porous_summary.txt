@@ -1,0 +1,22 @@
+deposit basis: eps = 0.93, kappa_s = 5.09, kappa_w = 0.66
+  kappa_eff = 0.9701 W/(m K)   V_m/(1-eps) = 5.275714e-04 m3/mol
+
+   t (s)  t (h)  delta (um)  cell  x (mm)  T water (C)  T metal (C)  drop (K)  q d/keff (K)   ratio
+       5    0.0      0.0053     0    1.07      36.1338      36.1348    0.0010        0.0003  3.9242
+   21600    6.0     33.1872    16   35.48      70.1913      71.6521    1.4608        1.6763  0.8715
+   43200   12.0     66.3591    16   35.48      70.1836      73.3482    3.1646        3.3518  0.9441
+   64800   18.0     99.5136    16   35.48      70.1747      74.9988    4.8241        5.0265  0.9597
+   86400   24.0    132.6491    16   35.48      70.1650      76.6466    6.4815        6.7001  0.9674
+   86405   24.0    132.6568    16   35.48      70.1823      76.8241    6.6419        6.7005  0.9912
+
+growth between writes (summary window starts at 21600 s):
+  21600 -> 43200 s : 132.6880 um/day
+  43200 -> 64800 s : 132.6177 um/day
+  64800 -> 86400 s : 132.5423 um/day
+  86400 -> 86405 s : 132.5376 um/day   (short window, not compared)
+
+rate change, last window against first: -0.1098 %
+metal-side rise across the window (21600 -> 86400 s): +4.9944 K
+water-side rise across the window (21600 -> 86400 s): -0.0263 K
+
+at the last write: deposit peak at x = 35.48 mm, water-side temperature peak at x = 213.92 mm, 92.3804 C

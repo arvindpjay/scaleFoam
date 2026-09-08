@@ -1,0 +1,32 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# F-18 verification 2 and 3: gypsum kinetic precipitation and mass conservation
+# in a closed, stagnant, isothermal conjugate box.  See make_case.py.
+
+CHEMDIR="$(cd ../../../../../../chemistry && pwd)"
+
+rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+rm -rf [1-9]* 0.[0-9]* log.*
+python3 make_case.py || exit 1
+blockMesh > log.blockMesh 2>&1 || { echo "blockMesh FAILED"; exit 1; }
+checkMesh > log.checkMesh 2>&1
+topoSet   > log.topoSet 2>&1
+restore0Dir > /dev/null 2>&1
+splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+    || { echo "splitMeshRegions FAILED"; exit 1; }
+rm -f 0/solid/{U,p_rgh,C_Ca,C_S,C_Na,C_Cl,C_Hex,C_Oex,cellToRegion}
+rm -f 0/fluid/cellToRegion
+changeDictionary -region fluid > log.cd.fluid 2>&1
+changeDictionary -region solid > log.cd.solid 2>&1
+postProcess -func writeCellVolumes -region fluid -time 0 > log.wcv 2>&1
+cp "$CHEMDIR/pitzer.dat" constant/
+cp box_gypsum.pqi constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties     constant/fluid/
+cp constant.orig/fluid/speciesProperties        constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+nice -n 10 scaleFoam > log.scaleFoam 2>&1 || { echo "scaleFoam FAILED"; exit 1; }
+python3 check.py | tee results.txt

@@ -1,0 +1,319 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# T-10: the intermittent-duty features.
+#
+# THE PROBLEM.  A small instantaneous heater spends most of its life with the faucet
+# shut.  When the draw ends the chamber holds hot water against the sheath at
+# zero shear, which the regime map makes the corner where the surface takes the
+# largest share of what transport can deliver and where the induction is
+# shortest, and the calcium trapped in the chamber is finite.  Predicting the
+# cycled test of the companion experimental plan needs three things the solver did not have: a floor on
+# the wall shear both shear closures read, a schedule that stops and restarts
+# the draw, and the chamber as a closed parcel under acceleration.
+#
+# THE FIXTURE.  A two-dimensional slice of the chamber: a 3 mm water gap of the
+# order of the product's, over a 2 mm sheath wall whose outer face is held at
+# 343 K, 100 mm long, on the anchor's base water.  One on-phase at 0.20 m/s,
+# one off-phase of 3,600 s, one on-phase again; about two hours of duty clock,
+# accelerated within each phase.  The chamber holds 3.0e-7 m3 of water and
+# 1.02e-6 mol of calcium against 1.0e-4 m2 of wall.
+#
+# THE TEN GRADED CHECKS, made by check_duty.py:
+#
+#   G1  byte identity with all three features off, against the build before
+#       they existed
+#   G2  in the off-phase the wall shear reads the floor on every face
+#   G3  the induction term reads the same floored shear
+#   G4  the chamber's calcium plus the deposit is constant to round-off
+#       through the off-phase
+#   G5  the deposit laid in the off-phase, as a fraction of the calcite a
+#       closed parcel of this water precipitates at the wall temperature,
+#       stays below one
+#   G6  a landing falls on both transitions
+#   G7  the on-phase after the off-phase resumes at the first on-phase's rate
+#       within 1 %
+#   G8  the deposit ledger closes on the duty run
+#   G9  the reservoir balance with the macro-step is refused in the on state
+#       and admitted in the off state
+#   G10 a wall-shear floor at or above the growth-rate factor's reference is
+#       refused at start-up
+#
+# Spec: the research repository
+# ============================================================
+
+# The shared construction guards: setFields checked rather than trusted, and
+# every stage at least one write interval long.  cases/scripts/caseGuards.sh.
+. "${0%/*}/../../scripts/caseGuards.sh"
+
+DUTY_BIN=${DUTY_BIN:-/home/andam/scaleFoam-wt/bin-pm-duty/scaleFoam}
+MASTER_BIN=${MASTER_BIN:-/home/andam/scaleFoam-wt/bin-pm-settle/scaleFoam}
+
+for b in "$DUTY_BIN" "$MASTER_BIN"; do
+    if [ ! -x "$b" ]; then
+        echo "T-10: missing binary $b"
+        exit 1
+    fi
+done
+
+DEV_END=20          # flow and heat development, chemistry on, shared
+BI_END=40           # the byte-identity legs
+BI_WI=20            # their write interval
+SETTLE_CAP=200      # cap on the substrate settle, in seconds of flow clock
+ACCEL_START=260     # DEV_END + SETTLE_CAP + 40, so the chemistry runs on the
+                    # flow clock after the settle and the wall row is depleted
+                    # before the first macro-step, whatever the settle costs
+ON1_END=1220        # the draw stops here, on the duty clock
+OFF_END=4820        # 3,600 s shut, then the draw restarts
+PROD_END=7220       # about two hours of duty clock in all
+LAND=600            # the macro-step write grid
+
+rm -rf warmup off_master off_duty off_flag duty duty_fine g_res_on g_res_off g_floor
+
+# ------------------------------------------------------------------
+# 1. warmup: mesh, dictionaries and the development phase, run once
+# ------------------------------------------------------------------
+cp -r base warmup
+cd warmup || exit 1
+
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,k,omega,nut,cellToRegion,scaleThickness}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/w03_fouling.pqi
+
+sed "s/^phreeqcThreads.*/phreeqcThreads      2;/" speciesProperties.base \
+    > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+sfg_stage_window development 0 $DEV_END $DEV_END
+foamDictionary system/controlDict -entry endTime -set $DEV_END
+foamDictionary system/controlDict -entry writeInterval -set $DEV_END
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+echo "=== T-10 development, 0 to $DEV_END s ==="
+stdbuf -oL -eL "$DUTY_BIN" > log.scaleFoam.dev 2>&1 || {
+    echo "T-10: development failed, see warmup/log.scaleFoam.dev"; exit 1; }
+sfg_wrote $DEV_END "the development stage"
+cd ..
+
+prepare_leg()
+{
+    LEG=$1
+    cp -r warmup "$LEG"
+    ( cd "$LEG" && rm -f log.scaleFoam.dev )
+}
+
+common_production()
+{
+    foamDictionary system/controlDict -entry deltaT -set 0.02
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry splittingMethod -set Strang
+    foamDictionary system/controlDict -entry chemistryInterval -set 1
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+}
+
+# ------------------------------------------------------------------
+# 2. G1: byte identity with all three features off
+# ------------------------------------------------------------------
+# off_master  the build before the duty features existed
+# off_duty    this build, no dictionary at all
+# off_flag    this build, both dictionaries present and every switch off,
+#             which is the case that matters in practice
+for LEG in off_master off_duty off_flag; do
+    prepare_leg $LEG
+    cd $LEG || exit 1
+    common_production
+    sfg_stage_window "$LEG" $DEV_END $BI_END $BI_WI
+    foamDictionary system/controlDict -entry endTime -set $BI_END
+    foamDictionary system/controlDict -entry writeInterval -set $BI_WI
+    # The shear floor and the two shear closures are switched off for this leg
+    # in every case: the master build does not know the floor's key and would
+    # ignore it, which would make the comparison meaningless rather than
+    # byte-identical.
+    sed -i "s/^wallShearFloor .*/wallShearFloor              0.0;/" \
+        constant/fluid/speciesProperties
+    if [ "$LEG" = "off_flag" ]; then
+        cat >> system/controlDict << 'FLAGEOF'
+
+foulingAcceleration
+{
+    enabled                 false;
+    settleSubstrate         false;
+}
+
+dutyCycle
+{
+    enabled                 false;
+    closedParcel            false;
+}
+FLAGEOF
+    fi
+    if [ "$LEG" = "off_master" ]; then BIN="$MASTER_BIN"; else BIN="$DUTY_BIN"; fi
+    echo "=== T-10 leg $LEG, $DEV_END to $BI_END s ==="
+    stdbuf -oL -eL "$BIN" > log.scaleFoam 2>&1 \
+        || echo "T-10: leg $LEG exited non-zero, see $LEG/log.scaleFoam"
+    cd ..
+done
+
+# ------------------------------------------------------------------
+# 3. the duty run itself
+# ------------------------------------------------------------------
+prepare_leg duty
+cd duty || exit 1
+common_production
+sfg_stage_window "duty (duty clock)" $DEV_END $PROD_END $LAND
+foamDictionary system/controlDict -entry endTime -set $PROD_END
+foamDictionary system/controlDict -entry writeInterval -set $LAND
+
+cat >> system/controlDict << ACCELEOF
+
+foulingAcceleration
+{
+    enabled                 true;
+    startTime               $ACCEL_START;
+    maxDeltaT               120;
+    maxDeltaScale           5e-7;
+    deltaRef                1e-6;
+    equilibrationTime       3;
+    equilibrationSteps      150;
+    equilibrationTolerance  3e-3;
+    equilibrationCheckSteps 10;
+    equilibrationMinSteps   50;
+    writeInterval           $LAND;
+    writeOffset             $DEV_END;
+    // The 2 mm plate is settled on the flow clock with the chemistry off
+    // before the fouling clock starts, and the same phase is re-entered on
+    // every transition back to the draw.
+    settleSubstrate         true;
+    settleTolerance         1e-4;
+    settleCheckSteps        50;
+    settleMaxTime           $SETTLE_CAP;
+}
+
+dutyCycle
+{
+    enabled                 true;
+    schedule
+    (
+        ($DEV_END   on)
+        ($ON1_END   off)
+        ($OFF_END   on)
+    );
+    inletPatches            (inlet);
+    outletPatches           (outlet);
+    closeOutlet             true;
+    settleOnResume          true;
+    settleUTolerance        1e-4;
+    closedParcel            true;
+    inventorySpecies        C_Ca;
+}
+ACCELEOF
+
+echo "=== T-10 duty run, $DEV_END to $PROD_END s of duty clock ==="
+stdbuf -oL -eL "$DUTY_BIN" > log.scaleFoam 2>&1 \
+    || echo "T-10: the duty run exited non-zero, see duty/log.scaleFoam"
+cd ..
+
+# ------------------------------------------------------------------
+# 4. G9: the reservoir balance with the macro-step, refused on and admitted off
+# ------------------------------------------------------------------
+res_leg()
+{
+    LEG=$1; FIRST_STATE=$2; SWITCH_AT=$3; END=$4
+    prepare_leg "$LEG"
+    cd "$LEG" || exit 1
+    common_production
+    foamDictionary system/controlDict -entry endTime -set "$END"
+    foamDictionary system/controlDict -entry writeInterval -set "$(( END - DEV_END ))"
+
+    cat >> constant/fluid/speciesProperties << 'RESEOF'
+
+// A loop reservoir outside the domain, so the pair the duty cycle admits in
+// one state only is present.
+reservoirVolume             1e-4;
+makeupFlowRate              0;
+reservoirInletPatches       (inlet);
+RESEOF
+
+    OTHER=on
+    [ "$FIRST_STATE" = "on" ] && OTHER=off
+
+    cat >> system/controlDict << RESCTLEOF
+
+foulingAcceleration
+{
+    enabled                 true;
+    startTime               $(( DEV_END + 5 ));
+    maxDeltaT               20;
+    maxDeltaScale           5e-7;
+    deltaRef                1e-6;
+    equilibrationTime       2;
+    equilibrationSteps      100;
+    writeInterval           1000000;
+    writeOffset             $DEV_END;
+    settleSubstrate         false;
+    settleTolerance         1.0;
+}
+
+dutyCycle
+{
+    enabled                 true;
+    schedule
+    (
+        ($DEV_END       $FIRST_STATE)
+        ($SWITCH_AT     $OTHER)
+    );
+    closeOutlet             true;
+    settleOnResume          false;
+    closedParcel            true;
+}
+RESCTLEOF
+
+    echo "=== T-10 guard leg $LEG, first state $FIRST_STATE ==="
+    stdbuf -oL -eL "$DUTY_BIN" > log.scaleFoam 2>&1
+    echo "EXIT_RC=$?" >> log.scaleFoam
+    cd ..
+}
+
+# starts in the on state: the first macro-step is in the on state and is refused
+res_leg g_res_on  on  100000 $(( DEV_END + 60 ))
+# starts in the off state: the chamber is a closed parcel and the pair is admitted
+res_leg g_res_off off 100000 $(( DEV_END + 60 ))
+
+# ------------------------------------------------------------------
+# 5. G10: a shear floor at or above the growth-rate factor's reference
+# ------------------------------------------------------------------
+prepare_leg g_floor
+cd g_floor || exit 1
+common_production
+foamDictionary system/controlDict -entry endTime -set $(( DEV_END + 5 ))
+foamDictionary system/controlDict -entry writeInterval -set 5
+sed -i "s/^wallShearFloor .*/wallShearFloor              0.60;/" \
+    constant/fluid/speciesProperties
+echo "=== T-10 guard leg g_floor, floor 0.60 Pa against tau_ref 0.55 Pa ==="
+stdbuf -oL -eL "$DUTY_BIN" > log.scaleFoam 2>&1
+echo "EXIT_RC=$?" >> log.scaleFoam
+cd ..
+
+# ------------------------------------------------------------------
+# 6. the graded checks
+# ------------------------------------------------------------------
+python3 check_duty.py

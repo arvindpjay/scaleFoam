@@ -1,0 +1,7 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+for d in baseline gap_k16 gap_k170; do
+    (cd "$d" && ./Allclean)
+done
+rm -f v17_fixed_power_strip.png v17_fixed_power_strip.pdf

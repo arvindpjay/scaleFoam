@@ -49,10 +49,29 @@ runApplication -s solid changeDictionary -region solid
 
 cp ../../../chemistry/phreeqc.dat constant/
 
-# Write speciesProperties (fixed for all runs)
-cp speciesProperties.base constant/fluid/speciesProperties
-echo "" >> constant/fluid/speciesProperties
-echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+# Write speciesProperties.  kappaScale is written PER LEG inside the loop
+# below, because constant/<region>/speciesProperties is the one source of truth
+# for the deposit basis (B-02): the solver reads the conductivity there, checks
+# the boundary-condition patch entries against it, and warns if they disagree.
+# Before B-02 this file did not carry kappaScale at all and the sweep was made
+# by editing the patch dictionaries alone.
+write_species()   # $1 = kappa_solid [W/(m K)]
+{
+    cp speciesProperties.base constant/fluid/speciesProperties
+    {
+        echo ""
+        echo "temperatureDependentD       true;"
+        echo ""
+        echo "// Deposit basis (B-02).  depositPorosity 0 is the dense basis,"
+        echo "// which is what this sweep varies kappaScale against; kappaScale"
+        echo "// is the solid-phase conductivity and must equal the patch"
+        echo "// dictionary entries in 0/{fluid,solid}/T."
+        echo "depositPorosity             0.0;"
+        echo "kappaScale                  $1;"
+    } >> constant/fluid/speciesProperties
+}
+
+write_species 2.19
 
 # Copy .pqi (same for all runs — only kappaScale varies)
 cp w03_fouling.pqi constant/
@@ -95,6 +114,8 @@ for KAPPA in $KAPPA_VALUES; do
     sed -i "s/kappaScale      [0-9.]*;/kappaScale      ${KAPPA};/" 5/fluid/T
     # solid side: scaleResistanceCoupledMixed in 5/solid/T
     sed -i "s/kappaScale      [0-9.]*;/kappaScale      ${KAPPA};/" 5/solid/T
+    # and the one source, which is what the solver actually uses
+    write_species ${KAPPA}
 
     # Configure Phase 2
     foamDictionary system/controlDict -entry endTime -set 5005
@@ -120,6 +141,7 @@ for KAPPA in $KAPPA_VALUES; do
     # Save results
     mkdir -p results/kappa_${KAPPA}
     cp log.scaleFoam.kappa_${KAPPA} results/kappa_${KAPPA}/
+    cp constant/fluid/speciesProperties results/kappa_${KAPPA}/
     [ -d 5005 ] && cp -r 5005 results/kappa_${KAPPA}/
 
     # Extract summary

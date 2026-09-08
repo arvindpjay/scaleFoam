@@ -967,7 +967,7 @@ Calcite
 	CaCO3 = CO3-2 + Ca+2
 	-log_k -8.48
 	-delta_h -2.297 kcal
-	-analytic 17.118 -0.046528 -3496 # 0 - 250°C, Ellis, 1959, Plummer and Busenberg, 1982
+	-analytic -171.9065 -0.077993 2839.319 71.595 # 50-90°C, Plummer and Busenberg (1982) Table 15 regression (replaces the three-term Ellis 1959 fit); adopted 2026-09-02
 	-Vm 36.9 cm3/mol # MW (100.09 g/mol) / rho (2.71 g/cm3)
 Aragonite
 	CaCO3 = CO3-2 + Ca+2

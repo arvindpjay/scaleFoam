@@ -1,0 +1,81 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant/fluid";
+    object          speciesProperties;
+}
+
+species         ( C_Ca C_C4 C_Na C_Cl C_Hex C_Oex );
+
+phreeqcDatabase "phreeqc.dat";
+
+phreeqcInputFile "toy_av.pqi";
+
+phreeqcThreads  1;
+
+phreeqcInitialSolution 1;
+
+phreeqcInitialKinetics 1;
+
+kineticsWallOnly true;
+
+chemistryLayers 1;
+
+Sct             0.7;
+
+temperatureDependentD true;
+
+phreeqcRebalanceFraction 0;
+
+C_Ca
+{
+    D               D [ 0 2 -1 0 0 0 0 ] 1e-20;
+    phreeqcName     Ca;
+}
+
+C_C4
+{
+    D               D [ 0 2 -1 0 0 0 0 ] 1e-20;
+    phreeqcName     C;
+}
+
+C_Na
+{
+    D               D [ 0 2 -1 0 0 0 0 ] 1e-20;
+    phreeqcName     Na;
+}
+
+C_Cl
+{
+    D               D [ 0 2 -1 0 0 0 0 ] 1e-20;
+    phreeqcName     Cl;
+}
+
+C_Hex
+{
+    D               D [ 0 2 -1 0 0 0 0 ] 1e-20;
+    phreeqcName     H;
+}
+
+C_Oex
+{
+    D               D [ 0 2 -1 0 0 0 0 ] 1e-20;
+    phreeqcName     O;
+}
+
+perCellAreaVolume true;
+
+areaVolumeRef   50000;
+
+
+// ************************************************************************* //

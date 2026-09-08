@@ -1,0 +1,22 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      C_Na;
+}
+
+dimensions      [0 -3 0 0 1 0 0];
+
+internalField   uniform 3.7501871;   // SEEDED from PhreeqcRM
+
+boundaryField
+{
+    ".*"
+    {
+        type            zeroGradient;
+    }
+    front           { type wedge; }
+    back            { type wedge; }
+    axis            { type empty; }
+}

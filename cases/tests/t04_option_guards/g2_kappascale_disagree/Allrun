@@ -1,0 +1,89 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# G2: three independent readings of kappaScale, never reconciled.
+#
+# kappaScale defaults to 2.19 W/(m.K) in three places: the
+# scaleResistanceCoupledMixed boundary condition (acts on interface
+# heat), speciesProperties.kappaScale (acts on the 'surface' chemistry
+# temperature correction) and foulingAcceleration.kappaScale (acts on
+# nothing but an Info banner) -- review findings F-7, F-31.  This case
+# sets all three to different values and must complete (guard 2 is a
+# Warning, not a refusal) while printing two disagreement warnings.
+# Base geometry and boundary conditions are w04_cht's (the case that
+# already carries scaleResistanceCoupledMixed on both sides of the
+# interface, at its default kappaScale 2.19, left untouched here);
+# only speciesProperties.kappaScale and
+# controlDict.foulingAcceleration.kappaScale are added, and endTime is
+# held at startTime so the guard is the only thing this run has to pay
+# for.
+# ============================================================
+
+echo "=== G2: kappaScale disagreement must WARN, not abort ==="
+
+# --- Mesh setup (identical to w04_cht) ---
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/
+
+# --- speciesProperties.kappaScale disagrees with the BC's 2.19 default ---
+sed '/^kappaScale/d' constant/fluid/speciesProperties > constant/fluid/speciesProperties.tmp
+mv constant/fluid/speciesProperties.tmp constant/fluid/speciesProperties
+echo "kappaScale          1.5;   // disagrees with the BC's 2.19 (guard 2)" \
+    >> constant/fluid/speciesProperties
+
+# --- controlDict: zero timesteps requested; the guard fires during setup ---
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry startTime -set 0
+foamDictionary system/controlDict -entry endTime -set 0
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+cat >> system/controlDict << 'EOF'
+
+foulingAcceleration
+{
+    enabled         true;
+    startTime       1e30;
+    kappaScale      3.0;
+}
+EOF
+
+scaleFoam > log.scaleFoam.g2 2>&1
+RC=$?
+
+echo "Exit code: $RC (expect 0)"
+
+MSG1="kappaScale disagreement on patch"
+MSG2="speciesProperties.kappaScale = 1.5"
+MSG3="foulingAcceleration.kappaScale = 3"
+
+if [ $RC -ne 0 ]; then
+    echo "FAIL: scaleFoam aborted (exit $RC); guard 2 must warn, not abort"
+    tail -30 log.scaleFoam.g2
+    exit 1
+fi
+
+N1=$(grep -cF "$MSG1" log.scaleFoam.g2)
+if grep -qF "$MSG2" log.scaleFoam.g2 && grep -qF "$MSG3" log.scaleFoam.g2 && [ "$N1" -ge 2 ]
+then
+    echo "PASS: guard 2 warned on both disagreements ($N1 warning lines), run completed"
+    exit 0
+else
+    echo "FAIL: scaleFoam completed but the guard 2 warnings are not both in log.scaleFoam.g2"
+    exit 1
+fi

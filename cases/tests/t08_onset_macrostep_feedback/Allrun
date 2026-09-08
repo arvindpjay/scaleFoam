@@ -1,0 +1,232 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# T-08: the onset gate, the deposit thermal resistance and the fouling
+# macro-step, running together on one heated wall.
+#
+# ADR-095 decision 4 refuses to combine the onset model with the macro-step
+# until a graded check of its own exists.  This is that check.
+#
+# THE FIXTURE.  The rebuilt anchor's mesh style at 20 axial cells over a
+# 200 mm plate, 19 mm of water above the test section's own 20 mm block of AISI 316L,
+# the deposit-resistance interface on both sides, and the induction gate
+# running its own law.  The upstream half of the plate (x < 0.1 m) has its
+# nucleation clock seeded at 0.999 of the threshold, so it opens within a
+# second while the downstream half waits for its own induction time.  Nothing
+# else differs between the two halves, so every difference that develops
+# between them is the model's feedback.
+#
+# THE FOUR GRADED CHECKS, made by check_onset_feedback.py:
+#
+#   G1  heat flux diverts from the scaled half to the bare half, and the
+#       diverted fraction is reported against the scale q'' R_layer h.  The
+#       20 mm block is brought to steady state on the FLOW clock before the
+#       fouling clock starts, because the macro-step does not advance the
+#       substrate's own transient
+#   G2  the bare half's induction clock runs faster after the diversion than
+#       before, measured as its own stored t_ind and as dPsi/dt.  inductionA
+#       is raised so that the onset falls seven landings into the run
+#   G3  the deposit ledger closes across the flow clock and the macro-steps
+#   G4  the thickness difference between the halves shrinks once both are
+#       open, rather than growing
+#
+# Spec: the research repository
+# ============================================================
+
+# The shared construction guards: setFields checked rather than trusted, and
+# every stage at least one write interval long.  Both were written after this
+# case lost two runs to exactly those two traps; cases/scripts/caseGuards.sh
+# carries them and the README records what they close.
+. "${0%/*}/../../scripts/caseGuards.sh"
+
+BINDIR=${BINDIR:-/home/andam/scaleFoam-wt/bin-pm-onset}
+BIN=${BIN:-$BINDIR/scaleFoam}
+if [ ! -x "$BIN" ]; then
+    echo "T-08: missing binary $BIN"
+    exit 1
+fi
+
+DEV_END=5           # flow development, chemistry on
+SETTLE_END=805      # end of the thermal settling of the 20 mm block
+SETTLE_LEN=800      # its length; writeControl is adjustableRunTime, which
+                    # counts write times from the START time, so the end has
+                    # to be one whole interval after it or nothing is written
+PROD_END=18005      # end of the fouling clock
+LAND=400            # macro-step landing interval and the write grid
+
+rm -rf warmup seeded
+cp -r base warmup
+cd warmup || exit 1
+
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,k,omega,nut,cellToRegion,scaleThickness}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/w03_fouling.pqi
+
+sed "s/^phreeqcThreads.*/phreeqcThreads      2;/" speciesProperties.base \
+    > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# --- development, gate off ---------------------------------------------
+foamDictionary system/controlDict -entry endTime -set $DEV_END
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set $DEV_END
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry splittingMethod -set SNIA
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+sfg_stage_window development 0 $DEV_END $DEV_END
+echo "=== T-08 development, 0 to $DEV_END s ==="
+stdbuf -oL -eL "$BIN" > log.scaleFoam.dev 2>&1 || {
+    echo "T-08: development failed, see warmup/log.scaleFoam.dev"; exit 1; }
+
+# --- thermal settling of the 20 mm block, chemistry off ----------------
+# The macro-step advances the DEPOSIT clock; the substrate's thermal transient
+# runs on the flow clock, which barely moves during acceleration (ten seconds
+# of flow per four hundred seconds of fouling on this case).  A 20 mm block
+# entering acceleration part-way through its own transient therefore never
+# reaches steady state inside the run, and every flux the checks read would be
+# a warming block rather than a deposit.  The block is settled here instead,
+# on the flow clock, before the fouling clock starts.  Chemistry is switched
+# off for the settling by putting the interval beyond the step count, so the
+# stage costs flow and energy only.
+foamDictionary system/controlDict -entry endTime -set $SETTLE_END
+foamDictionary system/controlDict -entry deltaT -set 0.05
+foamDictionary system/controlDict -entry writeInterval -set $SETTLE_LEN
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 100000000
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+sfg_stage_window "thermal settling" $DEV_END $SETTLE_END $SETTLE_LEN
+echo "=== T-08 thermal settling, $DEV_END to $SETTLE_END s, chemistry off ==="
+stdbuf -oL -eL "$BIN" > log.scaleFoam.settle 2>&1 || {
+    echo "T-08: settling failed, see warmup/log.scaleFoam.settle"; exit 1; }
+sfg_wrote $SETTLE_END "the thermal settling stage"
+
+postProcess -region fluid -func writeCellCentres -latestTime \
+    > log.writeCellCentres 2>&1
+postProcess -region solid -func writeCellCentres -latestTime \
+    > log.writeCellCentresSolid 2>&1
+cd ..
+
+# --- the seeded production leg -----------------------------------------
+cp -r warmup seeded
+cd seeded || exit 1
+rm -f log.scaleFoam.dev
+
+# The nucleation clock is seeded here, in the time directory the production
+# leg restarts from, so the gate reads it on its first step.
+cat > $SETTLE_END/fluid/inductionProgress << 'IPEOF'
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    location    "TIMEDIR/fluid";
+    object      inductionProgress;
+}
+
+dimensions      [0 0 0 0 0 0 0];
+
+internalField   uniform 0;
+
+boundaryField
+{
+    frontAndBack
+    {
+        type            empty;
+    }
+    ".*"
+    {
+        type            zeroGradient;
+    }
+}
+IPEOF
+sed -i "s|TIMEDIR|$SETTLE_END|" $SETTLE_END/fluid/inductionProgress
+
+# setFields in v2312 carries no -time option and no -latestTime either: it
+# reads and writes the time the CASE's controlDict starts from, which is the
+# latest one here.  Its failure is checked rather than trusted, because a seed
+# that silently does not apply leaves a case that runs to completion and tests
+# nothing, which is how the first two runs of this family were lost.
+# A region run reads its dictionary from system/<region> first.
+mkdir -p system/fluid
+cp system/setFieldsDict system/fluid/setFieldsDict
+sfg_setfields fluid $SETTLE_END inductionProgress 0.999
+
+# --- gate on, macro-step on --------------------------------------------
+cat >> constant/fluid/speciesProperties << 'GATEEOF'
+
+// The onset gate on its own law.  The constants are the shipped provisional
+// fit to Turner and Smith (1998); at this plate's wall temperature and
+// saturation ratio they give an induction time of about 800 s, which is
+// inside the window this case runs.
+inductionGate               true;
+inductionOmegaMin           1.0;
+// The shipped constants put this plate's induction time at 357 s once the
+// block has settled, which is shorter than one macro-step landing, so the
+// bare half would open before the first landing and no clock rate could be
+// read.  inductionA is raised by log10(3000/357) = 0.9251 to put the
+// induction time near 3000 s, which gives seven landings before onset and
+// leaves fourteen thousand seconds of fouling clock after it.  This is a
+// fixture choice and it changes only where the onset falls on the clock, not
+// how the term or the criterion behave.
+inductionA                  1.978288;
+GATEEOF
+
+foamDictionary system/controlDict -entry endTime -set $PROD_END
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry splittingMethod -set Strang
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry writeInterval -set 1000000
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+cat >> system/controlDict << EOF
+
+foulingAcceleration
+{
+    enabled                 true;
+    startTime               $SETTLE_END;
+    maxDeltaT               $LAND;
+    maxDeltaScale           5e-06;
+    deltaRef                1e-06;
+    equilibrationSteps      100;
+    equilibrationTime       10;
+    equilibrationTolerance  0;
+    writeInterval           $LAND;
+    writeOffset             $SETTLE_END;
+    reportInterval          1;
+    kappaScale              5.0885714;
+}
+EOF
+
+echo "=== T-08 seeded leg, fouling clock to $PROD_END s ==="
+START=$(date +%s)
+stdbuf -oL -eL "$BIN" > log.scaleFoam 2>&1
+RC=$?
+echo "$(( $(date +%s) - START ))" > wallclock.txt
+cd ..
+if [ $RC -ne 0 ]; then
+    echo "T-08: seeded leg exited $RC, see seeded/log.scaleFoam"
+fi
+
+python3 check_onset_feedback.py
+exit $?

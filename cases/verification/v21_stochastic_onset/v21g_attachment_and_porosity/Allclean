@@ -1,0 +1,6 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions 2>/dev/null
+cleanCase > /dev/null 2>&1
+rm -rf pass_* system constant constant.orig 0.orig 0 foamio.py __pycache__
+rm -f *.pqi log.* conservationCheck_*.dat v21f_results.txt allrun.out

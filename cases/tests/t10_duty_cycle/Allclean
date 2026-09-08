@@ -1,0 +1,3 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+rm -rf warmup off_master off_duty off_flag duty duty_fine g_res_on g_res_off g_floor

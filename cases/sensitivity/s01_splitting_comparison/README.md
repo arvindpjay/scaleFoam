@@ -1,13 +1,16 @@
 # S-01: Operator Splitting Comparison (SNIA vs Strang)
 
+
 ## Purpose
+
 
 Compare SNIA and Strang operator splitting at various chemistry intervals
 ($N_{couple}$) on the V-08 kinetic precipitation geometry. Each configuration
 saves results to a named subdirectory so all data is preserved for comparative
 analysis.
 
-## Configurations
+## Configuration
+
 
 | Run ID | Splitting | $N_{couple}$ | Subdirectory |
 |--------|-----------|-------------|--------------|
@@ -16,19 +19,23 @@ analysis.
 | 3 | SNIA | 10 | `results_snia_n10/` |
 | 4 | Strang | 10 | `results_strang_n10/` |
 
-## Metrics
+### Metrics
+
 
 - Peak scale thickness (nm)
 - Mean Ca removal (%)
 - Wall clock time (s)
 - Error relative to SNIA N=1 baseline
 
-## Case Setup
 
-Identical to V-08: 2D channel with solid substrate, 50x20 fluid mesh,
+Identical to V-08: 2D channel with solid substrate, 50x20 fluid mesh
+(same two-segment grading as V-07/V-08, wall-adjacent cell 1.017 mm,
+the coarsest cell in its segment, not fine at the wall; see V-05's
+README Notes for the derivation),
 boosted kinetics (PARM(1) = 1e7, m0 = 1.0), dt = 0.02 s, endTime = 15 s.
 
-## How to Run
+## How to run
+
 
 ```
 cd ~/scaleFoam/cases/s01_splitting_comparison
@@ -38,6 +45,7 @@ python3 plot.py
 
 ## Results
 
+
 | Configuration | Scale (nm) | Error vs baseline | Clock (s) | Speedup |
 |---|---|---|---|---|
 | SNIA, $N = 1$ (baseline) | 384.0 | — | 231 | 1.0x |
@@ -46,6 +54,7 @@ python3 plot.py
 | Strang, $N = 10$ | 374.1 | 2.59% | 46 | 5.0x |
 
 ## Discussion
+
 
 ### SNIA vs Strang at the same $\Delta t_{chem}$
 
@@ -83,12 +92,21 @@ of one. At $N = 1$, the overhead is invisible (229 s vs 231 s — within
 noise). At $N = 10$, both take 46 s because the dominant cost is the
 PhreeqcRM call, which runs identically for both methods.
 
-## Output Files
+## Status
+
+
+S-01 in project/VALIDATION.md (STAGE-5.A2). Finding: Strang shows no
+measurable benefit over SNIA at this $\Delta t_{chem}$ (see Discussion).
+Per the architecture review (D1.12a), this case is laminar with a 1.017 mm
+first cell and bulk kinetics in every cell, unlike the anchor family (turbulent,
+17.08 um, wall-only kinetics), so its splitting conclusion does not transfer
+to the anchor. Not re-run this pass; existing `results_*` data reviewed, not
+regenerated. Solver commit not recorded; branch `case-hygiene`, reviewed
+2026-09-02.
+
+## Provenance
+
 
 - `s01_comparison.png` — 3-panel bar chart (scale thickness, clock time, error)
 - `s01_summary.csv` — tabulated results for all configurations
 - `results_*/log.scaleFoam_*` — full solver logs for each configuration
-
-## Validation ID
-
-S-01 in project/VALIDATION.md (STAGE-5.A2)

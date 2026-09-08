@@ -1,0 +1,85 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+
+T
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "fluid_to_solid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      1.698168;
+            kappaMethod     fluidThermo;
+            value           uniform 353.15;
+        }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_S
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Hex
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}
+
+C_Oex
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        frontAndBack { type empty; }
+    }
+}

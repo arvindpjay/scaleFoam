@@ -1,0 +1,41 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      thermophysicalProperties;
+}
+
+// V-17 case B: kappa_s = 170 W/(m K) (D2.1 aluminium figure)
+
+thermoType
+{
+    type            heSolidThermo;
+    mixture         pureMixture;
+    transport       constIso;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+mixture
+{
+    specie
+    {
+        molWeight   55.845;
+    }
+    thermodynamics
+    {
+        Cp          25;
+        Hf          0;
+    }
+    transport
+    {
+        kappa       170;
+    }
+    equationOfState
+    {
+        rho         8000;
+    }
+}

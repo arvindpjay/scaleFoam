@@ -1,0 +1,187 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-11: Damkohler sweep, first-order reacting wall in a laminar channel.
+#
+# Judged against the exact Robin-wall Graetz eigen-solution (eigen.py), not
+# the series-resistance form, which carries a bias of up to 10.8 % across the
+# transition this case traces.
+# =============================================================================
+
+NY=40
+H=0.001
+# false leaves PHREEQC to compute its own charge balance, which is what an
+# external reference needs; true switches on the ADR-018 reset of H, H2O, O
+# and Charge; c (B-06) replaces the reset with transported excess H and O
+# (spec: the research repository), repeating this
+# sweep per the row's own instruction after V-18 showed the reset's cost
+# exceeds 2% at the anchor (the research repository).
+MODE=${1:-false}
+SPECIESTEMPLATE=constant.orig/fluid/speciesProperties
+case "$MODE" in
+    false) KINWALL=false ;;
+    true)  KINWALL=true  ;;
+    c)     KINWALL=true; SPECIESTEMPLATE=constant.orig/fluid/speciesProperties.c ;;
+    *) echo "usage: ./Allrun [false|true|c]"; exit 1 ;;
+esac
+LB=0.0005
+DIFF=7.9e-10
+DAS="0.01 0.1 1 10 100"
+DEV=50            # s of flow development before chemistry is switched on
+
+DY=$(python3 -c "print(f'{$H/$NY:.12e}')")
+AV=$(python3 -c "print(f'{$NY/$H:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$H/$NY:.12e}')")
+
+echo "=== V-11: Damkohler sweep ==="
+echo "    Ny = $NY   dy = $DY m   a_v = $AV 1/m   chemistryDepth = $CD m"
+echo "    kineticsWallOnly = $KINWALL"
+
+build_mesh()
+{
+    cleanCase >/dev/null 2>&1
+    rm -rf constant/fluid/polyMesh constant/solid/polyMesh constant/polyMesh \
+           constant/cellToRegion 0
+    sed "s/(60 NY 1)/(60 $NY 1)/" system/blockMeshDict > system/bmd.tmp
+    cp system/blockMeshDict system/bmd.keep; mv system/bmd.tmp system/blockMeshDict
+    blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+    cp system/bmd.keep system/blockMeshDict; rm -f system/bmd.keep
+    topoSet > log.topoSet 2>&1
+    restore0Dir >/dev/null 2>&1
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+        || { echo "splitMeshRegions failed"; exit 1; }
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,cellToRegion} 0/fluid/cellToRegion
+    CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+    C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+    NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+    CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+    HEXv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Hex)
+    OEXv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Oex)
+    sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+        -e "s/HEX_IN/$HEXv/" -e "s/OEX_IN/$OEXv/" \
+        system/fluid/changeDictionaryDict > system/fluid/cdd.active
+    cp system/fluid/changeDictionaryDict system/fluid/cdd.keep
+    mv system/fluid/cdd.active system/fluid/changeDictionaryDict
+    changeDictionary -region fluid > log.cd.fluid 2>&1
+    cp system/fluid/cdd.keep system/fluid/changeDictionaryDict
+    rm -f system/fluid/cdd.keep
+    changeDictionary -region solid > log.cd.solid 2>&1
+    cp ../../../chemistry/phreeqc.dat constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties  constant/solid/
+}
+
+set_case()   # $1 = A_r, $2 = chemistryDepth, $3 = kineticsWallOnly
+{
+    sed -e "s/AR_VALUE/$1/" -e "s/AV_VALUE/$AV/" v11_damkohler.pqi \
+        > constant/v11_damkohler.pqi
+    sed -e "s/CDEPTH_VALUE/$2/" -e "s/KINWALL_VALUE/$3/" \
+        "$SPECIESTEMPLATE" > constant/fluid/speciesProperties
+}
+
+ctrl()   # $1 startFrom, $2 endTime, $3 chemistryInterval, $4 frozenFlow, $5 writeInterval
+{
+    sed -e "s/^startFrom .*/startFrom       $1;/" \
+        -e "s/^endTime .*/endTime         $2;/" \
+        -e "s/^chemistryInterval .*/chemistryInterval $3;/" \
+        -e "s/^writeInterval .*/writeInterval   ${5:-1000};/" \
+        system/controlDict.master > system/controlDict
+    sed -i "s/frozenFlow               .*/frozenFlow               $4;/" \
+        system/fluid/fvSolution
+}
+
+cp system/controlDict system/controlDict.master
+sed -i 's/^ *frozenFlow.*/    frozenFlow               true;/' system/fluid/fvSolution
+
+# --- Pass 0: seed the uniform initial field from PhreeqcRM ------------------
+echo ""
+echo "--- Pass 0: seeding the initial field from PhreeqcRM ---"
+build_mesh
+set_case 0.0 1.0 false
+ctrl startTime 0.5 1000000000 true 0.5
+scaleFoam > log.scaleFoam.seed 2>&1
+if [ ! -d 0.5 ]; then echo "seed pass produced no output"; exit 1; fi
+SEEDFIELDS="C_Ca C_C4 C_Na C_Cl"
+if [ "$MODE" = "c" ]; then SEEDFIELDS="$SEEDFIELDS C_Hex C_Oex"; fi
+python3 - $SEEDFIELDS <<'PYEOF'
+import re, os, sys
+for f in sys.argv[1:]:
+    t = open(os.path.join('0.5','fluid',f)).read()
+    m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(\s*([-\d.eE+]+)', t) \
+        or re.search(r'internalField\s+uniform\s+([-\d.eE+]+)\s*;', t)
+    v = float(m.group(1))
+    p = f'0.orig/{f}'; s = open(p).read()
+    open(p,'w').write(re.sub(r'internalField\s+uniform\s+\S+;',
+                             f'internalField   uniform {v:.12e};', s))
+    print(f"  seed {f} = {v:.12e} mol/m3")
+PYEOF
+rm -rf 0.5
+
+# --- Pass 1: flow development, chemistry idle -------------------------------
+echo ""
+echo "--- Pass 1: flow development to t = $DEV s ---"
+build_mesh
+set_case 0.0 $CD false
+ctrl startTime $DEV 1000000000 false $DEV
+scaleFoam > log.scaleFoam.dev 2>&1 || { echo "development failed"; exit 1; }
+rm -rf restart; mkdir restart
+cp -r $DEV restart/
+postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+grep -m1 "ExecutionTime" log.scaleFoam.dev | sed 's/^/    /'
+python3 -c "
+import re,numpy as np
+def sc(p):
+    t=open(p).read()
+    return np.array([float(x) for x in re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\((.*?)\n\)',t,re.S).group(1).split()])
+t=open('$DEV/fluid/U').read()
+v=np.array([float(s.split()[0]) for s in re.findall(r'\(([^)]*)\)',
+   re.search(r'internalField\s+nonuniform\s+List<vector>\s*\n\d+\s*\n\((.*?)\n\)',t,re.S).group(1))])
+cx, cy = sc('0/fluid/Cx'), sc('0/fluid/Cy')
+# per column, so the comparison is local max against local mean.  A global max
+# against a global mean is not a profile check: the inlet column carries a
+# higher mean and inflates the ratio.
+H = 1e-3
+for xt in (0.005, 0.05, 0.195):
+    xv = cx[np.argmin(abs(cx-xt))]; m = np.isclose(cx, xv, atol=1e-12)
+    y, u = cy[m][np.argsort(cy[m])], v[m][np.argsort(cy[m])]
+    um = u.mean(); ex = 6*um*(y/H)*(1-y/H)
+    print(f'    x = {xv*1e3:7.3f} mm   u_m = {um:.6e} m/s   peak/u_m = {u.max()/um:.4f}'
+          f'   max|u - parabola|/u_m = {np.abs(u-ex).max()/um:.4f}')
+print('    exact cell-centre peak/u_m = 1.4991; parabolic profile is the reference')"
+
+# --- Pass 2: the sweep ------------------------------------------------------
+mkdir -p results
+case "$MODE" in
+    true) TAG="_kinwall" ;;
+    c)    TAG="_transportedHO" ;;
+    *)    TAG="" ;;
+esac
+for DA in $DAS; do
+    AR=$(python3 -c "print(f'{$DA*($DIFF/$LB)*6.614746537e-03:.9e}')")
+    echo ""
+    echo "--- Da = $DA   k_1 = $(python3 -c "print(f'{$DA*$DIFF/$LB:.6e}')") m/s   A_r = $AR ---"
+    for d in $(foamListTimes); do [ "$d" != "0" ] && rm -rf $d; done
+    cp -r restart/$DEV .
+    set_case $AR $CD $KINWALL
+    ctrl latestTime 5050 1 true 1000
+    scaleFoam > log.scaleFoam.da$DA 2>&1 || {
+        echo "  failed, see log.scaleFoam.da$DA"; continue; }
+    R=results/da$DA$TAG; rm -rf $R
+    for T in $(foamListTimes); do
+        [ "$T" = "0" ] && continue
+        mkdir -p $R/$T
+        for f in C_Ca U; do cp $T/fluid/$f $R/$T/ 2>/dev/null; done
+    done
+    FIRST=$(foamListTimes | sed -n '2p')
+    cp 0/fluid/Cx 0/fluid/Cy $R/$FIRST/ 2>/dev/null
+    grep -m1 "ExecutionTime" log.scaleFoam.da$DA | sed 's/^/    /'
+    grep -m1 "Chemistry zone\|Kinetics assigned" log.scaleFoam.da$DA | sed 's/^/    /'
+done
+
+cp system/controlDict.master system/controlDict; rm -f system/controlDict.master
+echo ""
+python3 post.py results

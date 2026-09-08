@@ -1,0 +1,29 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      thermophysicalProperties;
+}
+
+
+// T304 stainless, the tube material (ASTM A269-80A T304).
+
+thermoType
+{
+    type            heSolidThermo;
+    mixture         pureMixture;
+    transport       constIso;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}
+
+mixture
+{
+    specie          { molWeight 55.845; }
+    thermodynamics  { Cp 500.0; Hf 0; }
+    transport       { kappa 16.2; }
+    equationOfState { rho 7900.0; }
+}

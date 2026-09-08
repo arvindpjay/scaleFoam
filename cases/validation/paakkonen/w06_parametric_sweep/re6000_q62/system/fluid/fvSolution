@@ -46,14 +46,14 @@ solvers
         smoother        GaussSeidel;
         maxIter         200;
     }
-    "(h|U|k|omega|C_Ca|C_C4|C_Na|C_Cl)"
+    "(h|U|k|omega|C_Ca|C_C4|C_Na|C_Cl|C_Hex|C_Oex)"
     {
         solver          PBiCGStab;
         preconditioner  DILU;
         tolerance       1e-07;
         relTol          0.1;
     }
-    "(h|U|k|omega|C_Ca|C_C4|C_Na|C_Cl)Final"
+    "(h|U|k|omega|C_Ca|C_C4|C_Na|C_Cl|C_Hex|C_Oex)Final"
     {
         solver          PBiCGStab;
         preconditioner  DILU;

@@ -1,0 +1,12 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+// Kinematic viscosity of the anchor's own fluid: mu = 0.0008 Pa s,
+// rho = 996.0 kg/m3, both held constant by its thermophysical model.
+transportModel  Newtonian;
+nu              [0 2 -1 0 0 0 0] 8.03212851e-07;

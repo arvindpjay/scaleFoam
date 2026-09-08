@@ -60,7 +60,11 @@ Description
         initialMassFluid[i]
     );
 
-    bool frozenFlow = frozenFlowFluid[i];
+    // The duty cycle suspends the case's own frozenFlow for an off-phase and
+    // for the settle that follows a resume; dutySolveFlowFluid is false in
+    // every region of every case that declares no duty cycle, so this reads as
+    // frozenFlowFluid[i] exactly as it did.
+    bool frozenFlow = frozenFlowFluid[i] && !dutySolveFlowFluid[i];
     const scalar Sct = SctFluid[i];
     const bool tempDepD = tempDepDFluid[i];
 

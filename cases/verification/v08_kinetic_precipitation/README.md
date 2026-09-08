@@ -1,6 +1,8 @@
 # V-08: Kinetic Precipitation Verification
 
+
 ## Purpose
+
 
 Verify that scaleFoam's KINETICS coupling produces physically correct
 kinetic calcite precipitation, accumulates scale at the fluid-solid
@@ -9,7 +11,8 @@ interface, and that the custom thermal resistance boundary condition
 for Stage 4: two-way coupling where T drives chemistry and scale growth
 modifies the thermal field.
 
-## What It Tests
+### What It Tests
+
 
 - PhreeqcRM KINETICS integration (Plummer et al. 1978 rate law from phreeqc.dat)
 - Precipitation rate extraction via selected output (k_Calcite / KIN_Calcite)
@@ -17,10 +20,11 @@ modifies the thermal field.
 - Scale accumulation at mapped (coupled) fluid-solid patches
 - scaleResistanceCoupledMixed BC reads scaleThickness and modifies KDelta
 
-## Case Setup
+## Configuration
+
 
 **Geometry:** 2D channel with solid substrate (identical to V-07)
-- Fluid: 200 mm x 15 mm, 50 x 20 cells (graded toward wall)
+- Fluid: 200 mm x 15 mm, 50 x 20 cells (two-segment grading, corrected 2026-09-02, A-28: `system/blockMeshDict:55` gives a wall-adjacent cell of 1.017 mm, the coarsest cell in its segment, not a fine near-wall cell; same grading law as V-05, see its README Notes for the derivation)
 - Solid: 200 mm x 2 mm, 50 x 5 cells (SS 316L)
 
 **Thermal:**
@@ -44,7 +48,21 @@ modifies the thermal field.
 - 4 PhreeqcRM threads
 - PIMPLE: 1 corrector, 1 non-orthogonal corrector
 
-## Acceptance Criteria
+## How to run
+
+
+```
+cd ~/scaleFoam/cases/v08_kinetic_precipitation
+./Allclean && ./Allrun
+```
+
+Note: requires `PHREEQCRM_DIR` and `LD_LIBRARY_PATH` set in the
+environment before running (see ~/.bashrc).
+
+## Results
+
+### Acceptance Criteria
+
 
 | # | Criterion | Pass Condition | Result |
 |---|-----------|---------------|--------|
@@ -54,7 +72,48 @@ modifies the thermal field.
 | 4 | Ca consumed | mean Ca < inlet (3.5) | 2.75 mol/m3 (21.6% removed) — PASS |
 | 5 | Calcite moles increase | mean(t=15) > mean(t=5) | 1001.6 > 1001.0 — PASS |
 
-## Discussion of Results
+### Stage 5 Acceleration Regression Testing
+
+
+V-08 served as the regression test bed for all Phase A acceleration features (Stage 5). The baseline configuration ($N_{couple} = 1$, SNIA, no threshold) provides the reference against which all accelerated configurations are compared.
+
+### Runtime Parameters
+
+All acceleration features are controlled via `system/controlDict`:
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `chemistryInterval` | `1` | Run PhreeqcRM every $N$ flow timesteps |
+| `splittingMethod` | `SNIA` | Operator splitting: `SNIA` or `Strang` |
+| `chemThreshold` | `0` | Relative concentration change threshold (0 = disabled) |
+
+Frozen flow (`frozenFlow true` in `system/fluid/fvSolution` PIMPLE dict) is inherited from chtMultiRegionFoam but cannot be tested from $t = 0$ on V-08 — the velocity never develops from zero initial condition.
+
+### Measured Results
+
+| Configuration | Scale (nm) | Error | Ca removed | Clock (s) | Speedup |
+|---|---|---|---|---|---|
+| Baseline ($N = 1$, SNIA) | 384.0 | — | 21.57% | 193 | 1.0x |
+| $N = 5$ | 380.3 | 0.97% | 21.72% | 69 | 2.8x |
+| $N = 10$ | 374.0 | 2.6% | 22.08% | 46 | 4.3x |
+| $N = 50$ | 341.6 | 10.7% | 22.26% | 32 | 6.4x |
+| Strang, $N = 1$ | 385.1 | 0.3% | 21.51% | 206 | 0.94x |
+| Strang, $N = 10$ | 374.1 | 2.6% | 22.06% | 46 | 4.3x |
+| `chemThreshold = 1e-4` | 383.9 | 0.005% | — | 197 | 1.0x |
+| Combined ($N = 10$ + Strang + cond) | 374.1 | 2.6% | — | 45 | 4.3x |
+
+### Key Findings
+
+1. **Chemistry interval ($N_{couple}$) provides the dominant speedup.** $N = 10$ gives 4.3x speedup with 2.6% error. The error scales with the coupling Damkohler number $Da_c = N \cdot \Delta t / \tau_{rxn}$. V-08 uses boosted kinetics ($\tau_{rxn} \sim 0.3$ s), so $N = 10$ gives $Da_c \approx 0.7$. With physical kinetics ($\tau_{rxn} \sim 300$ s), $N = 50$ would give $Da_c \approx 0.003$ — negligible error.
+
+2. **Strang splitting matches SNIA within 0.3%** at the same $\Delta t$. The real benefit of Strang is expected at larger $\Delta t$ (S-01 study pending), where its $O(\Delta t^2)$ accuracy should allow larger chemistry intervals than SNIA's $O(\Delta t)$.
+
+3. **Conditional chemistry provides no speedup** because PhreeqcRM has no cell-skipping API. `SetPrintChemistryMask` controls output only. The feature provides a diagnostic field (`chemistryActive`) showing 2-24% of cells are active at `chemThreshold = 1e-4`.
+
+4. **Frozen flow from $t = 0$ fails** (negative Ca removal). Must enable only after flow reaches steady state (~50 timesteps). This is expected and correct behavior.
+
+## Discussion
+
 
 ### What the plots show
 
@@ -270,56 +329,18 @@ requires mm-scale deposits that develop over much longer simulations.
    responds), simulations of O(1000) s or more are needed with physical
    parameters. Validation Stage 5 will address this.
 
-## Stage 5 Acceleration Regression Testing
+## Status
 
-V-08 served as the regression test bed for all Phase A acceleration features (Stage 5). The baseline configuration ($N_{couple} = 1$, SNIA, no threshold) provides the reference against which all accelerated configurations are compared.
+V-08 in project/VALIDATION.md. **PASS**, 5/5 acceptance criteria (Results
+table above). The Stage 5 acceleration regression table is a measurement
+record, not a pass/fail gate: no threshold is stated for the speedup-vs-error
+trade-off it reports. `0.orig/` is committed, so `./Allrun` is reproducible;
+not re-run this pass (existing PASS results and Stage 5 table reviewed, not
+regenerated). Solver commit not recorded at run time; branch `case-hygiene`,
+reviewed 2026-09-02.
 
-### Runtime Parameters
+## Provenance
 
-All acceleration features are controlled via `system/controlDict`:
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `chemistryInterval` | `1` | Run PhreeqcRM every $N$ flow timesteps |
-| `splittingMethod` | `SNIA` | Operator splitting: `SNIA` or `Strang` |
-| `chemThreshold` | `0` | Relative concentration change threshold (0 = disabled) |
-
-Frozen flow (`frozenFlow true` in `system/fluid/fvSolution` PIMPLE dict) is inherited from chtMultiRegionFoam but cannot be tested from $t = 0$ on V-08 — the velocity never develops from zero initial condition.
-
-### Measured Results
-
-| Configuration | Scale (nm) | Error | Ca removed | Clock (s) | Speedup |
-|---|---|---|---|---|---|
-| Baseline ($N = 1$, SNIA) | 384.0 | — | 21.57% | 193 | 1.0x |
-| $N = 5$ | 380.3 | 0.97% | 21.72% | 69 | 2.8x |
-| $N = 10$ | 374.0 | 2.6% | 22.08% | 46 | 4.3x |
-| $N = 50$ | 341.6 | 10.7% | 22.26% | 32 | 6.4x |
-| Strang, $N = 1$ | 385.1 | 0.3% | 21.51% | 206 | 0.94x |
-| Strang, $N = 10$ | 374.1 | 2.6% | 22.06% | 46 | 4.3x |
-| `chemThreshold = 1e-4` | 383.9 | 0.005% | — | 197 | 1.0x |
-| Combined ($N = 10$ + Strang + cond) | 374.1 | 2.6% | — | 45 | 4.3x |
-
-### Key Findings
-
-1. **Chemistry interval ($N_{couple}$) provides the dominant speedup.** $N = 10$ gives 4.3x speedup with 2.6% error. The error scales with the coupling Damkohler number $Da_c = N \cdot \Delta t / \tau_{rxn}$. V-08 uses boosted kinetics ($\tau_{rxn} \sim 0.3$ s), so $N = 10$ gives $Da_c \approx 0.7$. With physical kinetics ($\tau_{rxn} \sim 300$ s), $N = 50$ would give $Da_c \approx 0.003$ — negligible error.
-
-2. **Strang splitting matches SNIA within 0.3%** at the same $\Delta t$. The real benefit of Strang is expected at larger $\Delta t$ (S-01 study pending), where its $O(\Delta t^2)$ accuracy should allow larger chemistry intervals than SNIA's $O(\Delta t)$.
-
-3. **Conditional chemistry provides no speedup** because PhreeqcRM has no cell-skipping API. `SetPrintChemistryMask` controls output only. The feature provides a diagnostic field (`chemistryActive`) showing 2-24% of cells are active at `chemThreshold = 1e-4`.
-
-4. **Frozen flow from $t = 0$ fails** (negative Ca removal). Must enable only after flow reaches steady state (~50 timesteps). This is expected and correct behavior.
-
-## How to Run
-
-```
-cd ~/scaleFoam/cases/v08_kinetic_precipitation
-./Allclean && ./Allrun
-```
-
-Note: requires `PHREEQCRM_DIR` and `LD_LIBRARY_PATH` set in the
-environment before running (see ~/.bashrc).
-
-## Files
 
 - `Allrun` / `Allclean` — run/clean scripts
 - `constant/v08_kinetics.pqi` — KINETICS-based PHREEQC input (boosted)
@@ -330,7 +351,3 @@ environment before running (see ~/.bashrc).
 - `v08_axial_profiles.png` — T, Ca, precipRate axial profiles (wall vs centerline)
 - `v08_scale_thickness.png` — scale thickness along fluid-solid interface
 - `v08_contours.png` — 2D precipitation rate and temperature contours
-
-## Validation ID
-
-V-08 in project/VALIDATION.md

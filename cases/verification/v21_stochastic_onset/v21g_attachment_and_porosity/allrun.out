@@ -1,0 +1,29 @@
+=== V-21g: attachment efficiency and per-face deposit porosity ===
+    attachmentSigma 0.3, porosityRange (0.3 0.6)
+
+--- pass ref: attachmentSigma 0, // porosityRange absent: the case's single porosity ---
+
+--- pass soc: attachmentSigma 0.3, porosityRange       (0.3 0.6); ---
+
+=== V-21g: attachment efficiency and per-face deposit porosity ===
+
+       baseline write 50 s, depositing write 102 s
+
+[PASS] the sticking fraction has the mean its own law predicts
+       mean of 40 faces = 0.864474 against the law's 0.880765 at p_a = 1.0 and sigma_eta = 0.3, 0.34 standard errors apart; range [0.5592, 1.0000].  The clip at one is what pulls the mean below p_a, since a face cannot keep more of the reaction than happened on it
+[PASS] a face keeps exactly its own efficiency of what it would have kept
+       worst relative departure of the kept reaction extent from eta_f is 7.226e-10 over 40 faces; the ratio between the passes spans [0.5592, 1.0000] against an efficiency spanning [0.5592, 1.0000]
+[PASS] every face's porosity lies inside the range it was drawn from
+       40 faces, range [0.303371, 0.599829] against the requested [0.3, 0.6]; mean 0.455971 against the uniform expectation 0.450000
+[PASS] the per-face conductivity follows the porous mixing rule at that face's own porosity
+       worst |written - eps*kappa_water - (1 - eps)*kappa_solid| = 5.520e-12 W/(m K) over 40 faces; the written conductivity spans [1.2723, 1.7258] W/(m K) against the case's single 2.1900
+[PASS] a face's thickness per mole follows its own porosity, with mass the conserved quantity
+       worst departure from one of thickness*(1 - phi_f)/(extent*dy*V_m) is 4.569e-10 over 40 faces on both passes; the thickness spans [252.3486, 1170.3269] pm against [196.7599, 685.6370] pm on the single-porosity pass, so a porous face is thicker for the same mass
+
+=== summary ===
+  PASS  the sticking fraction has the mean its own law predicts
+  PASS  a face keeps exactly its own efficiency of what it would have kept
+  PASS  every face's porosity lies inside the range it was drawn from
+  PASS  the per-face conductivity follows the porous mixing rule at that face's own porosity
+  PASS  a face's thickness per mole follows its own porosity, with mass the conserved quantity
+  5/5 passed

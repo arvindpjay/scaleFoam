@@ -1,0 +1,28 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setFieldsDict;
+}
+
+// The nucleation clock is seeded to a quarter of its threshold everywhere, so
+// that "the settle advances no clock" is a check against a value the settle
+// could plausibly move rather than against zero.
+
+defaultFieldValues
+(
+    volScalarFieldValue inductionProgress 0
+);
+
+regions
+(
+    boxToCell
+    {
+        box (-1 -1 -1) (1 1 1);
+        fieldValues
+        (
+            volScalarFieldValue inductionProgress 0.25
+        );
+    }
+);

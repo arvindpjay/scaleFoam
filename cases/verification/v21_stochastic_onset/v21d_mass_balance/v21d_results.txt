@@ -1,0 +1,17 @@
+=== V-21d: deposit ledger under a fractional rate factor ===
+
+[PASS] the anchor case is untouched when the closure is not asked for
+       224 field files compared by SHA-256, 0 differ, 0 missing, 0 extra
+[PASS] the deposit ledger closes: thickness equals deposited minus removed
+       worst relative residual |delta - (deposited - removed)|/deposited = 0.000e+00 over the written times
+[PASS] calciteMoles and precipitationRate stay consistent under a fractional factor
+       scaleDeposited/(calciteMoles - baseline) has plate mean 6.308525908e-10 m4/mol, the geometric constant dy*V_m.  Its full spread across the plate falls from 4.910e-05 at t = 305 s to 1.856e-07 at t = 1805 s (305 s: 4.910e-05, 605 s: 1.487e-06, 905 s: 1.182e-06, 1205 s: 6.381e-07, 1505 s: 4.404e-07, 1805 s: 1.856e-07), so the departure is a fixed offset diluted by a growing deposit, which is the signature of a bounded offset and the opposite of a drift.  The same statistic on the closure-off run, where the factor is one on every step, is worse at every write and reaches 1.836e-02, which is the ledger's own precision in this case.  The baseline is the write at t = 5 s, on which the largest deposit anywhere is 5.123e-17 m
+[PASS] the species inventory trace is finite and settles
+       1800 rows to t = 1805 s, all finite; the largest relative change of any species inventory over the last tenth of the run is 3.605e-07; the settled inventory differs from the closure-off run by 8.238e-08 relative, which is the deposit the closure held back while the faces were covering
+
+=== summary ===
+  PASS  the anchor case is untouched when the closure is not asked for
+  PASS  the deposit ledger closes: thickness equals deposited minus removed
+  PASS  calciteMoles and precipitationRate stay consistent under a fractional factor
+  PASS  the species inventory trace is finite and settles
+  4/4 passed

@@ -1,0 +1,15 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       uniformDimensionedVectorField;
+    object      g;
+}
+
+
+// Gravity off.  At this Reynolds number the buoyancy parameter
+// Gr/Re^2 = 6.6e-4, so free convection cannot act on the axial temperature
+// field, and switching it off removes the frozen-flow stratification question
+// with it.
+dimensions      [0 1 -2 0 0 0 0];
+value           (0 0 0);

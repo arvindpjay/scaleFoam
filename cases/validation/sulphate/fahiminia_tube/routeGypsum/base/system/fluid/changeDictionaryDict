@@ -1,0 +1,167 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+
+U
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform (0 1.2 0); }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type noSlip; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+T
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 323.15; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      1.698168;
+            kappaMethod     fluidThermo;
+            value           uniform 323.15;
+        }
+        "(front|back)" { type wedge; }
+    }
+}
+
+p_rgh
+{
+    boundaryField
+    {
+        inlet       { type fixedFluxPressure; value uniform 653000.0; }
+        outlet      { type fixedValue; value uniform 653000.0; }
+        "fluid_to_solid" { type fixedFluxPressure; value uniform 653000.0; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+p
+{
+    boundaryField
+    {
+        ".*"        { type calculated; value uniform 653000.0; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+k
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 5.400000e-03; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type kLowReWallFunction; value uniform 1e-12; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+omega
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 2.125574e+02; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type omegaWallFunction; value uniform 2.125574e+02; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+nut
+{
+    boundaryField
+    {
+        inlet       { type calculated; value uniform 0; }
+        outlet      { type calculated; value uniform 0; }
+        "fluid_to_solid" { type nutLowReWallFunction; value uniform 0; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+alphat
+{
+    boundaryField
+    {
+        inlet       { type calculated; value uniform 0; }
+        outlet      { type calculated; value uniform 0; }
+        "fluid_to_solid" { type compressible::alphatWallFunction; Prt 0.85; value uniform 0; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 24.658456; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+C_S
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 24.658456; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 49.316913; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 49.316913; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+C_Hex
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 0.00090405112; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        "(front|back)" { type wedge; }
+    }
+}
+
+C_Oex
+{
+    boundaryField
+    {
+        inlet       { type fixedValue; value uniform 98.619049; }
+        outlet      { type zeroGradient; }
+        "fluid_to_solid" { type zeroGradient; }
+        "(front|back)" { type wedge; }
+    }
+}

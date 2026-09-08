@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+// Water at T_bulk = 70 deg C
+//   rho = 977.8 kg/m^3, mu = 4.04e-4 Pa.s
+//   nu = mu/rho = 4.13e-7 m^2/s
+transportModel  Newtonian;
+
+nu              [0 2 -1 0 0 0 0] 4.13e-7;
+
+// ************************************************************************* //

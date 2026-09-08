@@ -1,0 +1,24 @@
+test,quantity,value,expected,tolerance,verdict,note
+drift a0_off,inert sodium and chloride per chemistry call,+1.0877e-05 and +1.0879e-05,-,reported,REPORTED,neither species enters the reaction; the same number appears with the factor off and with it on
+drift b_v005_off,inert sodium and chloride per chemistry call,+1.0980e-05 and +1.0982e-05,-,reported,REPORTED,neither species enters the reaction; the same number appears with the factor off and with it on
+drift b_v005_on,inert sodium and chloride per chemistry call,+1.0980e-05 and +1.0982e-05,-,reported,REPORTED,neither species enters the reaction; the same number appears with the factor off and with it on
+a1 a1_m0,written fields byte-identical to a0_off,264 of 264,all,byte,PASS,exponent zero; the on run also writes the shearFactor field
+a2 a2_matched,largest relative field difference against a0_off,1.978e-09,0,1e-8,PASS,"231 fields compared, worst at 120/fluid/precipitationRate"
+a2 a2_matched,wall shear against mu U_lid / H,0.01999999998 to 0.02000000001 Pa,0.02 Pa,1e-6,PASS,relative departure 1.205e-09
+a2 a2_matched,factor at the reference shear,0.9999999993 to 1.000000001,1,1e-6,PASS,largest departure from one 1.200e-09
+b1 0.05 m/s,first-step rate ratio on/off,1.00000000025,1,1e-8,PASS,"analytic tau_w = 0.02 Pa, tau_ref = 0.02 Pa; the solver's own factor range on that step was 0.999999999264 to 1.0000000012"
+b2 0.05 m/s,running rate ratio on/off,1,1,5 %,PASS,"off 1.31731e-09, on 1.31731e-09 mol/(m2 s); the departure from the exact first-step value is the round-trip drift, which the factor scales in the wall row along with everything else the PhreeqcRM call did there"
+b1 0.10 m/s,first-step rate ratio on/off,0.500000000178,0.5,1e-8,PASS,"analytic tau_w = 0.04 Pa, tau_ref = 0.02 Pa; the solver's own factor range on that step was 0.499999999139 to 0.500000000439"
+b2 0.10 m/s,running rate ratio on/off,0.48736877,0.5,5 %,PASS,"off 1.3173e-09, on 6.42012e-10 mol/(m2 s); the departure from the exact first-step value is the round-trip drift, which the factor scales in the wall row along with everything else the PhreeqcRM call did there"
+b2 cross,ratio of the two on/off ratios,2.0518344,2,5 %,PASS,the shear ratio is exactly two on this fixture
+b  drift scaling,the factor scales the round-trip drift in the wall row too,0.000109626,0.000109858,1 %,PASS,"inert sodium over the window: off +0.10986 %, on +0.09890 %, f = 0.50"
+b  source,frozen source byte-identical to wallShearStress,274 of 274,all,byte,PASS,the production phase runs with the flow frozen
+b2 control,off-run rate at the two velocities,1.3173094e-09 and 1.317303e-09,equal,0.1 %,PASS,without the factor the solver has no velocity dependence here
+c  c_supp,"calcium in solution plus calcite, against the inert tracer, relative to the calcite laid down",1.785e-03,0,1 %,PASS,"f = 0.5, 10 records from 140 to 1040 s, deposited 2.37425e-09 mol, tracer drift over the run +0.3713 %"
+c  c_supp,the same balance with no tracer correction,2.092e-01,-,reported,REPORTED,"this is the PhreeqcRM round-trip drift, which is present with the factor off"
+c  c_extrap,"calcium in solution plus calcite, against the inert tracer, relative to the calcite laid down",1.985e-03,0,1 %,PASS,"f = 2.0, 10 records from 140 to 1040 s, deposited 3.79024e-09 mol, tracer drift over the run +0.3716 %"
+c  c_extrap,the same balance with no tracer correction,1.296e-01,-,reported,REPORTED,"this is the PhreeqcRM round-trip drift, which is present with the factor off"
+d  g1_thermal_refused,exit status and message,"exit 1, message found",abort with the guard's own message,exact,PASS,
+d  g2_tauref_zero,exit status and message,"exit 1, message found",abort with the guard's own message,exact,PASS,
+d  g3_wallonly,exit status and message,"exit 1, message found",abort with the guard's own message,exact,PASS,
+d  g4_negative_exponent,exit status and message,"exit 0, message found",warn and complete,exact,PASS,

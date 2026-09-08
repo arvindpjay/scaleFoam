@@ -9,7 +9,10 @@ FoamFile
 // W-03t: Paakkonen turbulent geometry
 //   Fluid:    0 < y < 0.019 m  (19 mm channel height)
 //   Solid:   -0.002 < y < 0    (2 mm SS316L substrate)
-//   Length:   0 < x < 0.215 m  (15 mm unheated inlet + 200 mm heated)
+//   Length:   0 < x < 0.215 m  (heated over the whole length:
+//             patch heatedWall is faces (0 1 7 6), the entire
+//             bottom face of the solid, and the flux is applied
+//             over all of it)
 //   Re = 6000, y+ < 1 at heated wall
 
 scale   1;

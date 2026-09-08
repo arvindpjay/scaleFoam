@@ -11,7 +11,10 @@ FoamFile
 //   Solid:   -0.002 < y < 0    (2 mm substrate)
 //   Length:   0 < x < 0.2 m    (200 mm)
 //
-// Wall-refined mesh: Dy1 ~ 42 um at y=0, expansion ratio 30 in y
+// Wall-refined mesh: Dy1 ~ 100.2 um at y=0, expansion ratio 5 in y
+// (corrected 2026-09-02: this comment previously said "~42 um, ratio 30",
+// which does not match simpleGrading (1 5 1) below; verified by the
+// grading law applied to a single 5-ratio segment over 60 cells, 15 mm)
 
 scale   1;
 

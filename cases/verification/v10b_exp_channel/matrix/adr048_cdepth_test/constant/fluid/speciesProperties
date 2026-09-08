@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+
+// V-10b — minimal CaCO3–NaCl system, matches v10b_fouling.pqi.
+// Diffusivities at 25 °C; temperatureDependentD enables Stokes-Einstein D(T).
+
+species             (C_Ca C_C4 C_Na C_Cl);
+
+phreeqcDatabase             "phreeqc.dat";
+phreeqcInputFile            "v10b_fouling.pqi";
+phreeqcThreads              4;
+
+phreeqcInitialSolution      1;
+phreeqcInitialKinetics      1;
+kineticsWallOnly            true;             // ADR-014
+chemistryDepth             90e-6;           // regression test: ~equiv to N=5
+Sct                         0.7;               // S-03 negligible
+chemistryTemperature        wall;              // ADR-026
+
+C_Ca  { D  D [0 2 -1 0 0 0 0] 7.9e-10;   phreeqcName  Ca; }
+C_C4  { D  D [0 2 -1 0 0 0 0] 1.19e-9;   phreeqcName  C;  }
+C_Na  { D  D [0 2 -1 0 0 0 0] 1.33e-9;   phreeqcName  Na; }
+C_Cl  { D  D [0 2 -1 0 0 0 0] 2.03e-9;   phreeqcName  Cl; }
+
+// ************************************************************************* //
+
+temperatureDependentD   true;

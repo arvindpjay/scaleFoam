@@ -1,0 +1,10 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties;
+}
+
+// Re = 618 to 2104: laminar throughout the in-scope window (ADR-065 Decision 3).
+simulationType  laminar;

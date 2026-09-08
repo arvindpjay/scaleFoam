@@ -1,0 +1,27 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// B-08 / FIXED-POWER-SOURCE-SPEC.md Sec 5: total power = q'' x heatedWall
+// area, using the area as built (215 mm, the full solid outer face; the
+// blockMeshDict comment's "200 mm heated" is a documented discrepancy, not
+// one introduced here -- see w04_accel/README.md and the case README).
+// P = 49000 W/m^2 x (0.215 m x 0.001 m) = 10.535 W
+
+fixedPower
+{
+    type            scalarSemiImplicitSource;
+    active          true;
+
+    selectionMode   all;
+    volumeMode      absolute;
+
+    sources
+    {
+        h           ( 10.535 0 );
+    }
+}

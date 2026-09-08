@@ -1,0 +1,5 @@
+check,what,measured,verdict
+"G1","byte identity with acceleration off","0 of 30 files differ","PASS"
+"G2","deposit ledger closes","global 5.62e-16, worst face 5.10e-16","PASS"
+"G3","wall-row calcium at each landing","9 landings, worst 0.0004 %","PASS"
+"G4","resistance added by a macro-step","160 face-steps, worst 4.57e-14","PASS"

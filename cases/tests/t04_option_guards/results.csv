@@ -1,0 +1,5 @@
+guard,expect,exit_code,verdict
+g1_fouling_kernseaton,abort,0,PASS
+g2_kappascale_disagree,warn,0,PASS
+g3_kineticsregion,abort,0,PASS
+g4_chemthreshold,warn,0,PASS

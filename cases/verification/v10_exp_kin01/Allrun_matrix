@@ -1,0 +1,235 @@
+#!/bin/bash
+# ============================================================
+# V-10 full 9-case matrix: Re={200,400,800} x T={50,70,90}°C
+# Each case runs in its own subdirectory under matrix/
+# ============================================================
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+BASEDIR=$(pwd)
+MATDIR="$BASEDIR/matrix"
+mkdir -p "$MATDIR"
+
+# Parameters
+RE_LIST=(200 400 800)
+T_LIST=(50 70 90)       # °C
+TK_LIST=(323 343 363)   # K
+NU=8.917e-7             # m²/s water at 25°C
+DH=0.008                # m
+
+# Track results
+RESULTS_FILE="$MATDIR/v10_matrix_results.csv"
+echo "Re,T_surf_C,T_surf_K,U_inlet,scale_max_um,scale_mean_um,Ca_exit_mmol,Ca_depl_pct,clock_s" > "$RESULTS_FILE"
+
+run_single_case() {
+    local RE=$1
+    local TC=$2
+    local TK=$3
+
+    local CASENAME="Re${RE}_T${TC}"
+    local CASEDIR="$MATDIR/$CASENAME"
+    local U_INLET
+    U_INLET=$(python3 -c "print(f'{$RE * $NU / $DH:.6f}')")
+
+    echo ""
+    echo "================================================================"
+    echo "  V-10 matrix: $CASENAME  (Re=$RE, T=${TC}°C, U=$U_INLET m/s)"
+    echo "================================================================"
+
+    # --- Clean start ---
+    rm -rf "$CASEDIR"
+    mkdir -p "$CASEDIR"
+
+    # Copy base case files
+    cp -r "$BASEDIR/0.orig"         "$CASEDIR/0.orig"
+    cp -r "$BASEDIR/constant.orig"  "$CASEDIR/constant.orig"
+    cp -r "$BASEDIR/system"         "$CASEDIR/system"
+    cp    "$BASEDIR/speciesProperties.base" "$CASEDIR/"
+    cp    "$BASEDIR/v10_fouling.pqi" "$CASEDIR/"
+
+    cd "$CASEDIR" || return 1
+
+    # --- Patch changeDictionaryDicts for this T ---
+    # Fluid: fluid_to_solid T
+    sed -i "s/value           uniform 343;/value           uniform $TK;/" \
+        system/fluid/changeDictionaryDict
+    # Solid: couponBottom and solid_to_fluid T
+    sed -i "s/value           uniform 343;/value           uniform $TK;/" \
+        system/solid/changeDictionaryDict
+
+    # --- Mesh (same geometry for all cases) ---
+    blockMesh > log.blockMesh 2>&1
+    topoSet > log.topoSet 2>&1
+    restore0Dir
+    splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1
+
+    # Clean up region fields
+    rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion}
+    rm -f 0/fluid/cellToRegion
+
+    # Copy physics files
+    cp constant.orig/regionProperties constant/
+    cp constant.orig/g constant/
+    cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+    cp constant.orig/fluid/turbulenceProperties constant/fluid/
+    cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+    # Set BCs
+    changeDictionary -region fluid > log.changeDictionary.fluid 2>&1
+    changeDictionary -region solid > log.changeDictionary.solid 2>&1
+
+    # Copy chemistry files
+    cp "$BASEDIR/../../../chemistry/phreeqc.dat" constant/
+    cp v10_fouling.pqi constant/
+
+    # --- Get first cell height for a_v ---
+    postProcess -func writeCellCentres -region fluid -time 0 > /dev/null 2>&1
+    local DY1
+    DY1=$(python3 -c "
+import re
+with open('0/fluid/Cy') as f: txt = f.read()
+m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(', txt)
+start = m.end()
+end = txt.find(')', start)
+vals = [float(x) for x in txt[start:end].split()]
+dy1 = min(vals) * 2
+print(f'{dy1:.6e}')
+")
+    local AV
+    AV=$(python3 -c "print(f'{1.0 / $DY1:.0f}')")
+    echo "  First cell height: $DY1 m, a_v = $AV 1/m"
+
+    # Set speciesProperties with correct a_v
+    cp speciesProperties.base constant/fluid/speciesProperties
+    echo "" >> constant/fluid/speciesProperties
+    echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+    # Update PARM(4) in pqi
+    sed -i "s/-parms  1.366  48000  2  80000/-parms  1.366  48000  2  $AV/" constant/v10_fouling.pqi
+
+    # --- Set per-case parameters ---
+    foamDictionary 0/fluid/U -entry boundaryField/inlet/value -set "uniform ($U_INLET 0 0)"
+    foamDictionary 0/solid/T -entry boundaryField/couponBottom/value -set "uniform $TK"
+
+    # --- Phase 1: Flow development (0 to 5 s) ---
+    echo "  Phase 1: Flow development..."
+    foamDictionary system/controlDict -entry endTime -set 5
+    foamDictionary system/controlDict -entry deltaT -set 0.01
+    foamDictionary system/controlDict -entry writeInterval -set 5
+    foamDictionary system/controlDict -entry startFrom -set startTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 1
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+    local START END RC
+    START=$(date +%s)
+    scaleFoam > log.scaleFoam.phase1 2>&1
+    RC=$?
+    END=$(date +%s)
+
+    if [ $RC -ne 0 ]; then
+        echo "  ERROR: Phase 1 failed (exit code $RC)"
+        tail -10 log.scaleFoam.phase1
+        cd "$BASEDIR"
+        return 1
+    fi
+    echo "  Phase 1 complete: $((END-START)) s"
+
+    # --- Phase 2: Frozen flow + foulingPseudoCFL (5 to 3605 s) ---
+    echo "  Phase 2: Frozen flow + fouling acceleration..."
+    foamDictionary system/controlDict -entry endTime -set 3605
+    foamDictionary system/controlDict -entry deltaT -set 0.05
+    foamDictionary system/controlDict -entry writeInterval -set 3600
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry chemistryInterval -set 5
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    START=$(date +%s)
+    scaleFoam > log.scaleFoam.phase2 2>&1
+    RC=$?
+    END=$(date +%s)
+    local CLOCK=$((END-START))
+
+    if [ $RC -ne 0 ]; then
+        echo "  ERROR: Phase 2 failed (exit code $RC)"
+        tail -10 log.scaleFoam.phase2
+        cd "$BASEDIR"
+        return 1
+    fi
+    echo "  Phase 2 complete: $CLOCK s"
+
+    # --- Extract results ---
+    local SCALE_MAX SCALE_MEAN CA_EXIT CA_DEPL
+    SCALE_MAX=$(python3 -c "
+import re
+with open('3600/fluid/scaleThickness') as f: txt = f.read()
+m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(', txt)
+if m:
+    start = m.end()
+    end = txt.find(')', start)
+    vals = [float(x) for x in txt[start:end].split()]
+    mx = max(vals) * 1e6
+    mn = sum(v for v in vals if v > 0) / max(sum(1 for v in vals if v > 0), 1) * 1e6
+    print(f'{mx:.3f},{mn:.3f}')
+else:
+    # Try uniform field
+    m2 = re.search(r'internalField\s+uniform\s+([\d.eE+-]+)', txt)
+    if m2:
+        v = float(m2.group(1)) * 1e6
+        print(f'{v:.3f},{v:.3f}')
+    else:
+        print('0,0')
+" 2>/dev/null || echo "0,0")
+
+    CA_EXIT=$(python3 -c "
+import re
+with open('3600/fluid/C_Ca') as f: txt = f.read()
+m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n\d+\s*\n\(', txt)
+if m:
+    start = m.end()
+    end = txt.find(')', start)
+    vals = [float(x) for x in txt[start:end].split()]
+    # Last column of cells (near outlet) — approximate
+    n = len(vals)
+    ncols = 80 + 150 + 10  # coupon + entry + exit axial cells
+    nrows = 40             # wall-normal cells
+    # Mean of last row (near wall, coupon exit)
+    # Wall cells: first 40 cells per x-column
+    ca_exit = vals[-nrows] if n > nrows else vals[-1]
+    ca_inlet = 3.5
+    depl = (ca_inlet - ca_exit) / ca_inlet * 100
+    print(f'{ca_exit:.3f},{depl:.1f}')
+else:
+    print('3.5,0.0')
+" 2>/dev/null || echo "3.5,0.0")
+
+    echo "  Results: scale_max=${SCALE_MAX%,*} µm, scale_mean=${SCALE_MAX#*,} µm"
+    echo "$RE,$TC,$TK,$U_INLET,$SCALE_MAX,$CA_EXIT,$CLOCK" >> "$RESULTS_FILE"
+
+    cd "$BASEDIR"
+    return 0
+}
+
+# ============================================================
+# Run all 9 cases
+# ============================================================
+TOTAL_START=$(date +%s)
+
+for i in "${!RE_LIST[@]}"; do
+    RE=${RE_LIST[$i]}
+    for j in "${!T_LIST[@]}"; do
+        TC=${T_LIST[$j]}
+        TK=${TK_LIST[$j]}
+        run_single_case "$RE" "$TC" "$TK"
+    done
+done
+
+TOTAL_END=$(date +%s)
+echo ""
+echo "================================================================"
+echo "  V-10 matrix complete: $((TOTAL_END-TOTAL_START)) s total"
+echo "================================================================"
+echo ""
+echo "Results summary:"
+cat "$RESULTS_FILE"
+echo ""
+echo "Post-process with: python3 v10_matrix_postprocess.py"

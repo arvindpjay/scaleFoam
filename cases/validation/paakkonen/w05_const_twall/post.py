@@ -1,202 +1,225 @@
 #!/usr/bin/env python3
+"""W-05 acceptance: the metal temperature held, the deposit inside the network.
+
+With the metal held and the deposit in series the surface the water touches
+cools as the deposit thickens,
+
+    T_s(x_f) = T_b + (T_0 - T_b) R_f / (R_metal + x_f/lambda_s + R_f),
+
+and because calcite is retrograde the driving force falls with it.  Growth
+stops only if the surface can be cooled to the temperature at which the bulk is
+exactly saturated, which needs the bulk undersaturated at bulk temperature.
+omega_check.py evaluates that condition for this water; it fails, by a factor
+of 14.5, so this case measures deceleration and must NOT plateau.
+
+The deceleration the mechanism predicts, from the measured surface temperature
+alone, is
+
+    r(t)/r(0) = exp( Ea/R (1/T_c(0) - 1/T_c(t)) )
+                * ( (Omega(T_c(t)) - 1) / (Omega(T_c(0)) - 1) )^n
+
+and what the run does beyond that is the contribution of the composition, which
+temperature alone cannot account for.
 """
-W-05: Constant T_wall — 2x2 behavior matrix completion
-Post-processes 6 runs (3 kappaScale x 2 temperature models) at 86,400 s.
-Compares with S-07 long-duration (constant q'' / CHT) results.
-"""
-import os, re
+import os, re, sys, csv
 import numpy as np
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 
-CASE_DIR = os.path.dirname(os.path.abspath(__file__))
-S07_DIR = os.path.join(CASE_DIR, '..', '..', '..', 'sensitivity', 's07_long')
-KAPPA_VALUES = [0.5, 1.0, 2.0]
-TEMP_MODELS = ['wall', 'surface']
+EA, RGAS, NORD = 4.8e4, 8.314, 2.0        # w03_fouling.pqi -parms
+KAPPA = {'reg': 0.5, 'k2.19': 2.19, 'k0.5': 0.5, 'long': 0.5}
+T_METAL, T_IN = 323.0, 303.0
+IFACE_F, IFACE_S = 'fluid_to_solid', 'solid_to_fluid'
+COMMITTED_WALL_MODE_24H = 11.30e-6        # m, the committed run, deposit outside the network
 
 
-def parse_macro_steps(logfile):
-    """Extract macro-step time series from foulingPseudoCFL log."""
-    times, thicknesses = [], []
-    with open(logfile, 'r', errors='replace') as f:
-        for line in f:
-            m = re.search(r'foulingTime [\d.e+-]+ -> ([\d.e+-]+) s', line)
-            if m:
-                times.append(float(m.group(1)))
-            m = re.search(r'scaleThickness \(macro-step\): max=([\d.e+-]+)', line)
-            if m:
-                thicknesses.append(float(m.group(1)))
-    n = min(len(times), len(thicknesses))
-    return np.array(times[:n]), np.array(thicknesses[:n])
+def rd(p, n=None):
+    t = open(p).read()
+    m = re.search(r'internalField\s+nonuniform\s+List<scalar>\s*\n(\d+)\s*\n\((.*?)\n\)', t, re.S)
+    if m: return np.array([float(x) for x in m.group(2).split()])
+    m = re.search(r'internalField\s+uniform\s+([-\d.eE+]+)\s*;', t)
+    if m: return np.full(n if n else 1, float(m.group(1)))
+    raise ValueError(p)
 
 
-# --- Parse W-05 results (constant T_wall) ---
-print('=== W-05: Constant T_wall (323 K) ===')
-w05 = {}
-for tmodel in TEMP_MODELS:
-    for kappa in KAPPA_VALUES:
-        tag = f'kappa_{kappa}_{tmodel}'
-        logfile = os.path.join(CASE_DIR, f'log.scaleFoam.{tag}')
-        if not os.path.exists(logfile):
-            logfile = os.path.join(CASE_DIR, 'results', tag,
-                                   f'log.scaleFoam.{tag}')
-        if not os.path.exists(logfile):
-            print(f'  WARNING: missing {tag}')
-            continue
-        t, d = parse_macro_steps(logfile)
-        if len(t) == 0:
-            print(f'  WARNING: no macro-steps in {tag}')
-            continue
-        w05[(kappa, tmodel)] = {'times': t, 'scale': d,
-                                'final_um': d[-1] * 1e6}
-        print(f'  {tag}: {d[-1]*1e6:.2f} um ({len(t)} macro-steps)')
-
-# --- Parse S-07 results (constant q'' / CHT) ---
-print('\n=== S-07: Constant q'' (CHT) ===')
-s07 = {}
-for tmodel in TEMP_MODELS:
-    for kappa in KAPPA_VALUES:
-        tag = f'kappa_{kappa}_{tmodel}'
-        logfile = os.path.join(S07_DIR, f'log.scaleFoam.{tag}')
-        if not os.path.exists(logfile):
-            logfile = os.path.join(S07_DIR, 'results', tag,
-                                   f'log.scaleFoam.{tag}')
-        if not os.path.exists(logfile):
-            print(f'  WARNING: missing S-07 {tag}')
-            continue
-        t, d = parse_macro_steps(logfile)
-        if len(t) == 0:
-            print(f'  WARNING: no macro-steps in S-07 {tag}')
-            continue
-        s07[(kappa, tmodel)] = {'times': t, 'scale': d,
-                                'final_um': d[-1] * 1e6}
-        print(f'  {tag}: {d[-1]*1e6:.2f} um ({len(t)} macro-steps)')
+def patchvals(path, patch, n=None):
+    b = open(path).read()
+    seg = b[b.index('boundaryField'):]
+    seg = seg[seg.index(patch):]
+    m = re.search(r'value\s+nonuniform\s+List<scalar>\s*(\d+)\s*\(\s*(.*?)\s*\)\s*;', seg, re.S)
+    if m: return np.array([float(x) for x in m.group(2).split()])
+    m = re.search(r'value\s+uniform\s+([-\d.eE+]+)\s*;', seg)
+    if m: return np.full(n if n else 1, float(m.group(1)))
+    raise ValueError(patch + ' in ' + path)
 
 
-# --- Summary table: W-05 ---
-print('\n' + '=' * 70)
-print('W-05 Constant T_wall (323 K)')
-print(f'{"kappa [W/mK]":>14} {"wall (um)":>12} {"surface (um)":>14} '
-      f'{"gap %":>8} {"dT_scale (C)":>12}')
-print('-' * 70)
-for kappa in KAPPA_VALUES:
-    w = w05.get((kappa, 'wall'), {}).get('final_um', 0)
-    s = w05.get((kappa, 'surface'), {}).get('final_um', 0)
-    gap = (w - s) / w * 100 if w > 0 else 0
-    # dT_scale for surface model: q'' * delta / kappa
-    # Need to estimate q'' from the fixedValue case; approximate from T gradient
-    # Use h*(T_wall - T_bulk) with h~770 W/m2K, T_wall=323, T_bulk~303-310
-    q_est = 770 * (323 - 305)  # ~13860 W/m2 (rough); actual from simulation
-    dT = q_est * s * 1e-6 / kappa if kappa > 0 else 0
-    print(f'{kappa:>14.1f} {w:>12.2f} {s:>14.2f} {gap:>7.1f}% {dT:>11.2f}')
+def dense_series(tag):
+    """x_f(t) at every step.
 
-# Sensitivity ratios
-for tmodel in TEMP_MODELS:
-    lo = w05.get((0.5, tmodel), {}).get('final_um', 0)
-    hi = w05.get((2.0, tmodel), {}).get('final_um', 0)
-    ratio = lo / hi if hi > 0 else 0
-    print(f'  Sensitivity (kappa 0.5/2.0) [{tmodel}]: {ratio:.2f}x')
+    Before the fouling acceleration starts the solver reports the deposit on
+    its own log line; once acceleration is on it reports each accelerated step
+    to foulingAcceleration.dat instead, and the log line stops.  The two
+    together are the whole trajectory.
+    """
+    t, x = dense_from_log(f'log.scaleFoam.{tag}')
+    fa = f'results/{tag}_fouling.dat'
+    if os.path.exists(fa):
+        a = np.atleast_2d(np.genfromtxt(fa, comments='#'))
+        if a.size and a.shape[1] >= 4:
+            t = np.concatenate([t, a[:, 1]])
+            x = np.concatenate([x, a[:, 3]])
+    o = np.argsort(t)
+    return t[o], x[o]
 
 
-# ==============================================================
-# Figure 1: 2x2 Behavior Matrix (4-panel)
-# ==============================================================
-fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-fig.suptitle(r'2$\times$2 Behavior Matrix: Thermal BC $\times$ Chemistry Temperature Model',
-             fontsize=14, fontweight='bold')
+def dense_from_log(path):
+    t, x, cur = [], [], None
+    for line in open(path):
+        m = re.match(r'^Time = ([\d.eE+-]+)\s*$', line)
+        if m:
+            cur = float(m.group(1)); continue
+        m = re.search(r'scaleThickness on \S+: \[[^,]+, ([\d.eE+-]+)\] m', line)
+        if m and cur is not None:
+            t.append(cur); x.append(float(m.group(1))); cur = None
+    return np.array(t), np.array(x)
 
-colors = {0.5: '#d62728', 1.0: '#ff7f0e', 2.0: '#1f77b4'}
-ls_map = {'wall': '-', 'surface': '--'}
-panel_labels = [
-    ('(a) Const q\'\' + wall (accelerating)', 'wall', s07),
-    ('(b) Const q\'\' + surface (linear)', 'surface', s07),
-    ('(c) Const T_wall + wall (linear)', 'wall', w05),
-    ('(d) Const T_wall + surface (asymptotic)', 'surface', w05),
-]
 
-for idx, (title, tmodel, data) in enumerate(panel_labels):
-    ax = axes[idx // 2][idx % 2]
-    for kappa in KAPPA_VALUES:
-        r = data.get((kappa, tmodel))
-        if r is None:
-            continue
-        label = rf'$\kappa_s$={kappa} W/(mK)'
-        ax.plot(r['times'] / 3600, r['scale'] * 1e6,
-                color=colors[kappa], linewidth=1.8, label=label)
-    ax.set_xlabel('Time [h]')
-    ax.set_ylabel(r'Max scale thickness [$\mu$m]')
-    ax.set_title(title, fontsize=11)
-    ax.legend(fontsize=8, loc='upper left')
-    ax.grid(True, alpha=0.3)
-    ax.set_xlim(0, 24)
-    ax.set_ylim(bottom=0)
+def omega_of_T():
+    T, O = [], []
+    for line in open('data/omega_vs_T.csv'):
+        if line.startswith('#') or line.startswith('T_'): continue
+        a, b = line.split(','); T.append(float(a)); O.append(float(b))
+    T, O = np.array(T), np.array(O)
+    return lambda Tk: np.interp(Tk - 273.15, T, O)
 
-plt.tight_layout()
-outfile = os.path.join(CASE_DIR, 'w05_2x2_matrix.png')
-plt.savefig(outfile, dpi=150, bbox_inches='tight')
-print(f'\nPlot saved: {outfile}')
 
-# ==============================================================
-# Figure 2: Direct W-04 vs W-05 comparison (kappa=2.19 or 2.0)
-# ==============================================================
-fig2, axes2 = plt.subplots(1, 2, figsize=(14, 5.5))
-fig2.suptitle(r'W-05 Constant $T_{wall}$ vs S-07 Constant $q^{\prime\prime}$ '
-              r'($\kappa$=2.0 W/mK)', fontsize=13, fontweight='bold')
+def wall_row():
+    y = rd('results/mesh/Cy'); x = rd('results/mesh/Cx')
+    iw = np.where(np.isclose(y, y.min(), rtol=0, atol=1e-9))[0]
+    return iw[np.argsort(x[iw])], x[iw][np.argsort(x[iw])]
 
-kref = 2.0
-for tmodel, ax, panel in zip(TEMP_MODELS, axes2, ['(a)', '(b)']):
-    # S-07 (const q'')
-    r_s07 = s07.get((kref, tmodel))
-    if r_s07 is not None:
-        ax.plot(r_s07['times'] / 3600, r_s07['scale'] * 1e6,
-                'b-', linewidth=2, label=f'S-07 const q\'\' ({tmodel})')
-    # W-05 (const T_wall)
-    r_w05 = w05.get((kref, tmodel))
-    if r_w05 is not None:
-        ax.plot(r_w05['times'] / 3600, r_w05['scale'] * 1e6,
-                'r--', linewidth=2, label=f'W-05 const T_wall ({tmodel})')
 
-    ax.set_xlabel('Time [h]')
-    ax.set_ylabel(r'Max scale thickness [$\mu$m]')
-    ax.set_title(f'{panel} chemistryTemperature = {tmodel}')
-    ax.legend(fontsize=9)
-    ax.grid(True, alpha=0.3)
-    ax.set_xlim(0, 24)
-    ax.set_ylim(bottom=0)
+def harvest(tag):
+    """Read the live time directories and the leg's log, write the two CSVs.
 
-plt.tight_layout()
-outfile2 = os.path.join(CASE_DIR, 'w05_vs_s07.png')
-plt.savefig(outfile2, dpi=150, bbox_inches='tight')
-print(f'Plot saved: {outfile2}')
+    Called once per leg by Allrun, because the next leg deletes the time
+    directories this one wrote.
+    """
+    log = f'log.scaleFoam.{tag}'
+    if not os.path.exists(log):
+        print(f"  leg {tag}: no log"); return None
+    lam = KAPPA[tag]
+    td, xd = dense_series(tag)
+    iw, xax = wall_row()
 
-# ==============================================================
-# Figure 3: Asymptotic behavior detail (surface mode only)
-# ==============================================================
-fig3, ax3 = plt.subplots(figsize=(8, 5))
-ax3.set_title(r'Kern-Seaton Asymptote: Constant $T_{wall}$ + Surface Model',
-              fontsize=12, fontweight='bold')
+    rec = []
+    # Keep the directory NAME.  Reformatting the time with %g turns 1036800
+    # into 1.0368e+06 and silently drops every write past 10^6 s.
+    dirs = sorted((float(d), d) for d in os.listdir('.')
+                  if re.fullmatch(r'[\d.]+', d) and float(d) >= 5.0)
+    for t, d in dirs:
+        if not os.path.exists(f'{d}/fluid/scaleThickness'): continue
+        sc = rd(f'{d}/fluid/scaleThickness')[iw]
+        Tc = rd(f'{d}/fluid/T')[iw]
+        Tf = patchvals(f'{d}/fluid/T', IFACE_F)
+        Ti = patchvals(f'{d}/solid/T', IFACE_S)
+        rec.append((t, sc.mean(), sc.max(), Tc.mean(), Tf.mean(), Ti.mean()))
+    if not rec:
+        print(f"  leg {tag}: no write times"); return None
+    a = np.array(rec)
 
-for kappa in KAPPA_VALUES:
-    r = w05.get((kappa, 'surface'))
-    if r is None:
-        continue
-    # Compute instantaneous growth rate (um/h)
-    dt = np.diff(r['times'])
-    dd = np.diff(r['scale']) * 1e6
-    rate = dd / (dt / 3600)
-    t_mid = (r['times'][:-1] + r['times'][1:]) / 2 / 3600
-    ax3.plot(t_mid, rate, color=colors[kappa], linewidth=1.5,
-             label=rf'$\kappa_s$={kappa} W/(mK)')
+    os.makedirs('results', exist_ok=True)
+    with open(f'results/{tag}_series.csv', 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['t_s', 'x_f_plateMean_m', 'x_f_max_m', 'T_wallCell_K',
+                    'T_fluidFace_K', 'T_solidFace_K', 'Rf_m2KW'])
+        for r in a: w.writerow(list(r) + [r[1]/lam])
+    np.savetxt(f'results/{tag}_dense.csv', np.column_stack([td, xd]),
+               delimiter=',', header='t_s,x_f_max_m', comments='')
+    return report(tag)
 
-ax3.set_xlabel('Time [h]')
-ax3.set_ylabel(r'Growth rate [$\mu$m/h]')
-ax3.legend(fontsize=9)
-ax3.grid(True, alpha=0.3)
-ax3.set_xlim(0, 24)
-ax3.set_ylim(bottom=0)
 
-plt.tight_layout()
-outfile3 = os.path.join(CASE_DIR, 'w05_asymptote_rate.png')
-plt.savefig(outfile3, dpi=150, bbox_inches='tight')
-print(f'Plot saved: {outfile3}')
+def report(tag):
+    """Print the leg's numbers from the CSVs written by harvest()."""
+    p = f'results/{tag}_series.csv'
+    if not os.path.exists(p):
+        return None
+    lam = KAPPA[tag]
+    om = omega_of_T()
+    a = np.atleast_2d(np.genfromtxt(p, delimiter=',', skip_header=1))
+    t, xbar, xmax, Tcm, Tfm, Tim = (a[:, i] for i in range(6))
+    d = np.atleast_2d(np.genfromtxt(f'results/{tag}_dense.csv',
+                                    delimiter=',', skip_header=1))
+    td, xd = d[:, 0], d[:, 1]
+
+    print(f"\n  leg {tag}   kappaScale = {lam} W/(m K)   to t = {t[-1]:.0f} s "
+          f"= {t[-1]/3600:.2f} h = {t[-1]/86400:.2f} d")
+    print(f"    plate-mean x_f  {xbar[0]*1e6:9.4f} -> {xbar[-1]*1e6:9.4f} um"
+          f"    max {xmax[-1]*1e6:.4f} um")
+    print(f"    R_f = x_f/kappaScale at the end : {xbar[-1]/lam:.4e} m2 K/W")
+    print(f"    metal face T {Tim[0]:.4f} -> {Tim[-1]:.4f} K,"
+          f"  water face T {Tfm[0]:.4f} -> {Tfm[-1]:.4f} K")
+    print(f"    deposit drop T_metalFace - T_waterFace : "
+          f"{Tim[0]-Tfm[0]:.5f} -> {Tim[-1]-Tfm[-1]:.5f} K")
+    print(f"    reacting cell T {Tcm[0]:.4f} -> {Tcm[-1]:.4f} K "
+          f"({Tcm[-1]-Tcm[0]:+.4f} K)")
+
+    if len(t) > 2:
+        r = np.gradient(xbar, t)
+        pred = (np.exp(EA/RGAS*(1.0/Tcm[0] - 1.0/Tcm))
+                * ((om(Tcm) - 1.0)/(om(Tcm[0]) - 1.0))**NORD)
+        print(f"    plate-mean growth rate {r[0]*3.6e9:.5f} -> {r[-1]*3.6e9:.5f} um/h,"
+              f"  measured ratio {r[-1]/r[0]:.5f}")
+        print(f"    ratio predicted from the surface temperature alone "
+              f"{pred[-1]:.5f}")
+        print(f"    residual, which is what the composition contributes: "
+              f"{r[-1]/r[0]/pred[-1]:.5f}")
+        print(f"    still growing at the end time: "
+              f"{'yes, no plateau' if r[-1] > 0.02*r[0] else 'NO, it has flattened'}")
+    return dict(tag=tag, lam=lam, t=t, xbar=xbar, xmax=xmax, Tc=Tcm, Tf=Tfm, Ti=Tim,
+                td=td, xd=xd)
+
+
+def main():
+    if len(sys.argv) > 1:
+        harvest(sys.argv[1])
+        return 0
+    print("W-05: the metal temperature held, the deposit inside the thermal network")
+    print("\n  the existence condition, evaluated before the run")
+    os.system('python3 omega_check.py')
+    out = {}
+    for tag in ('reg', 'k2.19', 'k0.5', 'long'):
+        r = report(tag)
+        if r: out[tag] = r
+
+    print("\n  against the committed configuration")
+    print(f"    committed run, deposit outside the network, 24 h : "
+          f"{COMMITTED_WALL_MODE_24H*1e6:.2f} um at every kappaScale")
+    for tag in ('k2.19', 'k0.5'):
+        if tag in out:
+            r = out[tag]
+            print(f"    rebuilt {tag:6s} 24 h : {r['xbar'][-1]*1e6:.4f} um plate mean, "
+                  f"{r['xmax'][-1]*1e6:.4f} um maximum")
+
+    if 'k2.19' in out and 'k0.5' in out:
+        a, b = out['k2.19'], out['k0.5']
+        print(f"\n  the deposit conductivity now changes the answer, which it could not before")
+        print(f"    kappaScale 2.19 : {a['xbar'][-1]*1e6:.4f} um")
+        print(f"    kappaScale 0.5  : {b['xbar'][-1]*1e6:.4f} um  "
+              f"({100*(b['xbar'][-1]/a['xbar'][-1]-1):+.3f} %)")
+
+    if os.path.exists('data/ataki2020_fig10a_Rf.csv') and 'long' in out:
+        print("\n  against the measured constant wall temperature series")
+        d = np.genfromtxt('data/ataki2020_fig10a_Rf.csv', delimiter=',',
+                          skip_header=5, usecols=(1, 3, 4))
+        for Tw in (60., 80.):
+            m = d[:, 0] == Tw
+            print(f"    stainless steel, wall {Tw:.0f} degC: R_f reaches "
+                  f"{d[m][:, 2].max():.3e} m2 K/W and is flat after "
+                  f"{d[m][d[m][:, 2] > 0.9*d[m][:, 2].max(), 1].min():.1f} h")
+        r = out['long']
+        print(f"    this model, kappaScale {r['lam']}: R_f = {r['xbar'][-1]/r['lam']:.3e} "
+              f"m2 K/W at {r['t'][-1]/3600:.0f} h and still rising")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

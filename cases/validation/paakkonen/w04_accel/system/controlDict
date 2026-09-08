@@ -46,9 +46,9 @@ runTimeModifiable true;
 
 adjustTimeStep  no;
 
-chemistryInterval 10;
+chemistryInterval 1;
 
-splittingMethod SNIA;
+splittingMethod Strang;
 
 foulingAcceleration
 {

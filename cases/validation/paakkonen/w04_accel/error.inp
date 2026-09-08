@@ -1,0 +1,58 @@
+SOLUTION_RAW                 0 Solution after simulation 1.
+  -temp                      1726.5383986397
+  -pressure                  0.98692326671601
+  -potential                 0
+  -total_h                   114.32473622847
+  -total_o                   55.270846396903
+  -cb                        4.2139407092157e-12
+  -density                   0.5100142505122
+  -viscosity                 0.18699443732215
+  -viscos_0                  0.082640227445547
+  -totals
+    C                        1.9913989353624
+    Ca                       1.1199235037631
+    Cl                       2.3221181582691
+    Na                       2.03531115038
+  -pH                        8.0419589805847
+  -pe                        -10.745152532317
+  -mu                        2.7199347461717
+  -ah2o                      0.7680715680532
+  -mass_water                0.99587110625051
+  -soln_vol                  2.1563061634064
+  -total_alkalinity          -2.228274759493e-08
+  -activities
+    C(-4)                    -65.504212301037
+    C(4)                     -32.555510817939
+    Ca                       -2.4862272350901
+    Cl                       -0.50888624622913
+    E                        10.745152532317
+    H(0)                     -29.728006525383
+    Na                       -0.30990700401673
+    O(0)                     -29.728006525383
+  -gammas
+KINETICS_RAW                 0 
+  # KINETICS_MODIFY candidate identifiers #
+  -step_divide               1
+  -rk                        3
+  -bad_step_max              500
+  -use_cvode                 0
+  -cvode_steps               100
+  -cvode_order               5
+  -component                 Calcite
+      # KINETICS_MODIFY candidate identifiers #
+      -tol                   1e-08
+      -m                     327.47321711228
+      -m0                    0.01
+      -namecoef
+        Calcite              1
+      -d_params
+        1.366 48000 2 58548 
+      # KineticsComp workspace variables #
+      -moles                 -0.97651680144162
+      -initial_moles         326.49670031084
+  -equal_increments           0
+  -count                     0
+  -steps             
+    1 
+  # KINETICS workspace variables #
+  -totals                    

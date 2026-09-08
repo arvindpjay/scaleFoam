@@ -91,3 +91,8 @@ cases/s*/results_*/
 
 # --- Third-party reference codebases (studied, not distributed; see docs/PRIOR-ART.md) ---
 reference_libraries/
+
+# --- run outputs that are results, not case setup ---
+conservationCheck_*.dat
+foulingLedger_*.dat
+*.foam

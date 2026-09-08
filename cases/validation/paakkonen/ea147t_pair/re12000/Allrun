@@ -1,0 +1,114 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# EA147T pair, run "re12000"
+#
+# EA147T pair at Re = 12000: the activation-energy test on the transported-excess basis.
+#
+# Parameters (see ../README.md and ../m1a_mesh_study/README.md):
+#   wall-normal cells   30 / 20 / 30  -> Ny = 80
+#   first cell dy1      17.0824 um
+#   a_v = 1/dy1         58539.8 1/m        (rescaled per level)
+#   A_r                 4.9520e13 mol/(m2 s)
+#   Ea                  147700 J/mol
+#   n                   2
+#   chemistryDepth      114.0000 um    (5 cells per column,
+#                       zone outer face 113.91 um)
+#   species div scheme  Gauss limitedLinear 1
+#   Reynolds number     12000
+#   splitting           Strang, chemistryInterval 1, deltaT 0.1 s
+#   production window   605 s to 1205.0 s
+#   phase-1 reaction    as calibrated
+#   phase-1 p_rgh limit 200
+#   H and O bookkeeping transported C_Hex and C_Oex (B-06)
+#   phreeqcThreads      1
+# ============================================================
+
+ENDTIME=1205.0
+WRITEINT=300
+THREADS=1
+
+echo "=== M1a re12000: Ny = 80, dy1 = 17.0824 um, a_v = 58539.8 ==="
+
+# Reproduce from scratch: runApplication skips a step whose log exists, so a
+# partial previous run would otherwise be carried silently into this one.
+./Allclean > /dev/null 2>&1
+
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,k,omega,nut,cellToRegion}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+
+cp ../../../../../chemistry/phreeqc.dat constant/
+
+# Transport model: the anchor's locked settings, with D(T)
+sed "s/^phreeqcThreads.*/phreeqcThreads      $THREADS;/" speciesProperties.base \
+    > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+cp w03_fouling.pqi constant/w03_fouling.pqi
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+# --- Phase 1: flow development (0 to 5 s), as the anchor runs it ---
+echo "=== Phase 1: flow development (0 to 5 s) ==="
+foamDictionary system/controlDict -entry endTime -set 5
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set 5
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set SNIA
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+stdbuf -oL -eL scaleFoam > log.scaleFoam.phase1 2>&1
+if [ $? -ne 0 ]; then
+    echo "ERROR: Phase 1 failed -- see log.scaleFoam.phase1"
+    exit 1
+fi
+echo "Phase 1 complete."
+
+
+# --- Phase 2: production, 5 s to ENDTIME, Strang with chemistry every step ---
+echo "=== Phase 2: 5 to ${ENDTIME} s, Strang, chemistryInterval 1, dt=0.1 ==="
+foamDictionary system/controlDict -entry endTime -set $ENDTIME
+foamDictionary system/controlDict -entry deltaT -set 0.1
+foamDictionary system/controlDict -entry writeInterval -set $WRITEINT
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry chemistryInterval -set 1
+foamDictionary system/controlDict -entry splittingMethod -set Strang
+foamDictionary system/controlDict -entry purgeWrite -set 0
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+START=$(date +%s)
+stdbuf -oL -eL scaleFoam > log.scaleFoam.phase2 2>&1
+RC=$?
+END=$(date +%s)
+
+if [ $RC -ne 0 ]; then
+    echo "ERROR: Phase 2 failed -- see log.scaleFoam.phase2"
+    exit 1
+fi
+echo "Phase 2 complete. Wall clock: $((END - START)) s"
+
+# Cell centres, so the wall-adjacent row is identified from the mesh
+# rather than from an assumed cell ordering.
+postProcess -region fluid -func writeCellCentres -latestTime \
+    > log.writeCellCentres 2>&1
+
+echo "Snapshots:"
+ls -d [0-9]* 2>/dev/null | sort -g | tr '\n' ' '
+echo ""

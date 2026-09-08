@@ -1,0 +1,93 @@
+# V-14: thermal feedback. Deposit growth into its own thermal resistance.
+#
+# The rate law here is deliberately COMPOSITION INDEPENDENT:
+#
+#     R = A_r * exp(-E_a / R T)          [mol/m2/s]
+#
+# with no Omega term. That is the whole point. It removes transport and
+# saturation from the problem, so the only thing left driving the growth is the
+# temperature the rate law is handed, and the deposit thickness obeys a single
+# ordinary differential equation whose solution is exact:
+#
+#     dx_f/dt = V_m A_r exp(-a / T(x_f)),   a = E_a/R,   V_m = 36.93e-6 m3/mol
+#
+# If the deposit's own thermal resistance reaches the temperature the rate law
+# sees, then T = T_0 + beta x_f with beta = q'' / kappa_scale, and
+#
+#     t = [ F(T_0 + beta x_f) - F(T_0) ] / (V_m A_r beta),
+#     F(theta) = theta exp(a/theta) - a Ei(a/theta).
+#
+# If it does not, T is constant and the growth is exactly linear in time. The
+# case discriminates between the two, and both outcomes are results.
+#
+# -formula CaCO3 1.0e-8 decouples the deposit from the calcium budget. The
+# solver derives the deposition rate from the change in KINETICS reaction
+# extent, not from the calcium removed, so scaling the formula lets a mole of
+# reaction build a mole of deposit while drawing almost no calcium from
+# solution. Calcium is a spectator here, deliberately: the case tests the
+# feedback path, not the supply.
+#
+# The coefficient has to be this small, and a first attempt at 0.01 failed for
+# an instructive reason. The demand, 4.1e-7 mol/m2/s, sits well below the
+# steady diffusive supply through the layer, 2.4e-5 mol/m2/s, which suggests a
+# margin of 58. But the wall cell holds only c dy = 7.5e-7 mol/m2, which that
+# demand empties in 1.8 s, while the layer needs H^2/D = 1266 s to establish
+# the profile that would resupply it. The cell was stripped long before the
+# supply arrived and PHREEQC reported negative calcium. An inventory and a
+# flux are not interchangeable.
+
+SOLUTION 0    Reservoir composition at the top of the layer
+    units     mol/kgw
+    temp      25.0
+    pH        10.0
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+SOLUTION 1    Initial domain, uniform
+    units     mol/kgw
+    temp      25.0
+    pH        10.0
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+RATES
+Calcite
+    -start
+1  REM V-14: Arrhenius only. No saturation term, by design.
+10 moles = 0
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+90 moles = -k_eff * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+# PARM(1) = A_r = 3.25e4 mol/m2/s   PARM(2) = E_a = 6.0e4 J/mol
+# PARM(3) unused                    PARM(4) = a_v = 1/dy1 = 40000 1/m
+KINETICS 1
+    Calcite
+        -tol     1e-12
+        -m0      1.0
+        -m       1.0
+        -formula CaCO3  1.0e-8
+        -parms   3.25e4  6.0e4  1  40000.000000
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

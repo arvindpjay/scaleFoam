@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     scaleFoam;
+
+startFrom       latestTime;
+startTime       0;
+stopAt          endTime;
+endTime         9200;
+
+deltaT          2;
+adjustTimeStep  no;
+
+writeControl    runTime;
+writeInterval   400;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  12;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;
+
+chemistryInterval 1;
+
+// Strang, on V-13's evidence: it is second order in dt and converged at the
+// working step, where SNIA is first order.  The thermal relaxation time of the
+// 1 mm water layer is H^2/alpha = 6.8 s, so dt = 2 s resolves the fast field
+// while the deposit moves on a timescale of hours.
+
+splittingMethod Strang;
+
+// ************************************************************************* //

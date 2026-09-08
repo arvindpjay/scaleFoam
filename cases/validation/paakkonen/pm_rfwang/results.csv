@@ -1,0 +1,11 @@
+# pm_rfwang: one row per curve.  Slopes on the solid side of the interface, the route the test section's thermocouple sits on.
+# Our slope is fitted over 600 s of growth to the end of the history; the measured slope over the upper half of its own digitised time span.
+# Matched growth is the measured curve's own minutes of growth, its end time less its induction end.
+case,panel,curve,machine,basis,U_m_s,q_W_m2,growth_end_s,landings,flow_clock_s,delta_wet_end_m,Rf_end_ours,slope_ours_m2K_W_s,slope_meas_m2K_W_s,slope_ratio,t_induction_min,t_end_meas_min,growth_match_min,Rf_match_ours,Rf_end_meas,end_ratio,route_check_pct,xcheck_landings,xcheck_worst_pct,cons_worst_pct
+rf54_v020_q592,a,v=0.20 m/s,laptop,accelerated,0.20,59200,21600.0,33,657,2.576324e-05,2.758407e-05,1.227771e-09,6.450708e-09,0.1903,0.0,223.8,223.8,1.751994e-05,9.650500e-05,0.1815,1.0359,25,1.065,0.00977
+rf54_v027_q592,a,v=0.27 m/s,johwsl,accelerated,0.27,59200,21600.0,33,624,1.755572e-05,1.820929e-05,8.382203e-10,3.538950e-09,0.2369,135.4,350.7,215.2,1.091970e-05,4.842800e-05,0.2255,0.3322,25,1.555,0.00687
+rf54_v033_q592,a,v=0.33 m/s,johwsl,accelerated,0.33,59200,21600.0,33,602,1.429996e-05,1.475309e-05,6.833562e-10,1.112313e-09,0.6144,109.6,335.3,225.7,9.244404e-06,1.528000e-05,0.6050,0.1599,11,1.933,0.00549
+rf54_v040_q592,a,v=0.40 m/s,laptop,accelerated,0.40,59200,21600.0,30,523,1.193303e-05,1.229101e-05,5.704091e-10,1.314526e-10,>4.3393,,350.7,350.7,1.197178e-05,1.010000e-06,,0.0936,9,1.814,0.00440
+rf54_v027_q530,b,q=53 kW/m2,johwsl,accelerated,0.27,53000,21600.0,33,610,1.455826e-05,1.512626e-05,6.952282e-10,2.691973e-09,0.2583,132.4,342.9,210.6,8.884584e-06,3.470900e-05,0.2560,0.3798,11,1.880,0.00599
+rf54_v027_q592,b,q=59 kW/m2,johwsl,accelerated,0.27,59200,21600.0,33,624,1.755572e-05,1.820929e-05,8.382203e-10,3.833766e-09,0.2186,150.8,358.9,208.1,1.056160e-05,4.875700e-05,0.2166,0.3322,25,1.555,0.00687
+rf54_v027_q620,b,q=62 kW/m2,johwsl,accelerated,0.27,62000,21600.0,33,628,1.907763e-05,1.977474e-05,9.108479e-10,3.513699e-09,0.2592,40.0,350.5,310.5,1.706875e-05,6.416800e-05,0.2660,0.3134,,,0.00727

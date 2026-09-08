@@ -26,9 +26,7 @@ from diagnose_cavity_three_way import (  # noqa: E402
     load_coupon, detrend, power_spectrum, CASES,
 )
 
-OUT = Path(
-    "/home/andam/Agents/Claude/PhdResearch/knowledge/presentations/2026-04-17"
-)
+OUT = Path(__file__).parent / "presentations" / "2026-04-17"
 OUT.mkdir(parents=True, exist_ok=True)
 
 T_COMMON = 86400

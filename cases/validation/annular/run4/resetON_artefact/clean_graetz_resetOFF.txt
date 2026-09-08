@@ -1,0 +1,12 @@
+
+=== clean_graetz (verification), t = 1230 s ===
+  mesh: 184 axial x 32 radial, dy1 = 15.50 um
+  wedge mass flow      1.732863e-04 kg/s   (full annulus 0.012477 kg/s)
+  T_b inlet   18.345 C   outlet   70.695 C   rise 52.349 K
+  V1 energy balance: P_wedge 38.1944 W  against  mdot cp dT 37.9185 W   -> -0.722 %
+  V3 dTb/ds: mean 115.08 K/m against P/(mdot cp L) = 114.63 K/m
+  Re 210.6  Pr 4.01  x* = 0.1 at s = 331.8 mm
+  V2 Nu over the developed region (51 stations): mean 5.488  min 5.339  max 7.809   against Nu_fd = 5.385  -> +1.91 %
+  h over the developed region: mean 887.7 W/(m2 K);  superheat q''/h = 35.73 K
+  V4 Leveque entry law at s = 2.5, 10, 40 mm: 17.47, 10.36, 6.50  against computed 16.99, 10.30, 7.18
+  species passivity (A_r = 0): worst |dC|/C0 = 7.478e-06

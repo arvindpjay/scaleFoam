@@ -1,0 +1,77 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# =============================================================================
+# V-18 Q3: what the H2O inventory reset costs the calibration anchor.
+#
+# The anchor's whole-domain inventory is stationary (its own
+# conservationCheck_fluid.dat is constant to eight digits from about t = 1000 s
+# onward), so nothing in the record could have seen this mechanism: at steady
+# state the loss at the wall is balanced by the inflow and the total is
+# unchanged whatever the loss is.  What the loss does show up in is the level
+# of the near-wall calcium, and through it Omega and the deposition rate.
+#
+# Two legs, restarted from the anchor's own last written state and run for a
+# further 600 s (600 chemistry calls at the anchor's chemistryInterval 10 and
+# deltaT 0.1).  They differ in one key.
+#
+#   on    waterInventoryReset true   the behaviour of every case before V-18
+#   off   waterInventoryReset false  the water inventory carries forward
+#
+# The base state is a copy of cases/validation/paakkonen/w03t_matched_window at
+# its latest written time; nothing in that case is modified.
+# =============================================================================
+
+END=100                     # s of further running
+WRITE=20
+
+BASE=base
+START=$(ls -d $BASE/[0-9]* | xargs -n1 basename | sort -g | tail -1)
+ENDTIME=$(python3 -c "import sys; print('%.6f' % (float(sys.argv[1]) + float(sys.argv[2])))" "$START" "$END")
+
+echo "=== V-18 Q3: anchor restart from t = $START s to $ENDTIME s ==="
+
+SOLVER=${SOLVER:-scaleFoam}
+
+run_leg()   # $1 = leg name, $2 = waterInventoryReset, $3 = solver binary
+{
+    local BIN=${3:-$SOLVER}
+    echo ""
+    echo "--- leg $1: waterInventoryReset $2, binary $BIN ---"
+    rm -rf leg_$1
+    mkdir -p leg_$1
+    cp -r $BASE/constant $BASE/system "$BASE/$START" leg_$1/
+    grep -q "^waterInventoryReset" leg_$1/constant/fluid/speciesProperties \
+        && sed -i "s/^waterInventoryReset.*/waterInventoryReset  $2;/" \
+                  leg_$1/constant/fluid/speciesProperties \
+        || echo "waterInventoryReset  $2;" >> leg_$1/constant/fluid/speciesProperties
+    foamDictionary leg_$1/system/controlDict -entry startFrom -set latestTime
+    foamDictionary leg_$1/system/controlDict -entry endTime -set $ENDTIME
+    foamDictionary leg_$1/system/controlDict -entry writeInterval -set $WRITE
+    foamDictionary leg_$1/system/controlDict -entry deltaT -set 0.1
+    foamDictionary leg_$1/system/controlDict -entry chemistryInterval -set 10
+    foamDictionary leg_$1/system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+    ( cd leg_$1 && $BIN > log.scaleFoam 2>&1 ) \
+        || { echo "leg $1 failed"; exit 1; }
+}
+
+run_leg on  true
+run_leg off false
+
+# Two repeats of the same configuration on the binary that carried PhreeqcRM's
+# default rebalance fraction, to measure the anchor family's own run-to-run
+# spread at four threads.  S-05 recorded 1, 4, 8 and 16 threads as identical on
+# this case family, but compared four log-printed maxima at one time and never
+# repeated a run at a fixed thread count.
+if [ -n "$SOLVER_PRE" ]; then
+    run_leg rep_a true "$SOLVER_PRE"
+    run_leg rep_b true "$SOLVER_PRE"
+fi
+
+# Cell centres, for the wall-normal profiles.  Written once, from leg_on.
+( cd leg_on && postProcess -func writeCellCentres -region fluid \
+    -time "$START" > log.writeCellCentres 2>&1 )
+
+python3 post.py | tee q3_results.txt
+python3 plot.py

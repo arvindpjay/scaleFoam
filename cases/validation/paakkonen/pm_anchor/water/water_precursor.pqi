@@ -1,0 +1,89 @@
+# Rebuilt Paakkonen anchor (ADR-094, track M0): the water precursor.
+#
+# Recipe, Paakkonen et al. 2012 section 2.2 and 2015 section 3.2:
+#   50 g CaCl2.2H2O (M = 147.01 g/mol) and 50 g NaHCO3 (M = 84.0084 g/mol)
+#   into 100 dm3 of deionised water, giving
+#     Ca 3.401, Cl 6.802, Na 5.952, total carbonate 5.952 mmol/kgw.
+#
+# Alkalinity is conserved under carbon-dioxide exchange and equals the
+# strong-ion charge excess, 2(3.401) + 5.952 - 6.802 = 5.952 meq/kgw, so the
+# open-air construction fixes Ca, Na, Cl and alkalinity, lets pH follow, and
+# equilibrates with CO2(g) at log P = -3.5 atm at 30 C.
+#
+# Four constructions are computed side by side.  The base, settled by the
+# orchestrator (specification section 10, Q1), holds the MEASURED pH of 8.10
+# and solves the carbonate by charge balance from the recipe's Ca, Na and Cl,
+# which is the construction the test section's own authors used (electroneutrality at
+# the measured pH, 2015 section 3.2).  The closed recipe and the open-air
+# equilibrium are bound legs at 0.18 m/s.
+#
+# Database: chemistry/phreeqc.dat as the solver loads it, four-term Plummer
+# and Busenberg (1982) calcite line (ADR-073).  The standalone reader used to
+# run this input needs two blocks removed; see reader_db.py.
+
+SELECTED_OUTPUT 1
+    -reset          false
+    -high_precision true
+    -pH             true
+    -temperature    true
+    -ionic_strength true
+    -totals         Ca  C(4)  Na  Cl
+    -si             Calcite  Aragonite  CO2(g)
+    -molalities     CO3-2  HCO3-  CO2  CaHCO3+  CaCO3  CaOH+  NaCO3-  NaHCO3
+USER_PUNCH 1
+    -headings   Omega_calcite  Alk_eq_kgw  SolnVol_L  Rho_kg_L  ChargeErr_pct
+    10 PUNCH 10^(SI("Calcite"))
+    20 PUNCH ALK
+    30 PUNCH SOLN_VOL
+    40 PUNCH RHO
+    50 PUNCH PERCENT_ERROR
+END
+
+SOLUTION 1    a: recipe closed to air, pH solved by charge balance
+    temp      30.0
+    units     mmol/kgw
+    pH        8.0  charge
+    Ca        3.40
+    C(4)      5.95 as HCO3
+    Na        5.95
+    Cl        6.80
+END
+
+SOLUTION 2    b: recipe in alkalinity form, before the gas equilibration
+    temp       30.0
+    units      mmol/kgw
+    pH         8.0
+    Ca         3.40
+    Na         5.95
+    Cl         6.80
+    Alkalinity 5.95 as HCO3
+END
+
+USE solution 2
+EQUILIBRIUM_PHASES 1
+    CO2(g)    -3.5   10.0
+SAVE solution 3
+END
+
+USE solution 3
+END
+
+SOLUTION 4    c: pH held at the 2015 calculated 8.16, carbonate by charge balance
+    temp      30.0
+    units     mmol/kgw
+    pH        8.16
+    Ca        3.40
+    C(4)      5.95 charge
+    Na        5.95
+    Cl        6.80
+END
+
+SOLUTION 5    base: measured pH 8.10 held, carbonate by charge balance
+    temp      30.0
+    units     mmol/kgw
+    pH        8.10
+    Ca        3.40
+    C(4)      5.95 charge
+    Na        5.95
+    Cl        6.80
+END

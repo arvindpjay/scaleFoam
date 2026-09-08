@@ -1,0 +1,27 @@
+=== V-21d: deposit ledger under a fractional rate factor ===
+    branch binary: /home/andam/scaleFoam-wt/bin-soc/scaleFoam
+    reference binary: /home/andam/scaleFoam-wt/bin-master/scaleFoam
+
+--- running work_off ---
+
+--- running work_soc ---
+
+--- running work_ref ---
+
+=== V-21d: deposit ledger under a fractional rate factor ===
+
+[PASS] the anchor case is untouched when the closure is not asked for
+       224 field files compared by SHA-256, 0 differ, 0 missing, 0 extra
+[PASS] the deposit ledger closes: thickness equals deposited minus removed
+       worst relative residual |delta - (deposited - removed)|/deposited = 0.000e+00 over 7 written times (worst at t = None s)
+[FAIL] calciteMoles and precipitationRate stay consistent under a fractional factor
+       scaleDeposited/calciteMoles over 603 wall-cell writes has mean 4.747218694e-10 m4/mol and a full spread of 1.287e+00 of that mean; the ratio is the geometric constant dy*V_m, so a constant value is the statement that every discarded increment was subtracted from both sides in step
+[PASS] the species inventory trace is finite and settles
+       1800 rows to t = 1805 s, all finite; the largest relative change of any species inventory over the last tenth of the run is 3.605e-07; the settled inventory differs from the closure-off run by 8.238e-08 relative, which is the deposit the closure held back while the faces were covering
+
+=== summary ===
+  PASS  the anchor case is untouched when the closure is not asked for
+  PASS  the deposit ledger closes: thickness equals deposited minus removed
+  FAIL  calciteMoles and precipitationRate stay consistent under a fractional factor
+  PASS  the species inventory trace is finite and settles
+  3/4 passed

@@ -1,0 +1,11 @@
+calciteIntegral
+{
+    type            volFieldValue;
+    libs            (fieldFunctionObjects);
+    fields          (calciteMoles);
+    operation       volIntegrate;
+    regionType      all;
+    writeFields     false;
+    writeToFile     true;
+    log             true;
+}

@@ -9,6 +9,8 @@ Option 3: Start at t = 100 s — skip transient entirely
 Saves: w04_twall_option1.png, w04_twall_option2.png, w04_twall_option3.png
 """
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from pathlib import Path
@@ -40,7 +42,14 @@ def parse_log_data(logfile):
             times.append(current_time)
             T_maxs.append(fluid_Tmax)
             delta_maxs.append(delta)
-    return np.array(times), np.array(T_maxs), np.array(delta_maxs)
+    # Both sides of the interface print the scale-resistance line since the
+    # A-12 correction gave the solid side the deposit, so one time can carry two
+    # records.  Keep one per time.
+    times = np.array(times); T_maxs = np.array(T_maxs); delta_maxs = np.array(delta_maxs)
+    if times.size:
+        _, keep = np.unique(times, return_index=True)
+        times, T_maxs, delta_maxs = times[keep], T_maxs[keep], delta_maxs[keep]
+    return times, T_maxs, delta_maxs
 
 logfile = CASE_DIR / 'log.scaleFoam.phase2'
 times, T_maxs, delta_maxs = parse_log_data(logfile)
@@ -82,6 +91,7 @@ ax.set_xlabel('Time [h]')
 ax.set_title('Option 1: Annotated step')
 fig1.tight_layout()
 fig1.savefig(CASE_DIR / 'w04_twall_option1.png', dpi=150, bbox_inches='tight')
+fig1.savefig(CASE_DIR / 'w04_twall_option1.pdf', dpi=150, bbox_inches='tight')
 print('Saved: w04_twall_option1.png')
 
 # =============================================================================
@@ -142,6 +152,7 @@ fig2.suptitle('Option 2: Broken x-axis — startup detail (left) + full 24 h (ri
               fontsize=11)
 fig2.tight_layout()
 fig2.savefig(CASE_DIR / 'w04_twall_option2.png', dpi=150, bbox_inches='tight')
+fig2.savefig(CASE_DIR / 'w04_twall_option2.pdf', dpi=150, bbox_inches='tight')
 print('Saved: w04_twall_option2.png')
 
 # =============================================================================
@@ -157,6 +168,7 @@ ax.text(0.02, 0.08, 'Thermal startup transient (< 100 s) omitted',
         transform=ax.transAxes, fontsize=8, color='gray', style='italic')
 fig3.tight_layout()
 fig3.savefig(CASE_DIR / 'w04_twall_option3.png', dpi=150, bbox_inches='tight')
+fig3.savefig(CASE_DIR / 'w04_twall_option3.pdf', dpi=150, bbox_inches='tight')
 print('Saved: w04_twall_option3.png')
 
 plt.close('all')

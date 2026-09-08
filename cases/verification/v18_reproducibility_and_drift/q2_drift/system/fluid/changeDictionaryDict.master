@@ -1,0 +1,131 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+U
+{
+    internalField   uniform (0 0 0);
+    boundaryField
+    {
+        inlet             { type noSlip; }
+        outlet            { type noSlip; }
+        top               { type noSlip; }
+        "fluid_to_solid"  { type noSlip; }
+        frontAndBack      { type empty; }
+    }
+}
+
+// The wall temperature is IMPOSED, not computed.  exprFixedValue on the fluid
+// side of the interface makes T_w(x) exactly the linear ramp below, so no
+// axial conduction in the heater and no coupling through the deposit can move
+// it.  The heater region is still present and still solved -- the interface
+// must be a mapped patch for the chemistry zone to find it -- but it is
+// downstream of the fluid thermally, not upstream.
+//
+//     T_w(x) = TW0 + TWG x   [K],  x in m
+//
+// The top of the water layer is a fixed-temperature sink, so the fluid is a
+// pure conduction resistance and the wall-cell temperature the chemistry sees
+// follows from T_w(x) and the top temperature alone.
+
+T
+{
+    internalField   uniform TWALL;
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type fixedValue; value uniform TWALL; }
+        "fluid_to_solid"
+        {
+            type            fixedValue;
+            value           uniform TWALL;
+            
+        }
+        frontAndBack      { type empty; }
+    }
+}
+
+p_rgh
+{
+    internalField   uniform 1e5;
+    boundaryField
+    {
+        inlet             { type fixedFluxPressure; value uniform 1e5; }
+        outlet            { type fixedFluxPressure; value uniform 1e5; }
+        top               { type fixedFluxPressure; value uniform 1e5; }
+        "fluid_to_solid"  { type fixedFluxPressure; value uniform 1e5; }
+        frontAndBack      { type empty; }
+    }
+}
+
+p
+{
+    internalField   uniform 1e5;
+    boundaryField
+    {
+        inlet             { type calculated; value uniform 1e5; }
+        outlet            { type calculated; value uniform 1e5; }
+        top               { type calculated; value uniform 1e5; }
+        "fluid_to_solid"  { type calculated; value uniform 1e5; }
+        frontAndBack      { type empty; }
+    }
+}
+
+// Calcium is held at the top of the layer, making it a reservoir of known
+// strength: the steady diffusive supply is D c / H = 2.4e-5 mol/m2/s, which is
+// 58 times the demand of the manufactured rate law.  Depletion is therefore
+// not a control on the growth, which is the point.
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type fixedValue; value uniform CA_IN; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+C_C4
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type fixedValue; value uniform C4_IN; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+C_Na
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type fixedValue; value uniform NA_IN; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+C_Cl
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type fixedValue; value uniform CL_IN; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+
+// ************************************************************************* //

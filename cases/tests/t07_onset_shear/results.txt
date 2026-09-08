@@ -1,0 +1,20 @@
+test                   quantity                                       value                      expected             tol      verdict
+G1 a1_p0               fields byte-identical to a0_ref                154 of 154                 all                  byte     PASS
+G1 a2_matched          largest relative field difference against a0_r 1.205e-09                  0                    1e-8     PASS
+G2 b_v005              wall shear against mu U_lid / H                0.01999999998 to 0.0200000 0.02 Pa              1e-6     PASS
+G2 b_v005              t_ind factor the gate applied                  0.999999998795 to 1.000000 1                    1e-9     FAIL
+G2 b_v005              stored inductionTime on the wall row           999999.998795 to 1000000.0 1000000 s            1e-9     FAIL
+G2 b_v010_p1           wall shear against mu U_lid / H                0.03999999996 to 0.0400000 0.04 Pa              1e-6     PASS
+G2 b_v010_p1           t_ind factor the gate applied                  1.99999999824 to 2.0000000 2                    1e-9     FAIL
+G2 b_v010_p1           stored inductionTime on the wall row           1999999.99824 to 2000000.0 2000000 s            1e-9     FAIL
+G2 b_v010_p2           wall shear against mu U_lid / H                0.03999999996 to 0.0400000 0.04 Pa              1e-6     PASS
+G2 b_v010_p2           t_ind factor the gate applied                  3.99999999297 to 4.0000000 4                    1e-9     FAIL
+G2 b_v010_p2           stored inductionTime on the wall row           3999999.99297 to 4000000.0 4000000 s            1e-9     FAIL
+G3 c_frozen            fields byte-identical to b_v010_p1             154 of 154                 all                  byte     PASS
+G4 d_macro             largest relative field difference against d_ma 1.639e-02                  0                    1e-6     FAIL
+G4 d_macro             first macro-step dtFoul                        40 s                       40 s                 1e-6     PASS
+guard g1_tauref_missing aborts                                         message found, abort yes   message found, abort exact    PASS
+guard g2_gate_off      aborts                                         message found, abort yes   message found, abort exact    PASS
+guard g3_negative_exponent warns and continues                            message found, abort no    message found, abort exact    PASS
+
+10 of 17 graded checks pass

@@ -1,0 +1,107 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+# =============================================================================
+# V-21f: the mass that does not attach, and the balance that has to close.
+#
+# THE QUESTION.  With a sticking fraction below one the reaction still happens
+# and the ions still leave solution, but only part of the product anchors to
+# the wall.  The rest is carried away as suspended solid.  Three things then
+# have to hold, and the case measures all three.
+#
+#   the balance closes        solution loss = on the wall + in suspension +
+#                             left the domain, in moles, at every step.  A
+#                             residual is mass created or destroyed.
+#
+#   transport loses nothing   what the wall handed to the flow equals what is
+#                             still in the domain plus what has gone out of it.
+#
+#   the calibration survives  the anchor was fitted on measured deposit mass,
+#                             so the fitted A_r is the product of the gross
+#                             rate and the mean sticking.  Rescaling A_r by
+#                             1/p_a should leave the wall mass alone in the
+#                             mean and put the whole difference in the outlet
+#                             flux.
+#
+#   nothing else moves        p_a = 1 with no spread has to reproduce the run
+#                             without the closure, field for field.
+#
+# THE CASE.  The Paakkonen anchor short run with a prescribed induction time,
+# in three passes: without the closure, with the closure at p_a = 1, and with
+# p_a = 0.5, a spread of 0.3 and A_r doubled.
+#
+# Spec: the stochastic-onset specification section 2.9
+# =============================================================================
+
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+ANCHOR=../../../validation/paakkonen/ks_regression
+SOC_BIN_DIR=${SOC_BIN_DIR:-$FOAM_USER_APPBIN}
+CHEMDB=$(cd ../../../../chemistry && pwd)/phreeqc.dat
+
+TUNIF=60.0
+ENDT=305
+SEED=20260904
+PA=0.5
+SIGMA=0.3
+AR1=5.9721e14
+
+if [ ! -d "$ANCHOR" ]; then echo "anchor case not found at $ANCHOR"; exit 1; fi
+
+AR2=$(python3 -c "print(f'{$AR1/$PA:.6e}')")
+
+echo "=== V-21f: suspended solid and the closed species balance ==="
+echo "    branch binary: $SOC_BIN_DIR/scaleFoam"
+echo "    p_a = $PA, attachmentSigma = $SIGMA, A_r rescaled $AR1 -> $AR2"
+
+make_work()   # $1 = tag, $2 = A_r, $3 = closure block
+{
+    rm -rf "work_$1"
+    cp -r "$ANCHOR" "work_$1"
+    ( cd "work_$1" && ./Allclean > /dev/null 2>&1 )
+    rm -f "work_$1"/allrun.out "work_$1"/conservationCheck_fluid.dat
+    sed -i "s|\.\./\.\./\.\./\.\./chemistry/phreeqc.dat|$CHEMDB|" \
+        "work_$1/Allrun"
+    sed -i "s/^ENDTIME=.*/ENDTIME=$ENDT/" "work_$1/Allrun"
+    sed -i "s/^AR=.*/AR=$2/" "work_$1/Allrun"
+
+    {
+        echo ""
+        echo "// --- Induction gate and the sticking fraction ---------------"
+        echo "// Spec: the stochastic-onset specification section 2.9"
+        echo "inductionGate           true;"
+        echo "inductionTimeUniform    $TUNIF;"
+        printf '%s\n' "$3"
+    } >> "work_$1/speciesProperties.base"
+
+    echo ""
+    echo "--- running work_$1 with A_r $2 ---"
+    ( cd "work_$1" && PATH="$SOC_BIN_DIR:$PATH" ./Allrun > allrun.out 2>&1 )
+    if [ $? -ne 0 ]; then
+        echo "work_$1 failed; see work_$1/allrun.out"; exit 1
+    fi
+}
+
+# The control: the gate alone, with none of the closure asked for.
+make_work off "$AR1" "// stochasticOnset absent"
+
+# The deterministic limit: the closure on with a sticking fraction of one and
+# no spread, which has to land on the control field for field.
+make_work pa1 "$AR1" "stochasticOnset         true;
+onsetSpread             0;
+onsetSeed               $SEED;
+coverageTime            0;
+attachmentProbability   1;
+attachmentSigma         0;"
+
+# The working setting: half the product sticks, with a spread, and A_r is
+# doubled so that the wall sees the calibrated rate in the mean.
+make_work pa05 "$AR2" "stochasticOnset         true;
+onsetSpread             0;
+onsetSeed               $SEED;
+coverageTime            0;
+attachmentProbability   $PA;
+attachmentSigma         $SIGMA;"
+
+echo ""
+python3 post.py "$PA" "$SIGMA" | tee v21f_results.txt

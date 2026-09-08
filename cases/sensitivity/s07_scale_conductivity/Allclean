@@ -4,4 +4,4 @@ cd "${0%/*}" || exit 1
 
 rm -rf 0 [1-9]* 5.phase1 processor* constant/polyMesh constant/fluid constant/solid
 rm -rf constant/phreeqc.dat constant/w03_fouling.pqi constant/regionProperties constant/g
-rm -rf results log.* s07_scale_conductivity.png
+rm -rf results log.* s07_scale_conductivity.png s07_scale_conductivity.pdf

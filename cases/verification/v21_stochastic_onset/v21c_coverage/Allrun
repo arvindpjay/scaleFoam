@@ -1,0 +1,141 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+# =============================================================================
+# V-21c: the coverage fraction, in the arithmetic and in the solver.
+#
+# THE QUESTION.  After a face nucleates, the fraction of it that is covered by
+# deposit rises by the Avrami form, and the fraction of the chemistry step's
+# precipitation the face keeps is the AVERAGE of that fraction over the step.
+# The average has a closed form for the two-dimensional case; if the closed
+# form were wrong, or if the solver evaluated the coverage on the wrong clock,
+# the deposit would be laid down at the wrong rate during the whole rise and
+# nothing else in the model would show it.
+#
+# TWO CHECKS, on the same arithmetic from two sides.
+#
+#   1. A unit binary that includes the SHIPPED header and compares the closed
+#      form and its step average against composite Simpson quadrature of the
+#      definition, checks the exactness of the deterministic limits, and
+#      checks that the threshold draw has unit mean and is reproducible by
+#      seed.  It writes t_coverage_reference.csv.
+#   2. A solver run with a coverage time set, in which the coverage field the
+#      solver wrote is compared, at every written time, against the Avrami
+#      form evaluated from the nucleation time the solver wrote for the same
+#      face.  post.py also re-derives the closed form independently and checks
+#      the CSV from the unit binary against its own quadrature.
+#
+# The case is V-15's stagnant layer with the induction law bypassed, so the
+# onset times are a clean draw and the only thing under test is the coverage.
+#
+# Spec: the stochastic-onset specification sections 2.2, 2.3 and 6
+# =============================================================================
+
+V15=../../v15_induction_front
+
+NX=40
+NY=20
+HF=0.001
+TW0=363.15
+TWG=-750.0
+TTOP=320.0
+
+TUNIF=100.0              # prescribed t_ind [s]
+TAUC=200.0               # coverage time [s]
+MCOV=2                   # Avrami exponent: point nuclei in two dimensions
+ENDT=1200
+WRITEI=100
+SEED=20260904
+
+AV=$(python3 -c "print(f'{$NY/$HF:.6f}')")
+CD=$(python3 -c "print(f'{0.9*$HF/$NY:.12e}')")
+
+echo "=== V-21c: coverage closed form and its use in the solver ==="
+echo ""
+echo "--- part 1: the arithmetic, against quadrature ---"
+make -s clean > /dev/null 2>&1
+make -s || { echo "unit binary failed to build"; exit 1; }
+./t_coverage | tee v21c_unit.txt
+UNIT_RC=${PIPESTATUS[0]}
+
+echo ""
+echo "--- part 2: the solver, t_ind = $TUNIF s, tau_c = $TAUC s ---"
+
+if [ ! -d "$V15" ]; then echo "V-15 case not found at $V15"; exit 1; fi
+
+rm -rf system constant.orig 0.orig foamio.py *.pqi
+cp -r "$V15/system" .
+cp -r "$V15/constant.orig" .
+cp -r "$V15/0.orig" .
+cp "$V15/foamio.py" .
+cp "$V15"/v15_induction_front.pqi ./v21c_coverage.pqi
+
+sed -i "s/v15_induction_front.pqi/v21c_coverage.pqi/" \
+    constant.orig/fluid/speciesProperties
+
+cat >> constant.orig/fluid/speciesProperties <<EOF
+
+// --- Stochastic onset and coverage closure ----------------------------------
+// Spec: the stochastic-onset specification
+stochasticOnset     INDGATE_VALUE;
+onsetSpread         1;
+onsetSeed           $SEED;
+siteQualitySigma    0;
+coverageTime        $TAUC;
+coverageExponent    $MCOV;
+neighbourSeeding    0;
+EOF
+
+sed -e "s/^startFrom .*/startFrom       startTime;/" \
+    -e "s/^endTime .*/endTime         $ENDT;/" \
+    -e "s/^writeInterval .*/writeInterval   $WRITEI;/" \
+    system/controlDict.master > system/controlDict
+cleanCase > /dev/null 2>&1
+rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion 0
+mkdir -p constant
+cp "$V15/constant/regionProperties" constant/
+cp "$V15/constant/g" constant/
+blockMesh > log.blockMesh 2>&1 || { echo "blockMesh failed"; exit 1; }
+topoSet > log.topoSet 2>&1
+restore0Dir > /dev/null 2>&1
+splitMeshRegions -cellZones -overwrite > log.splitMeshRegions 2>&1 \
+    || { echo "splitMeshRegions failed"; exit 1; }
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,cellToRegion} 0/fluid/cellToRegion
+
+CA=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Ca)
+C4=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_C4)
+NAv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Na)
+CLv=$(sed -n 's/.*internalField *uniform *\([-0-9.eE+]*\);.*/\1/p' 0.orig/C_Cl)
+sed -e "s/CA_IN/$CA/" -e "s/C4_IN/$C4/" -e "s/NA_IN/$NAv/" -e "s/CL_IN/$CLv/" \
+    -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" -e "s/TTOP/$TTOP/" \
+    system/fluid/changeDictionaryDict.master > system/fluid/changeDictionaryDict
+changeDictionary -region fluid > log.cd.fluid 2>&1
+sed -e "s/TW0/$TW0/" -e "s/TWG/$TWG/" \
+    system/solid/changeDictionaryDict.master > system/solid/changeDictionaryDict
+changeDictionary -region solid > log.cd.solid 2>&1
+cp ../../../../chemistry/phreeqc.dat constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties      constant/fluid/
+cp constant.orig/solid/thermophysicalProperties  constant/solid/
+postProcess -func writeCellCentres -region fluid -time 0 > log.wcc 2>&1
+
+sed -e "s/AR_VALUE/1.366/" -e "s/AV_VALUE/$AV/" -e "s/FORMULA_VALUE/1.0e-8/" \
+    v21c_coverage.pqi > constant/v21c_coverage.pqi
+sed -e "s/CDEPTH_VALUE/$CD/" -e "s/INDGATE_VALUE/true/" \
+    -e "s/INDA_VALUE/1.053188/" -e "s/INDB_VALUE/5.729808e8/" \
+    -e "s/INDUNIF_VALUE/$TUNIF/" \
+    constant.orig/fluid/speciesProperties > constant/fluid/speciesProperties
+
+for d in $(find . -maxdepth 1 -type d -regextype posix-extended \
+                -regex '\./[0-9]+(\.[0-9]+)?' -printf '%f\n'); do
+    [ "$d" = "0" ] || rm -rf "$d"
+done
+scaleFoam > log.scaleFoam 2>&1 || { echo "solver run failed"; exit 1; }
+
+echo ""
+python3 post.py "$TAUC" "$MCOV" | tee v21c_results.txt
+POST_RC=${PIPESTATUS[0]}
+
+exit $(( UNIT_RC + POST_RC ))

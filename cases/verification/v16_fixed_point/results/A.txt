@@ -1,0 +1,38 @@
+V-16 leg A:  T* = 345.0 K   n = 2   A_r = 3e+05 mol/(m2 s)
+  network   R_s = 1.226994e-04  R_f = 1.623027e-03  R_fc = 1.602739e-03 m2 K/W
+            G = 34.9145 um   P_c = 1.282191535e-03 K m   P_d = 1.298421808e-03 K m
+            T_c(0) = 356.7237 K   T_d(0) = 357.1886 K   T_b = 320.0 K
+  existence condition  T_b < T* < T_c(0):  320.0 < 345.0 < 356.72  ->  HOLDS, a plateau exists
+  x_inf = P_c/(T* - T_b) - G = 16.373128 um   (kinetics-free: A_r, E_a and n cancel)
+  C in dx/dt = C (x_inf - x)^n : 2.166414e+01
+
+  1. the quadrature t(x_f) against the integrated trajectory, at x_f = 14.735816 um
+     quadrature 19024.418750348 s, DOP853 19024.418750378 s, 1.570e-12 relative   -> PASS
+
+  2. trajectory against the closed form
+        t (s)      x_f sim (um)   x_f closed (um)   |dx|/x_ref
+         20000      14.797383        14.796860      0.0032 %
+         40000      15.468155        15.467953      0.0012 %
+         60000      15.732779        15.732668      0.0007 %
+         80000      15.876140        15.876069      0.0004 %
+        100000      15.966465        15.966415      0.0003 %
+        120000      16.028733        16.028696      0.0002 %
+        140000      16.074317        16.074289      0.0002 %
+        160000      16.109160        16.109137      0.0001 %
+        180000      16.136673        16.136655      0.0001 %
+     max = 0.0032 %   -> PASS (<= 1 %)
+
+  3. the plateau
+     x_f at t = 199800 s : 16.158756 um = 98.6907 % of x_inf   -> PASS (2 %)
+     x_inf fitted from the run alone : 16.370107 um, +0.0185 % from the closed form   -> PASS (2 %)
+
+  4. the approach law   (1/(x_inf - x_f) against t)
+     fitted rate constant 2.209568e+01, predicted 2.166414e+01, ratio 1.01992   -> PASS (5 %)
+     R^2 = 0.99999734   -> PASS (> 0.999)
+     local log-log slope over the last half decade: -0.9146, predicted -1.0   -> PASS (+/- 0.1)
+
+  7. the deposit temperature drop at the interface
+     T_metalFace - T_fluidFace at the last write: 12.643517 K
+     q'' x_f / kappaScale                       : 12.643521 K   ratio 1.000000   -> PASS (5 %)
+     flux through the water: 16092.77 -> 15670.54 W/m2
+

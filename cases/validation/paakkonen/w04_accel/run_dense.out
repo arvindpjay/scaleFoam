@@ -1,0 +1,44 @@
+=== W-04: Paakkonen CHT with thermal feedback ===
+scaleResistanceCoupledMixed BC, A_r=1.366
+deposit basis: eps = 0.0, kappa_s = 2.19, kappa_w = 0.66
+               kappa_eff = 2.19 W/(m K), thickness basis V_m/(1-eps)
+
+Running blockMesh on /home/andam/scaleFoam-wt/b02-porosity-basis/cases/validation/paakkonen/_b02_w04_dense
+Running topoSet on /home/andam/scaleFoam-wt/b02-porosity-basis/cases/validation/paakkonen/_b02_w04_dense
+Restore 0/ from 0.orig/
+Running splitMeshRegions on /home/andam/scaleFoam-wt/b02-porosity-basis/cases/validation/paakkonen/_b02_w04_dense
+Running changeDictionary on /home/andam/scaleFoam-wt/b02-porosity-basis/cases/validation/paakkonen/_b02_w04_dense
+Running changeDictionary on /home/andam/scaleFoam-wt/b02-porosity-basis/cases/validation/paakkonen/_b02_w04_dense
+kappaScale      2.19;
+
+=== Phase 1: Flow development (0 to 5 s, dt=0.005) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+
+=== Phase 2: Frozen flow + chemistryLayers 5 (5 to 86405 s, dt=0.1, N=10) ===
+endTime         86405;
+deltaT          0.1;
+writeInterval   21600;
+startFrom       latestTime;
+chemistryInterval 10;
+purgeWrite      0;
+frozenFlow      true;
+chemistryLayers = 5 (set in speciesProperties)
+A_r = 1.366 (recalibrated)
+
+Phase 2 complete.
+Wall-clock time: 307 seconds
+
+=== Production Summary ===
+Timesteps: 7751
+Wall-clock: 307 s
+Time/step: .039 s
+  Chemistry zone: 500/8000 cells (5 layers, 6.25 %, wall-normal BFS)
+
+=== W-04 CHT run complete ===

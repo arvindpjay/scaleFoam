@@ -1,0 +1,34 @@
+=== w03t_matched_window: A_r = 1.366, locked transport, 5000s ===
+
+Running blockMesh on <control run directory>
+Running topoSet on <control run directory>
+Restore 0/ from 0.orig/
+Running splitMeshRegions on <control run directory>
+Running changeDictionary on <control run directory>
+Running changeDictionary on <control run directory>
+cp: cannot stat '../../../../chemistry/phreeqc.dat': No such file or directory
+
+=== Phase 1: flow development (0 to 5 s) ===
+endTime         5;
+deltaT          0.005;
+writeInterval   5;
+startFrom       startTime;
+chemistryInterval 1;
+purgeWrite      0;
+frozenFlow      false;
+Phase 1 complete.
+
+=== Phase 2: 5 to 5000 s, frozenFlow, dt=0.1, N=10, write every 250s ===
+endTime         5000;
+deltaT          0.1;
+writeInterval   250;
+startFrom       latestTime;
+chemistryInterval 10;
+purgeWrite      0;
+frozenFlow      true;
+Phase 2 complete. Wall clock: 2127 s
+
+Snapshots written:
+0 0.orig 5 255 505 755 1005 1255 1505 1755 2005 2255 2505 2755 3005 3255 3505 3755 4005 4255 4505 4755 
+
+Next: python3 post_matched_window.py

@@ -1,0 +1,13 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# Rebuilt Paakkonen anchor (track M0): inlet-profile precursor oneside_l3_v200
+#   channel height 19.0 mm, top boundary wall
+#   bulk velocity 0.2 m/s, inlet k 1.500000e-04, omega 10.647943
+#   Re on the test section's Dh = 30 mm: 7470
+
+./Allclean > /dev/null 2>&1
+runApplication blockMesh
+runApplication simpleFoam
+runApplication -s cellCentres postProcess -func writeCellCentres -latestTime

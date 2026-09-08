@@ -1,0 +1,185 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+# ============================================================
+# T-06: the deposit macro-step.
+#
+# One coarse conjugate case (20 axial cells, the anchor family's wall-normal
+# grading kept so that the first cell, the reactive depth and the surface-area
+# density are the ones every calibrated number was measured on) is developed
+# once and then run four ways:
+#
+#   off_master  acceleration disabled, the build of this worktree before any
+#               change to it
+#   off_accel   acceleration disabled, the current build
+#   unaccel     acceleration disabled, the full window, the reference history
+#   accel       acceleration enabled over the same window
+#
+# and four graded checks are made by check_macrostep.py:
+#
+#   G1  off_master and off_accel are byte-identical
+#   G2  the deposit ledger closes, globally and on the worst face
+#   G3  the wall-row calcium at each landing is within 0.5 % of the
+#       unaccelerated value at the same fouling time
+#   G4  the thermal resistance a macro-step adds equals
+#       (V_m/(1-eps)) * n_dot * dt_foul / kappa_eff
+#
+# Binaries are taken from the environment: ACCEL_BIN and MASTER_BIN.  Both
+# default to this worktree's own bin, which is where build-pm-accel.sh puts
+# the current build and where the pre-change build is kept as scaleFoam.master.
+# ============================================================
+
+# RunFunctions references unset variables, so no set -u here.
+
+# The shared construction guards: setFields checked rather than trusted, and
+# every stage at least one write interval long.  cases/scripts/caseGuards.sh
+# carries both, and the two traps they close are recorded in the README.
+. "${0%/*}/../../scripts/caseGuards.sh"
+
+BINDIR=${BINDIR:-/home/andam/scaleFoam-wt/bin-pm-accel}
+ACCEL_BIN=${ACCEL_BIN:-$BINDIR/scaleFoam}
+MASTER_BIN=${MASTER_BIN:-$BINDIR/scaleFoam.master}
+
+for b in "$ACCEL_BIN" "$MASTER_BIN"; do
+    if [ ! -x "$b" ]; then
+        echo "T-06: missing binary $b"
+        exit 1
+    fi
+done
+
+DEV_END=5           # flow and heat development, shared by every leg
+PROD_START=45       # the fouling clock starts here in the accelerated leg
+PROD_END=405        # the end of the compared window
+LAND=40             # macro-step landing interval, and the reference's writes
+
+# ------------------------------------------------------------------
+# 1. warmup: mesh, dictionaries, and the development phase, run once
+# ------------------------------------------------------------------
+rm -rf warmup off_master off_accel unaccel accel
+cp -r base warmup
+cd warmup || exit 1
+
+runApplication blockMesh
+runApplication topoSet
+restore0Dir
+runApplication splitMeshRegions -cellZones -overwrite
+
+rm -f 0/solid/{U,p_rgh,C_Ca,C_C4,C_Na,C_Cl,C_Hex,C_Oex,k,omega,nut,cellToRegion,scaleThickness}
+rm -f 0/fluid/cellToRegion
+
+cp constant.orig/regionProperties constant/
+cp constant.orig/g constant/
+cp constant.orig/fluid/thermophysicalProperties constant/fluid/
+cp constant.orig/fluid/turbulenceProperties constant/fluid/
+cp constant.orig/solid/thermophysicalProperties constant/solid/
+cp ../../../../chemistry/phreeqc.dat constant/
+cp w03_fouling.pqi constant/w03_fouling.pqi
+
+# Two threads: this case has 100 chemistry cells, a twentieth of the anchor's,
+# and the machine is shared.
+sed "s/^phreeqcThreads.*/phreeqcThreads      2;/" speciesProperties.base \
+    > constant/fluid/speciesProperties
+echo "" >> constant/fluid/speciesProperties
+echo "temperatureDependentD       true;" >> constant/fluid/speciesProperties
+
+runApplication -s fluid changeDictionary -region fluid
+runApplication -s solid changeDictionary -region solid
+
+sfg_stage_window development 0 $DEV_END $DEV_END
+foamDictionary system/controlDict -entry endTime -set $DEV_END
+foamDictionary system/controlDict -entry deltaT -set 0.005
+foamDictionary system/controlDict -entry writeInterval -set $DEV_END
+foamDictionary system/controlDict -entry startFrom -set startTime
+foamDictionary system/controlDict -entry splittingMethod -set SNIA
+foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set false
+
+echo "=== T-06 development, 0 to $DEV_END s ==="
+stdbuf -oL -eL "$ACCEL_BIN" > log.scaleFoam.dev 2>&1 || {
+    echo "T-06: development phase failed, see warmup/log.scaleFoam.dev"; exit 1; }
+
+# Cell centres, so that the checker can find the wall row geometrically rather
+# than by trusting a cell ordering.
+postProcess -region fluid -func writeCellCentres -latestTime \
+    > log.writeCellCentres 2>&1
+cd ..
+
+# ------------------------------------------------------------------
+# 2. the four legs
+# ------------------------------------------------------------------
+run_leg()
+{
+    LEG=$1; BIN=$2; END=$3; ACCEL=$4
+    cp -r warmup "$LEG"
+    cd "$LEG" || exit 1
+    rm -f log.scaleFoam.dev
+
+    foamDictionary system/controlDict -entry endTime -set "$END"
+    foamDictionary system/controlDict -entry deltaT -set 0.1
+    foamDictionary system/controlDict -entry startFrom -set latestTime
+    foamDictionary system/controlDict -entry splittingMethod -set Strang
+    foamDictionary system/controlDict -entry chemistryInterval -set 1
+    foamDictionary system/fluid/fvSolution -entry PIMPLE/frozenFlow -set true
+
+    if [ "$ACCEL" = "on" ]; then
+        # An accelerated leg writes on the FOULING write grid, so that is the
+        # window the guard is applied to: the macro-step lands at
+        # writeOffset + n*writeInterval on the fouling clock.
+        sfg_stage_window "$LEG (fouling clock)" "$PROD_START" "$END" "$LAND"
+        # only the macro-step write grid writes, and it lands on exactly the
+        # times the unaccelerated leg writes at
+        foamDictionary system/controlDict -entry writeInterval -set 1000000
+        cat >> system/controlDict << EOF
+
+foulingAcceleration
+{
+    enabled                 true;
+    startTime               $PROD_START;
+    maxDeltaT               $LAND;
+    maxDeltaScale           5e-06;
+    deltaRef                1e-06;
+    equilibrationSteps      200;
+    equilibrationTime       20;
+    equilibrationTolerance  0;
+    writeInterval           $LAND;
+    writeOffset             $DEV_END;
+    reportInterval          1;
+    kappaScale              5.0885714;
+    // The substrate guard is judged against this tolerance.  This leg starts
+    // its fouling clock at 45 s, and at that moment the interface heat flux
+    // is still about 4e-04 short of its steady value and moving by about
+    // 1e-03 over fifty flow steps: the 2 mm plate's own thermal transient is
+    // over in about a second, and what is still converging is the water-side
+    // field above it, which reaches 1e-04 at about 85 s.  The leg is kept at
+    // 45 s because its unaccelerated twin starts there too and the two are
+    // compared landing by landing; the case measures the macro-step's
+    // arithmetic rather than a thermal history.  The tolerance is declared
+    // here so that the guard reports the drift and passes, rather than being
+    // switched off.  Measured drift at entry: 9.61e-04.
+    settleTolerance         2e-3;
+}
+EOF
+    else
+        sfg_stage_window "$LEG" "$DEV_END" "$END" "$LAND"
+        foamDictionary system/controlDict -entry writeInterval -set "$LAND"
+    fi
+
+    echo "=== T-06 leg $LEG, to $END s, acceleration $ACCEL ==="
+    START=$(date +%s)
+    stdbuf -oL -eL "$BIN" > log.scaleFoam 2>&1
+    RC=$?
+    echo "$(( $(date +%s) - START ))" > wallclock.txt
+    cd ..
+    return $RC
+}
+
+run_leg off_master "$MASTER_BIN" 45  off || { echo "T-06: off_master failed"; exit 1; }
+run_leg off_accel  "$ACCEL_BIN"  45  off || { echo "T-06: off_accel failed"; exit 1; }
+run_leg unaccel    "$ACCEL_BIN"  $PROD_END off || { echo "T-06: unaccel failed"; exit 1; }
+run_leg accel      "$ACCEL_BIN"  $PROD_END on  || { echo "T-06: accel failed"; exit 1; }
+
+# ------------------------------------------------------------------
+# 3. the graded checks
+# ------------------------------------------------------------------
+python3 check_macrostep.py
+exit $?

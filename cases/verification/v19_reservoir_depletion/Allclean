@@ -1,0 +1,16 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf constant/fluid constant/solid constant/polyMesh constant/cellToRegion
+rm -rf 0 seed __pycache__
+rm -f constant/phreeqc.dat constant/v19_reservoir_depletion.pqi
+rm -f constant/fluid/speciesProperties system/controlDict
+rm -f log.* conservationCheck_fluid.dat
+
+# The pass directories are emptied of their time directories and logs, but
+# pass_*/conservationCheck_fluid.dat is KEPT: it is tracked, and every number
+# in README.md is quoted from it.  Allrun overwrites those files.
+rm -rf pass_P/[0-9]* pass_D/[0-9]* pass_M/[0-9]*
+rm -f pass_P/log.* pass_D/log.* pass_M/log.*

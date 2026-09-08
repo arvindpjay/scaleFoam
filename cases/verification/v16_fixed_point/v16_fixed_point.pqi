@@ -1,0 +1,91 @@
+# V-16: the constant wall temperature fixed point.
+#
+# The rate law here is COMPOSITION INDEPENDENT, as V-14's is, but it keeps a
+# driving force.  V-14 deletes the saturation term altogether and with it the
+# fixed point; V-16 manufactures the saturation ratio as a known function of
+# temperature alone,
+#
+#     Omega_m(T) = 1 + b (T - T*),    b = PARM(5) [1/K],  T* = PARM(6) [K]
+#
+# so that Omega_m = 1 exactly at T = T*, and
+#
+#     dx_f/dt = V_m A_r exp(-Ea/(R T_c)) ( b (T_c - T*) )^n     for T_c > T*
+#
+# with T_c the temperature the solver hands the rate law.  Transport, the
+# calcium budget and the thermodynamic database play no part, so the reference
+# is the exact quadrature
+#
+#     t(x_f) = int_0^{x_f} ds / [ V_m A_r exp(-Ea/(R T_c(s))) (b (T_c(s)-T*))^n ]
+#
+# with T_c(s) = T_b + P_c / (G + s) from the series network of the case.
+#
+# Three legs share this file:
+#   A  T* = 345 K, n = 2, A_r = 3e5   plateau at 16.373 um, hyperbolic approach
+#   B  T* = 345 K, n = 1, A_r = 3e5   same plateau, exponential approach
+#   C  T* = 310 K, n = 2, A_r = 2e3   T* below T_b: no plateau, rate falls to a
+#                                     finite floor and growth continues
+#
+# -formula CaCO3 1.0e-8 decouples the deposit from the calcium budget, exactly
+# as in V-14: the solver derives the deposition rate from the change in the
+# KINETICS reaction extent, not from the calcium removed, so a mole of reaction
+# builds a mole of deposit while drawing almost no calcium from solution.
+# Calcium is a spectator here by design.
+
+SOLUTION 0    Reservoir composition at the top of the layer
+    units     mol/kgw
+    temp      25.0
+    pH        10.0
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+SOLUTION 1    Initial domain, uniform
+    units     mol/kgw
+    temp      25.0
+    pH        10.0
+    Ca        3.0e-5
+    C(4)      5.0e-2
+    Na        1.756693350e-1
+    Cl        1.0e-1
+END
+
+RATES
+Calcite
+    -start
+1  REM V-16: manufactured driving force, linear in temperature, by design.
+10 moles = 0
+20 IF TK <= PARM(6) THEN GOTO 200
+50 k_eff = PARM(1) * EXP(-PARM(2) / (8.314 * TK))
+60 om_m  = 1 + PARM(5) * (TK - PARM(6))
+70 rate  = k_eff * (om_m - 1)^PARM(3)
+90 moles = -rate * PARM(4) / 1000 * TIME
+200 SAVE moles
+    -end
+END
+
+# PARM(1) = A_r [mol/m2/s]   PARM(2) = E_a [J/mol]   PARM(3) = n
+# PARM(4) = a_v = 1/dy1 [1/m]   PARM(5) = b [1/K]   PARM(6) = T* [K]
+KINETICS 1
+    Calcite
+        -tol     1e-12
+        -m0      1.0
+        -m       1.0
+        -formula CaCO3  1.0e-8
+        -parms   AR_VALUE  6.0e4  N_VALUE  AV_VALUE  B_VALUE  TSTAR_VALUE
+END
+
+SELECTED_OUTPUT 1
+    -reset              false
+    -si                 Calcite
+    -totals             Ca  C(4)
+    -kinetic_reactants  Calcite
+END
+
+USER_PUNCH 1
+    -headings   Omega  pH_out  KIN_Calcite
+    10  PUNCH 10^(SI("Calcite"))
+    20  PUNCH -LA("H+")
+    30  PUNCH KIN("Calcite")
+END

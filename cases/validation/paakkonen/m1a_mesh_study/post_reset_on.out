@@ -1,0 +1,54 @@
+====================================================================================================
+M1a mesh study: plate-averaged deposition rate over the common window 605 to 1205 s
+The rate is the SLOPE between the window endpoints, not the integral over the elapsed time (see the docstring).
+====================================================================================================
+run                dy1 [um]  a_v [1/m]  rate [kg/m2s]     um/day  lin max/min  peak x [mm]  Omega_w max        Sh  react cells  status
+--------------------------------------------------------------------------------------------------------------------------------------
+level1              32.9214    30375.4   2.417312e-09     0.0771      1.00000         5.38       16.347      7.04           21  ok
+level2              17.0824    58539.8   2.098041e-09     0.0669      1.00000         3.23       16.362      6.08           21  ok
+level3               8.6954   115003.7   2.051753e-09     0.0654      1.00000         3.23       16.296      6.48           20  ok
+level4b                                                                                                                         no wallArea output
+ab_linearUpwind     17.0824    58539.8   2.049906e-09     0.0654      1.00000         3.23       16.372      5.91           21  ok
+depth_34um          17.0824    58539.8   3.089263e-09     0.0985      1.00000         3.23       16.362      1.44           83  ok
+depth_57um          17.0824    58539.8   2.071533e-09     0.0660      1.00000         3.23       16.362      3.32           32  ok
+depth_228um         17.0824    58539.8   2.161452e-09     0.0689      1.00000         3.23       16.362      6.15           21  ok
+repeat_level1       32.9214    30375.4   2.417312e-09     0.0771      1.00000         5.38       16.347      7.04           21  ok
+level3_p1check                                                                                                                  no wallArea output
+re12000_level2      17.0824    58539.8   4.083754e-09     0.1302      1.00000         7.52       16.120      4.43           55  ok
+re12000_level4                                                                                                                  no wallArea output
+
+====================================================================================================
+MESH FAMILY
+====================================================================================================
+pair                    ratio dy1   rate change   on A_r (x4.6)   profile L2  peak shift [mm]
+level1 -> level2           1.9272      -13.208 %         -60.86 %      16.421 %           -2.150
+level2 -> level3           1.9645       -2.206 %         -10.17 %       3.489 %            0.000
+
+observed order p on level3 / level2 / level1 (fine first) = 2.9575
+    asymptotic range: NO. No extrapolation and no Grid Convergence Index is quoted; the differences between levels are reported as differences.
+
+Falsifier (a rate changing by more than about twice between levels): NOT fired.
+
+====================================================================================================
+SCHEME A/B AT LEVEL 2, DEPTH LINE, AND RUN-TO-RUN SCATTER
+====================================================================================================
+level2 (Gauss limitedLinear 1)     2.098041e-09 kg/m2s
+ab_linearUpwind (Gauss linearUpwind) 2.049906e-09 kg/m2s
+scheme difference                  -2.294 % of the limitedLinear value
+
+ chemistryDepth [um]  zone cells/col   rate [kg/m2s]   ratio to 114 um
+               34.16               2    3.089263e-09            1.4725
+               57.00               3    2.071533e-09            0.9874
+              114.00               5    2.098041e-09            1.0000
+              228.00               8    2.161452e-09            1.0302
+
+run-to-run scatter at level1 (phreeqcThreads 1): +0.000000 % (2.41731239e-09 against 2.41731239e-09 kg/m2s)
+
+====================================================================================================
+REYNOLDS RATIO AND ITS MESH SENSITIVITY
+====================================================================================================
+level2: rate(Re 12000)/rate(Re 6000) = 1.94646  (4.083754e-09 / 2.098041e-09 kg/m2s)
+level4b: Reynolds pair not available (not run)
+AC5 not measured: the Reynolds pair was not run to completion.
+
+wrote results.csv and profiles.csv

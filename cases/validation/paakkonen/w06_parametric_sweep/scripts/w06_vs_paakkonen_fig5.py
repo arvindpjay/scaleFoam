@@ -1,4 +1,34 @@
 #!/usr/bin/env python3
+# =====================================================================
+# SUPERSEDED 2026-09-01 (Session 114). DO NOT RUN. DO NOT CITE.
+#
+# Every Pääkkönen value below is fabricated. The script places
+# experimental markers at Re = 7000, 9000, 11000 and 13000; Fig. 5 has
+# EXP markers only at Re = 6000, 8000, 10000 and 12000. Those four
+# fabricated stations are the figure's x-axis TICK LABELS
+# (5000/7000/9000/11000/13000), not its data positions.
+#
+# The values are wrong too. q = 50 at Re = 6000 is entered as 0.370e-6;
+# the figure prints 7.40e-6. The 0.370 is the Re = 12000 marker, a
+# factor of 20. The modelled k-epsilon curves are invented as well.
+#
+# Consequences that propagated into ADR-031:
+#   "0.79x agreement"            - built on the wrong target
+#   "q'' sensitivity 1.44 vs 1.43" - the 1.43 is fabricated; Fig. 5
+#                                    gives 22.0/7.4 = 2.97
+#   "Re sensitivity 0.85 vs 0.24" - both wrong; real 0.99 vs 0.054
+#
+# It also reads scaleThickness [min, max] and takes max, which is a
+# LOCAL PEAK, then compares it against a spatially averaged experiment.
+#
+# Replaced by, in the PhdResearch repo:
+#   writing/figures/scripts/c13_paakkonen_fig5_comparison.py
+# which reads the QA-passed digitisation of Fig. 5 and takes plate
+# averages from the calciteIntegral function object.
+#
+# Record: the research repository
+#         the research repository
+# =====================================================================
 """
 w06_vs_paakkonen_fig5.py
 ------------------------
@@ -22,6 +52,9 @@ Usage:
     cd ~/scaleFoam/cases
     python3 scripts/w06_vs_paakkonen_fig5.py
 """
+
+import sys
+sys.exit("SUPERSEDED - see header. Use c13_paakkonen_fig5_comparison.py")
 
 import re as re_mod
 import numpy as np

@@ -25,4 +25,4 @@ If adopted in the `scaleFoam` project (which deals with long temporal scaling re
 
 ## Available Examples
 The repository maintains a very lean set of examples, primarily geared towards verifying 1D transport. It includes:
-- **`test1dEK`**: This directory provides the setup for validating the code against the classic **1D Engesgaard and Kipp (1992)** benchmark for redox-controlled movement of mineral fronts in groundwater flow. This is a critical mathematical benchmark for validating sequential non-iterative approach (SNIA) operator splitting.
+- **`test1dEK`**: **Not an Engesgaard and Kipp case.** `EK` is electrokinetics. The example is a Nernst-Planck setup with advection commented out, and it ships without `system/`, without a mesh, without PHREEQC inputs and without a reference solution, so it is not runnable as given. The repository contains no analytical solution, no published benchmark and no error norm anywhere. *(Corrected 2026-09-02; the previous entry claimed this was the 1D redox mineral-front benchmark.)*

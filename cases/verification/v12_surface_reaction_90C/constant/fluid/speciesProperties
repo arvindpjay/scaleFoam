@@ -1,0 +1,49 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      speciesProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+species             (C_Ca C_C4 C_Na C_Cl);
+
+phreeqcDatabase     "phreeqc.dat";
+phreeqcInputFile    "v12_surface_reaction_90C.pqi";
+phreeqcThreads      1;  // reduced from V-12's own 4: shared workstation under
+                        // heavy concurrent load during this run (B-06)
+phreeqcInitialSolution  1;
+phreeqcInitialKinetics  1;
+
+// One cell row.  chemistryDepth is 0.9*dy, which sits between the first cell
+// centre at 0.5*dy and the second at 1.5*dy on every mesh in the family, so
+// the reactive zone is exactly the row the surface flux is meant to represent
+// and a_v = 1/dy makes the volumetric sink equal that flux.
+chemistryDepth      1.042074175718e-05;
+
+// Left false on purpose.  With kineticsWallOnly true the solver overwrites
+// H, H2O, O and Charge every chemistry step from an internal correlation
+// (the ADR-018 drift reset), which imposes the pH instead of letting PHREEQC
+// compute it, and the analytical reference would no longer be external.
+// Configuration b switches it on to measure exactly that.
+kineticsWallOnly    true;
+
+// Isothermal at 363.15 K (90 degC).  True here (unlike V-12's 25 degC case,
+// which sets this false to hold the Stokes-Einstein ratio at exactly one):
+// the anchor runs with temperatureDependentD true, and this case exists to
+// measure the reset at conditions the anchor can reach, so D is the anchor's
+// own Stokes-Einstein value at 90 degC, not the 298.15 K reference used
+// unscaled.  DratioT(363.15 K) = 3.432038993222434 (cEqn.H:53-90, ADR-020),
+// giving D = 2.7113108046457227e-09 m2/s for C_Ca.
+temperatureDependentD   true;
+
+Sct                 0.7;    // laminar: nut = 0, so this never acts
+
+C_Ca { D D [0 2 -1 0 0 0 0] 7.9e-10;  phreeqcName Ca; }
+C_C4 { D D [0 2 -1 0 0 0 0] 1.19e-9;  phreeqcName C;  }
+C_Na { D D [0 2 -1 0 0 0 0] 1.33e-9;  phreeqcName Na; }
+C_Cl { D D [0 2 -1 0 0 0 0] 2.03e-9;  phreeqcName Cl; }
+
+// ************************************************************************* //

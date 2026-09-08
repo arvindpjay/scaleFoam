@@ -77,11 +77,55 @@ its mass-conservation bookkeeping were the clearest available reference for how
 to structure a PhreeqcRM wrapper inside OpenFOAM, and informed the organisation
 of `createPhreeqcRM.H` and `phreeqcStep.H`.
 
-**Engesgaard & Kipp (1992) as a benchmark.** Both porousMedia4Foam and
-gwaterFreakFoam validate against this 1D reactive-front problem. scaleFoam
-adopts it as verification case W-01 for exactly that reason: it is the common
-currency for SNIA operator-splitting correctness, and using it makes scaleFoam
-comparable to the codes above on the one axis where they overlap.
+**Engesgaard & Kipp (1992) as a benchmark.** Not used by the codes above, and
+not what W-01 implements.
+
+> **Corrected 2026-09-02, then revised the same day after a full-text check of
+> the paper corpus.** The first correction reached the right conclusion by the
+> wrong route, and one of its claims was false.
+>
+> **The claim withdrawn.** This section previously said both porousMedia4Foam
+> and gwaterFreakFoam validate against Engesgaard and Kipp. Neither does.
+>
+> **The right ground.** Not "they ship no such case" — porousMedia4Foam does
+> ship `tutorials/pM4F-Benchmarks/`, eight continuum-scale cases. The ground is
+> that its papers never mention the benchmark: `Engesgaard` occurs zero times in
+> Soulaine et al. (2021) and Pavuluri et al. (2022). Those eight cases are the
+> PHREEQC `TRANSPORT` module plus Benchmarks 1, 2, 3, 5 and 6 of **Xie et al.
+> (2015)** and Benchmark 3a of **Poonoosamy et al. (2018)**. MIN3P and
+> TOUGHREACT are the comparison *codes*, not the benchmark definitions. The
+> confusion is understandable: Xie Benchmark 1 is also a 1D calcite-dissolution
+> front.
+>
+> gwaterFreakFoam is published as **muFlowReacT** (Atteia et al., *Groundwater*
+> 62(3):357-370, 2024). It cites Engesgaard and Kipp only for the
+> total-aqueous-component formulation, and benchmarks against MT3DMS, MIN3P and
+> TOUGHREACT. In its repository `EK` is **electrokinetics**.
+>
+> **Codes that do use the benchmark**, for the record: OGS#IPhreeqc (He et al.,
+> *Geosci. Model Dev.* 8:3333-3348, 2015, section 2.4) and FEniCS-Reaktoro
+> (Damiani et al., *Comput. Geosci.* 24:1071-1085, 2020, section 4.4). In every
+> case "the Engesgaard benchmark" means **Test Case B**: a 0.5 m calcite column
+> flushed with MgCl2, calcite dissolving and dolomite precipitating transiently
+> at the front, compared at 21,000 s. Not the pyrite/nitrate redox application
+> in the paper's title.
+>
+> **W-01 is not that problem, and the earlier claim that it "remains sound on
+> its own source" is retracted.** W-01 is a 1 m, 40-cell column at
+> $U = 10^{-3}$ m/s in which CaCl2 displaces NaHCO3 and calcite *precipitates*
+> at a mixing front. Engesgaard and Kipp's column is 0.5 m at
+> $9.37\times10^{-6}$ m/s with calcite initially present and *dissolving*.
+> W-01's PHREEQC `TRANSPORT` reference (`phreeqc_reference.pqi`) has never been
+> executed: `Allrun` runs `blockMesh` and `scaleFoam` only, and no reference
+> output exists. Its pass is therefore **qualitative** — the front tracks
+> $U t$, the saturation index holds at zero across the mixing zone, pH dips at
+> the front — which is a defensible smoke test of the SNIA coupling and not a
+> benchmark comparison. The case is renamed accordingly.
+>
+> **An opportunity this uncovered.** Engesgaard and Kipp **Test Case A** carries
+> a closed form: the front-velocity ratio $v_f/v = 0.358$ for calcite
+> dissolution as dispersivity tends to zero. It is 1D, cheap, analytic, and
+> currently unused.
 
 ## 4. References
 

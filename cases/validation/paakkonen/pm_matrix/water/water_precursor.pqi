@@ -1,0 +1,69 @@
+# Flux and calcium matrix (track M2 of the Paakkonen match programme): the
+# calcium-series water precursor.
+#
+# Target T5 (Paakkonen et al. 2016, Fig. 8): the fouling-resistance curves at
+# bulk Ca2+ 2.0, 3.4 and 4.8 mmol/L, v = 0.2 m/s (Re 6000), q = 55 kW/m2.
+#
+# Recipe, following the base water of ../pm_anchor/water/water_precursor.pqi
+# (specification section 2, orchestrator decision Q1): the CaCl2.2H2O charge
+# scales with the calcium level, Cl- = 2 x Ca; the NaHCO3 dose is held at its
+# recipe value regardless of calcium, Na 5.95 mmol/kgw and a NOMINAL C(4) of
+# 5.95 mmol/kgw before the charge balance moves it; pH is held at the
+# measured 8.10 and the carbonate is solved by charge balance from Ca, Na and
+# Cl, exactly as the base water's own SOLUTION 5 block.  At Ca = 3.40 this is
+# byte-for-byte the base water's own construction and is expected to
+# reproduce it to the precursor's own precision.
+#
+# Database: chemistry/phreeqc.dat as the solver loads it (four-term Plummer
+# and Busenberg 1982 calcite line, ADR-073), read here through the same
+# standalone-reader copy pm_anchor/water/reader_db.py builds (two blocks,
+# GAS_BINARY_PARAMETERS and MEAN_GAMMAS, removed; neither governs a dilute
+# calcium-carbonate solution at one atmosphere).
+
+SELECTED_OUTPUT 1
+    -reset          false
+    -high_precision true
+    -pH             true
+    -temperature    true
+    -ionic_strength true
+    -totals         Ca  C(4)  Na  Cl
+    -si             Calcite  Aragonite  CO2(g)
+    -molalities     CO3-2  HCO3-  CO2  CaHCO3+  CaCO3  CaOH+  NaCO3-  NaHCO3
+USER_PUNCH 1
+    -headings   Omega_calcite  Alk_eq_kgw  SolnVol_L  Rho_kg_L  ChargeErr_pct
+    10 PUNCH 10^(SI("Calcite"))
+    20 PUNCH ALK
+    30 PUNCH SOLN_VOL
+    40 PUNCH RHO
+    50 PUNCH PERCENT_ERROR
+END
+
+SOLUTION 1    ca20: Ca 2.0 mmol/L, Cl 4.0, Na and C(4) at the recipe dose, pH 8.10 held
+    temp      30.0
+    units     mmol/kgw
+    pH        8.10
+    Ca        2.00
+    C(4)      5.95 charge
+    Na        5.95
+    Cl        4.00
+END
+
+SOLUTION 2    ca34: Ca 3.40 mmol/L (= the base water), reproduced here as a check
+    temp      30.0
+    units     mmol/kgw
+    pH        8.10
+    Ca        3.40
+    C(4)      5.95 charge
+    Na        5.95
+    Cl        6.80
+END
+
+SOLUTION 3    ca48: Ca 4.8 mmol/L, Cl 9.6, Na and C(4) at the recipe dose, pH 8.10 held
+    temp      30.0
+    units     mmol/kgw
+    pH        8.10
+    Ca        4.80
+    C(4)      5.95 charge
+    Na        5.95
+    Cl        9.60
+END

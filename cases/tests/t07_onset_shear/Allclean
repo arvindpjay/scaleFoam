@@ -1,0 +1,7 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+for d in */; do
+    case "$d" in template/) continue ;; esac
+    rm -rf "$d"
+done
+rm -f results.csv results.txt guards.txt

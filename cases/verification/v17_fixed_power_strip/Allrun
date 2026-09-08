@@ -1,0 +1,10 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+
+for d in baseline gap_k16 gap_k170; do
+    echo "=== $d ==="
+    (cd "$d" && ./Allrun)
+done
+
+python3 post.py
+python3 plot.py

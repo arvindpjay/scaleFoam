@@ -1,0 +1,8 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/CleanFunctions
+
+cleanCase >/dev/null 2>&1 || true
+rm -rf system constant 0 constant.orig
+rm -f log.*
+rm -f refchem_*.csv

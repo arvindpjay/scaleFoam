@@ -47,7 +47,13 @@ Description
 
     if (momentumPredictor)
     {
-        solve
+        // The solve's own initial residual is kept: it is the velocity test
+        // the duty cycle's resume settle adds to the interface-flux drift
+        // test, because a flow that has decayed to rest has to be rebuilt and
+        // the interface flux can settle before the velocity field has.  It is
+        // read only there and changes nothing else.
+        // Spec: the duty-cycle specification section 3.4.
+        const SolverPerformance<vector> UsolvePerf = solve
         (
             UEqn
           ==
@@ -60,6 +66,8 @@ Description
             ),
             U.select(finalIter)
         );
+
+        UResidualFluid[i] = cmptMax(UsolvePerf.initialResidual());
 
         fvOptions.correct(U);
         K = 0.5*magSqr(U);

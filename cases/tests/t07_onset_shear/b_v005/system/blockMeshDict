@@ -1,0 +1,131 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// T-05 fixture: plane Couette flow, closed and isothermal.
+//   Fluid:   0 < y < 0.002 m, 20 uniform cells, dy = 100 um
+//   Solid:  -0.001 < y < 0,    3 cells, AISI 316L
+//   Length:  0 < x < 0.020 m, 20 uniform cells
+//   Span:    one cell, empty
+// The streamwise ends of the fluid are a cyclic pair, so the fields are
+// uniform in x, the domain is closed to mass and the steady solution is plane
+// Couette flow.  The top of the channel is a wall moving at U_lid, which gives
+// a wall shear that is uniform along the plate and known in closed form,
+// tau_w = mu U_lid / H.  A closed box with a moving lid would instead give a
+// lid-driven cavity, whose wall shear varies along the plate by three orders
+// of magnitude.
+
+scale   1;
+
+yBot    -0.001;
+yInt     0;
+yTop     0.002;
+
+xIn      0;
+xOut     0.020;
+
+zFront   0;
+zBack    0.001;
+
+vertices
+(
+    ($xIn  $yBot $zFront)   // 0
+    ($xOut $yBot $zFront)   // 1
+    ($xOut $yInt $zFront)   // 2
+    ($xIn  $yInt $zFront)   // 3
+    ($xOut $yTop $zFront)   // 4
+    ($xIn  $yTop $zFront)   // 5
+
+    ($xIn  $yBot $zBack)    // 6
+    ($xOut $yBot $zBack)    // 7
+    ($xOut $yInt $zBack)    // 8
+    ($xIn  $yInt $zBack)    // 9
+    ($xOut $yTop $zBack)    // 10
+    ($xIn  $yTop $zBack)    // 11
+);
+
+blocks
+(
+    // Solid: 20 x 3
+    hex (0 1 2 3 6 7 8 9) (20 3 1) simpleGrading (1 1 1)
+
+    // Fluid: 20 x 20 uniform, dy = 100 um
+    hex (3 2 4 5 9 8 10 11) (20 20 1) simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    fluidEndA
+    {
+        type cyclic;
+        neighbourPatch fluidEndB;
+        faces
+        (
+            (3 9 11 5)
+        );
+    }
+    fluidEndB
+    {
+        type cyclic;
+        neighbourPatch fluidEndA;
+        faces
+        (
+            (2 4 10 8)
+        );
+    }
+    movingLid
+    {
+        type wall;
+        faces
+        (
+            (5 11 10 4)
+        );
+    }
+    heatedWall
+    {
+        type wall;
+        faces
+        (
+            (0 1 7 6)
+        );
+    }
+    solidEndA
+    {
+        type wall;
+        faces
+        (
+            (0 6 9 3)
+        );
+    }
+    solidEndB
+    {
+        type wall;
+        faces
+        (
+            (1 2 8 7)
+        );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 2 1)
+            (3 5 4 2)
+            (6 7 8 9)
+            (9 8 10 11)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

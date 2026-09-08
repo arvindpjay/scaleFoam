@@ -1,0 +1,81 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Rebuilt Paakkonen anchor (track M0): inlet-profile precursor, oneside_v350
+//   Streamwise-periodic channel, 20 mm long, 10 axial cells
+//   Channel height 19.0 mm, Ny = 80, wall-normal distribution
+//   identical to the production case's fluid block
+//   Driven by meanVelocityForce; the converged profile is fully developed
+
+scale   1;
+
+vertices
+(
+    (0    0        0)
+    (0.02 0        0)
+    (0.02 0.019 0)
+    (0    0.019 0)
+    (0    0        0.001)
+    (0.02 0        0.001)
+    (0.02 0.019 0.001)
+    (0    0.019 0.001)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (10 80 1)
+    simpleGrading
+    (
+        1
+        (
+            (0.35 30 50.0)
+            (0.3 20 1.0)
+            (0.35 30 0.02)
+        )
+        1
+    )
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type            cyclic;
+        neighbourPatch  outlet;
+        faces           ((0 4 7 3));
+    }
+    outlet
+    {
+        type            cyclic;
+        neighbourPatch  inlet;
+        faces           ((1 2 6 5));
+    }
+    bottomWall
+    {
+        type            wall;
+        faces           ((0 1 5 4));
+    }
+    topWall
+    {
+        type            wall;
+        faces           ((3 7 6 2));
+    }
+    frontAndBack
+    {
+        type            empty;
+        faces           ((0 3 2 1) (4 5 6 7));
+    }
+);
+
+mergePatchPairs
+(
+);

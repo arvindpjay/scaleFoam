@@ -1,0 +1,50 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+// B-08: outer face is zeroGradient (insulated); the fixed electrical power
+// enters as a volumetric fvOptions source instead of a face flux.
+//
+// Test 3 (redistribution length): "solidGap" is the 4 mm segment carved out
+// of solid_to_fluid by createPatch (system/solid/createPatchGapDict), x in
+// [0.198, 0.202]. It is zeroGradient on both sides of the interface there,
+// i.e. a short insulated patch with no convective path (FIXED-POWER-SOURCE-
+// SPEC.md Sec 2.6). Run changeDictionary AFTER createPatch.
+
+T
+{
+    boundaryField
+    {
+        heatedWall
+        {
+            type            zeroGradient;
+        }
+        solidInlet
+        {
+            type            zeroGradient;
+        }
+        solidOutlet
+        {
+            type            zeroGradient;
+        }
+        "solid_to_fluid"
+        {
+            type            compressible::turbulentTemperatureCoupledBaffleMixed;
+            Tnbr            T;
+            kappaMethod     solidThermo;
+            value           uniform 300;
+        }
+        solidGap
+        {
+            type            zeroGradient;
+        }
+        frontAndBack
+        {
+            type            empty;
+        }
+    }
+}

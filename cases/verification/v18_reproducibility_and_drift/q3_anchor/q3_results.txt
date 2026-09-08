@@ -1,0 +1,37 @@
+==============================================================================
+V-18 Q3: the H2O inventory reset at the calibration anchor
+==============================================================================
+
+fluid cells 8000; wall row 100 cells at y = 8.54 um; first five cell-centre heights 8.54, 26.86, 47.82, 71.81, 99.26 um
+restarted at t = 18005.000000018485 s, compared at t = 18105.000000017029 s (100 s = 100 chemistry calls at 1 s per call)
+
+Wall-row average, reset on against reset off, at the end of the window:
+
+| field | reset on | reset off | on/off | difference |
+|---|---|---|---|---|
+| C_Ca | 2.4481583e+00 | 2.5872819e+00 | 0.946228 | -5.377 % |
+| C_C4 | 4.8368931e+00 | 5.2441804e+00 | 0.922335 | -7.766 % |
+| Omega | 5.6109571e+00 | 6.0785782e+00 | 0.923071 | -7.693 % |
+| SI_calcite | 7.3737363e-01 | 7.7556969e-01 | 0.950751 | -4.925 % |
+| precipitationRate | 2.4820511e-01 | 3.9418446e-01 | 0.629667 | -37.033 % |
+| scaleThickness | 2.8339642e-06 | 2.8427221e-06 | 0.996919 | -0.308 % |
+| T | 3.5503957e+02 | 3.5503957e+02 | 1.000000 | +0.000 % |
+
+Wall-normal profile of calcium through the chemistry zone, at the end
+of the window, averaged over the 100 axial positions of each row:
+
+| row | cells | y /um | reset on /mol m-3 | reset off /mol m-3 | on/off |
+|---|---|---|---|---|---|
+| 1 | 100 | 8.541 | 2.4481583e+00 | 2.5872819e+00 | 0.946228 |
+| 2 | 100 | 26.857 | 2.7086154e+00 | 2.9953698e+00 | 0.904267 |
+| 3 | 100 | 47.818 | 2.7484982e+00 | 3.0263486e+00 | 0.908190 |
+| 4 | 100 | 71.806 | 2.8122214e+00 | 3.0745368e+00 | 0.914681 |
+| 5 | 100 | 99.259 | 2.8996170e+00 | 3.1361175e+00 | 0.924588 |
+| 6 | 100 | 130.676 | 3.0657631e+00 | 3.2045678e+00 | 0.956685 |
+| 7 | 100 | 166.631 | 3.1769773e+00 | 3.2718695e+00 | 0.970998 |
+| 8 | 100 | 207.778 | 3.2734429e+00 | 3.3279829e+00 | 0.983612 |
+
+Growth of the deposit over the window (wall-row average):
+  reset on : 2.8172307e-06 -> 2.8339642e-06 m, 14.4578 um/day
+  reset off: 2.8172307e-06 -> 2.8427221e-06 m, 22.0246 um/day
+  ratio off/on = 1.5234

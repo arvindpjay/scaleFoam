@@ -1,0 +1,25 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+
+T
+{
+    boundaryField
+    {
+        ".*"        { type zeroGradient; }
+        "solid_to_fluid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      1.698168;
+            kappaMethod     solidThermo;
+            value           uniform 353.15;
+        }
+        frontAndBack { type empty; }
+    }
+}

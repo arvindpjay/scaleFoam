@@ -1,0 +1,159 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+
+U
+{
+    internalField   uniform (0.06 0 0);
+    boundaryField
+    {
+        inlet
+        {
+            // Fully developed Hagen-Poiseuille profile at Wang's stated mean
+            // velocity.  The entry length 0.05 Re d is 0.19 to 0.63 m in a
+            // 1 m tube, so the real tube is developing over part of its
+            // length; the developed inlet is the stated idealisation (A5).
+            type            exprFixedValue;
+            valueExpr       "vector(0.12*(1 - (pos().y()*pos().y() + pos().z()*pos().z())/9e-6), 0, 0)";
+            value           uniform (0.06 0 0);
+        }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"  { type noSlip; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+
+// The wall temperature is IMPOSED, not computed (ADR-065 Decision 3: "the
+// wall profile can be imposed directly rather than solving the shell-side
+// conjugate problem").  Wang report a wall temperature of 45 C at the inlet
+// rising to 55 C at the outlet for EVERY test tube (their Sec 4.4), which is
+// what makes velocity the only variable across the twelve runs.  Both sides
+// of the interface carry the same Dirichlet ramp, so nothing in the tube wall
+// and nothing in the deposit can move it.
+//
+//     T_w(x) = 318.15 + 10.0 x   [K],  x in m
+T
+{
+    internalField   uniform 315.65;
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform 315.65; }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"
+        {
+            type            exprFixedValue;
+            valueExpr       "318.15 + 10.0*pos().x()";
+            value           uniform 318.15;
+        }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+
+p_rgh
+{
+    internalField   uniform 1e5;
+    boundaryField
+    {
+        inlet             { type fixedFluxPressure; value uniform 1e5; }
+        outlet            { type fixedValue; value uniform 1e5; }
+        "fluid_to_solid"  { type fixedFluxPressure; value uniform 1e5; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+
+p
+{
+    internalField   uniform 1e5;
+    boundaryField
+    {
+        inlet             { type calculated; value uniform 1e5; }
+        outlet            { type calculated; value uniform 1e5; }
+        "fluid_to_solid"  { type calculated; value uniform 1e5; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform CA_IN; }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+C_C4
+{
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform C4_IN; }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+C_Na
+{
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform NA_IN; }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+C_Cl
+{
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform CL_IN; }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+C_Hex
+{
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform HEX_IN; }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}
+C_Oex
+{
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform OEX_IN; }
+        outlet            { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        front             { type wedge; }
+        back              { type wedge; }
+        axis              { type empty; }
+    }
+}

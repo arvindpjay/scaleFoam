@@ -1,0 +1,159 @@
+/*--------------------------------*- C++ -*----------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      changeDictionaryDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// U = 0 on every boundary.  With frozenFlow set, the momentum and pressure
+// equations are never solved, so the field stays exactly zero and the only
+// transport is wall-normal diffusion.
+
+U
+{
+    internalField   uniform (0 0 0);
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform (0 0 0); }
+        outlet            { type fixedValue; value uniform (0 0 0); }
+        top               { type noSlip; }
+        "fluid_to_solid"  { type noSlip; }
+        frontAndBack      { type empty; }
+    }
+}
+
+// Isothermal at 90 degC (B-06).  E_a is zero so the rate coefficient does not depend
+// on temperature, but the calcite solubility product does, and the closed
+// form needs a single c_eq.  A uniform field with no flux anywhere holds it.
+
+T
+{
+    internalField   uniform 363.15;
+    boundaryField
+    {
+        inlet             { type fixedValue; value uniform 363.15; }
+        outlet            { type zeroGradient; }
+        top               { type zeroGradient; }
+        "fluid_to_solid"
+        {
+            type            scaleResistanceCoupledMixed;
+            Tnbr            T;
+            kappaScale      2.19;
+            kappaMethod     fluidThermo;
+            value           uniform 363.15;
+        }
+        frontAndBack      { type empty; }
+    }
+}
+
+p_rgh
+{
+    internalField   uniform 1e5;
+    boundaryField
+    {
+        inlet             { type fixedFluxPressure; value uniform 1e5; }
+        outlet            { type fixedFluxPressure; value uniform 1e5; }
+        top               { type fixedFluxPressure; value uniform 1e5; }
+        "fluid_to_solid"  { type fixedFluxPressure; value uniform 1e5; }
+        frontAndBack      { type empty; }
+    }
+}
+
+p
+{
+    internalField   uniform 1e5;
+    boundaryField
+    {
+        inlet             { type calculated; value uniform 1e5; }
+        outlet            { type calculated; value uniform 1e5; }
+        top               { type calculated; value uniform 1e5; }
+        "fluid_to_solid"  { type calculated; value uniform 1e5; }
+        frontAndBack      { type empty; }
+    }
+}
+
+// Zero flux for every species on every boundary, the wall included.  The
+// reaction is not a boundary condition: PhreeqcRM removes calcium as a
+// volumetric sink inside the first cell row, and a_v = 1/dy makes that sink
+// equal to the surface flux the closed form assumes.  splitMeshRegions gives
+// the new fluid_to_solid patch a calculated default, which the species
+// equations cannot be solved against, so it is set here explicitly.
+
+C_Ca
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+
+C_C4
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+
+C_Na
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+
+C_Cl
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+
+// C_Hex/C_Oex: configuration c only (B-06); harmless if unused by a/b, since
+// changeDictionary only touches fields that exist in the region.
+C_Hex
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+
+C_Oex
+{
+    boundaryField
+    {
+        inlet             { type zeroGradient; }
+        outlet            { type zeroGradient; }
+        top               { type zeroGradient; }
+        "fluid_to_solid"  { type zeroGradient; }
+        frontAndBack      { type empty; }
+    }
+}
+
+// ************************************************************************* //
